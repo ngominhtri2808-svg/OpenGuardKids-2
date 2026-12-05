@@ -1,0 +1,9 @@
+# Normalize text files in the repository; keep Office documents binary.
+* text=auto eol=lf
+*.docx binary
+*.xlsx binary
+*.sqlite binary
+*.sqlite3 binary
+*.png binary
+*.jpg binary
+*.jpeg binary

@@ -1,0 +1,46 @@
+{
+  "enabled": true,
+  "mode": "strict",
+  "rules": [
+    {
+      "provider": "google",
+      "query_hostname": "www.google.com",
+      "cname_target": "forcesafesearch.google.com"
+    },
+    {
+      "provider": "google",
+      "query_hostname": "www.google.com.vn",
+      "cname_target": "forcesafesearch.google.com"
+    },
+    {
+      "provider": "bing",
+      "query_hostname": "www.bing.com",
+      "cname_target": "strict.bing.com"
+    },
+    {
+      "provider": "youtube",
+      "query_hostname": "www.youtube.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "provider": "youtube",
+      "query_hostname": "m.youtube.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "provider": "youtube",
+      "query_hostname": "youtubei.googleapis.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "provider": "youtube",
+      "query_hostname": "youtube.googleapis.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "provider": "youtube",
+      "query_hostname": "www.youtube-nocookie.com",
+      "cname_target": "restrict.youtube.com"
+    }
+  ]
+}

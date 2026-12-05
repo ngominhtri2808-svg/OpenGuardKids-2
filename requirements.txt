@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+jinja2
+sqlalchemy
+cryptography
+passlib[argon2]
+pywin32
+psutil

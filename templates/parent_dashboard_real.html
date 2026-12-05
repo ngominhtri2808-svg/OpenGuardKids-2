@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gia đình — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#e5e9f0;--blue:#315be8;--bg:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:#fff;border-bottom:1px solid var(--line)}.bar,main{width:min(100% - 32px,820px);margin:auto}.bar{height:64px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:19px;font-weight:750;color:var(--ink);text-decoration:none}
+    main{margin:30px auto}.hint{color:var(--muted);margin:7px 0 22px}h1{font-size:30px;letter-spacing:-.03em;margin:0}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;margin:12px 0;box-shadow:0 3px 12px #1b2a4610}.child{display:flex;justify-content:space-between;gap:14px;align-items:center}.name{font-weight:700}.sub{color:var(--muted);font-size:14px}.actions{display:flex;gap:8px;flex-wrap:wrap}.link,.pair-button{display:inline-block;background:var(--blue);color:white;border:0;border-radius:10px;padding:10px 14px;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}.pair-button{background:#edf1ff;color:#2645b4}.pair-status{flex-basis:100%;font-size:14px;color:#08784b;overflow-wrap:anywhere}.pair-status.error{color:#9b2c22}.empty{background:#fff6e6;border-color:#f5d9a6;color:#684400}.foot{font-size:13px;color:var(--muted);margin-top:24px}
+    @media(max-width:520px){.child{align-items:flex-start;flex-direction:column}.actions,.link,.pair-button{width:100%;text-align:center}main{margin-top:20px}.card{padding:17px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <h1>Gia đình của bạn</h1><p class="hint">Danh sách hồ sơ trẻ thuộc tài khoản phụ huynh đang đăng nhập.</p>
+    {% if children %}
+      {% for child in children %}
+      <article class="card child"><div><div class="name">{{ child.name }}</div><div class="sub">{{ child.device_count }} thiết bị được ghép đôi</div></div><div class="actions"><a class="link" href="/parent/children/{{ child.id }}/quota">Hạn mức</a><button class="pair-button" type="button" data-child-id="{{ child.id }}">Ghép thiết bị lab</button><span class="pair-status" role="status" aria-live="polite"></span></div></article>
+      {% endfor %}
+    {% else %}
+      <article class="card empty"><strong>Chưa có hồ sơ trẻ trong tài khoản này.</strong><div>Đây là dữ liệu thật trong database lab; tạo hồ sơ thử bằng lệnh trong README, rồi tải lại trang.</div></article>
+    {% endif %}
+    <p class="foot">Bản lab: không giám sát thiết bị. Chính sách chỉ áp dụng khi agent được ghép nối và đang đồng bộ.</p>
+  </main>
+  <script>
+    (() => {
+      const csrf={{ csrf_token|tojson }};
+      document.querySelectorAll(".pair-button").forEach(button=>button.addEventListener("click",async()=>{
+        const status=button.parentElement.querySelector(".pair-status");
+        button.disabled=true;status.className="pair-status";status.textContent="Đang tải nội dung đồng ý ghép đôi…";
+        try {
+          const consentResponse=await fetch("/enroll/consent",{credentials:"same-origin",cache:"no-store"});
+          const consent=await consentResponse.json();
+          if(!consentResponse.ok)throw new Error(consent.detail||`HTTP ${consentResponse.status}`);
+          if(!window.confirm(`${consent.statement}\n\nChỉ tiếp tục nếu bạn là người giám hộ và đồng ý ghép thiết bị này.`)){
+            status.textContent="Bạn đã hủy; chưa tạo mã ghép đôi.";return;
+          }
+          status.textContent="Đang tạo mã dùng một lần…";
+          const response=await fetch("/enroll/codes",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({child_id:button.dataset.childId,consent_confirmed:true,consent_statement_version:consent.version})});
+          const result=await response.json();
+          if(!response.ok)throw new Error(result.detail||`HTTP ${response.status}`);
+          status.textContent=`Mã ghép đôi (dùng một lần, hết hạn ${new Date(result.expires_at).toLocaleTimeString()}): ${result.code}. Nhập mã trực tiếp vào agent trên máy cần ghép; không gửi mã qua chat.`;
+        } catch(error) {status.textContent=`Không tạo được mã: ${error.message}`;status.className="pair-status error";}
+        finally {button.disabled=false;}
+      }));
+    })();
+  </script>
+</body>
+</html>

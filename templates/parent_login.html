@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Đăng nhập phụ huynh — OpenGuard Kids</title>
+  <style>
+    :root { color-scheme:light; --ink:#172033; --muted:#667085; --line:#e5e9f0; --blue:#315be8; --bg:#f5f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:16px max(20px,calc((100% - 960px)/2)); font-weight:750; font-size:19px; }
+    main { width:min(100% - 32px,440px); margin:clamp(32px,10vh,90px) auto; }
+    .card { background:white; padding:26px; border:1px solid var(--line); border-radius:16px; box-shadow:0 4px 20px #1720330c; }
+    h1 { margin:0; font-size:27px; letter-spacing:-.03em; }
+    p { color:var(--muted); margin:6px 0 22px; }
+    label { display:block; font-weight:650; margin:15px 0 6px; }
+    input { width:100%; min-height:48px; border:1px solid #cbd3e1; border-radius:10px; padding:10px 12px; font:inherit; }
+    input:focus-visible,button:focus-visible { outline:3px solid #9db0ff; outline-offset:2px; }
+    button { min-height:48px; border:0; border-radius:10px; padding:10px 16px; font:inherit; font-weight:700; cursor:pointer; }
+    .primary { width:100%; margin-top:20px; color:#fff; background:var(--blue); }
+    .logout { color:var(--ink); background:#eef1f6; }
+    #message { min-height:26px; margin:15px 0 0; color:#8d2c24; font-size:14px; }
+    #session { display:none; margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+    .portal-link { display:inline-block; color:#fff; background:#315be8; border-radius:9px; padding:9px 13px; margin:0 0 14px; font-weight:700; text-decoration:none; }
+    .warning { background:#fff6e6; border:1px solid #f5d9a6; padding:11px 12px; border-radius:10px; font-size:13px; color:#684400; }
+    @media(max-width:480px) { .card { padding:21px 18px; } }
+  </style>
+</head>
+<body>
+  <header>OpenGuard Kids</header>
+  <main><section class="card">
+    <h1>Đăng nhập phụ huynh</h1>
+    <p>Dùng tài khoản đã được tạo cho môi trường lab.</p>
+    <div class="warning">Tài khoản/mật khẩu chỉ gửi qua HTTPS. HTTP chỉ được chấp nhận khi truy cập loopback trên chính máy tính này.</div>
+    <form id="login-form">
+      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
+      <label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <button class="primary" type="submit">Đăng nhập</button>
+    </form>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div id="session"><p>Phiên phụ huynh đang hoạt động. Phiên hết hạn sau tối đa 12 giờ.</p><a class="portal-link" href="/parent/dashboard">Mở bảng điều khiển</a><br><button class="logout" id="logout" type="button">Đăng xuất</button></div>
+  </section></main>
+  <script>
+    (() => {
+      const form = document.getElementById("login-form");
+      const message = document.getElementById("message");
+      const sessionPanel = document.getElementById("session");
+      let csrfToken = "";
+      const showSignedIn = (token) => {
+        csrfToken = token;
+        form.hidden = true;
+        sessionPanel.style.display = "block";
+        message.textContent = "Đăng nhập thành công. Phiên được giữ trong cookie HttpOnly.";
+        message.style.color = "#08784b";
+      };
+      const bootstrap = async () => {
+        const active = await fetch("/auth/session", { credentials:"same-origin", cache:"no-store" });
+        if (active.ok) {
+          const body = await active.json();
+          showSignedIn(body.csrf_token);
+          return;
+        }
+        await fetch("/auth/csrf", { credentials:"same-origin", cache:"no-store" });
+      };
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        message.textContent = "Đang xác thực…";
+        try {
+          const csrf = await fetch("/auth/csrf", { credentials:"same-origin", cache:"no-store" });
+          if (!csrf.ok) throw new Error("Không lấy được token bảo vệ đăng nhập.");
+          const { csrf_token } = await csrf.json();
+          const response = await fetch("/auth/login", {
+            method:"POST", credentials:"same-origin", cache:"no-store",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({email:document.getElementById("email").value,password:document.getElementById("password").value,csrf_token})
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.detail === "invalid_email_or_password" ? "Email hoặc mật khẩu không đúng." : body.detail || "Đăng nhập thất bại.");
+          document.getElementById("password").value = "";
+          showSignedIn(body.csrf_token);
+        } catch (error) { message.textContent = error.message; }
+      });
+      const logoutButton = document.getElementById("logout");
+      logoutButton.addEventListener("click", async () => {
+        if (logoutButton.disabled) return;
+        logoutButton.disabled = true;
+        logoutButton.textContent = "Đang đăng xuất…";
+        let loggedOut = false;
+        try {
+          const current = await fetch("/auth/session", {credentials:"include",cache:"no-store"});
+          if (!current.ok) {
+            form.hidden = false;
+            sessionPanel.style.display = "none";
+            message.textContent = `Phiên không còn hợp lệ (HTTP ${current.status}). Hãy đăng nhập lại.`;
+            message.style.color = "#8d2c24";
+            return;
+          }
+          const activeSession = await current.json();
+          csrfToken = activeSession.csrf_token;
+          const response = await fetch("/auth/logout", {method:"POST",credentials:"include",cache:"no-store",headers:{"X-CSRF-Token":csrfToken}});
+          if (response.ok) { loggedOut = true; location.reload(); return; }
+          let detail = "";
+          try { const body = await response.json(); detail = body.detail || body.error?.code || ""; } catch (_) { /* response may have no JSON body */ }
+          message.textContent = `Đăng xuất chưa thành công (HTTP ${response.status}${detail ? ` · ${detail}` : ""}).`;
+          message.style.color = "#8d2c24";
+        } catch (_) {
+          message.textContent = "Không kết nối được máy chủ để đăng xuất. Kiểm tra cửa sổ API rồi thử lại.";
+          message.style.color = "#8d2c24";
+        } finally {
+          if (!loggedOut) {
+            logoutButton.disabled = false;
+            logoutButton.textContent = "Đăng xuất";
+          }
+        }
+      });
+      bootstrap().catch(() => { message.textContent = "Không kết nối được máy chủ xác thực."; });
+    })();
+  </script>
+</body>
+</html>

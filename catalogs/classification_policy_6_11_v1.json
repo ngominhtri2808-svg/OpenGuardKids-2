@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "policy_id": "classification-6-11-v1",
+  "status": "approved",
+  "age_min": 6,
+  "age_max": 11,
+  "approved_by": "project_owner",
+  "approved_on": "2026-12-05",
+  "source_catalog_id": "openguardkids-classification-seed-240",
+  "source_workbook_sha256": "4b537454f55cb269e1b32083b7853db40ca67eae8a29bbeec48972ff087e3f1f",
+  "limit_semantics": "existing_quota_and_schedule_or_parent_approval",
+  "review_semantics": "deny_until_parent_approval",
+  "category_actions": [
+    {
+      "category_code": "EDUCATION",
+      "default_action": "ALLOW",
+      "interpretation": "Cho phép mặc định",
+      "parent_guidance": "Có thể áp dụng lịch học và giới hạn thời lượng tùy gia đình."
+    },
+    {
+      "category_code": "ENTERTAINMENT",
+      "default_action": "LIMIT",
+      "interpretation": "Cho phép có giới hạn",
+      "parent_guidance": "Giới hạn thời gian; bật chế độ trẻ em/Restricted Mode; không mặc định tin cậy mọi video/kênh."
+    },
+    {
+      "category_code": "SOCIAL",
+      "default_action": "LIMIT",
+      "interpretation": "Hạn chế mặc định",
+      "parent_guidance": "Trẻ 6–11 tuổi không nên tự do sử dụng; chỉ mở theo phê duyệt rõ ràng của phụ huynh."
+    },
+    {
+      "category_code": "GAMES",
+      "default_action": "LIMIT",
+      "interpretation": "Cho phép có điều kiện",
+      "parent_guidance": "Chỉ cho game đã duyệt; kiểm tra xếp hạng tuổi, chat, nội dung do người dùng tạo và mua hàng."
+    },
+    {
+      "category_code": "AGE_INAPPROPRIATE",
+      "default_action": "BLOCK",
+      "interpretation": "Chặn",
+      "parent_guidance": "Chặn theo danh mục/tín hiệu; có cơ chế báo nhầm và danh sách ngoại lệ do phụ huynh quản lý."
+    },
+    {
+      "category_code": "UNCLASSIFIED",
+      "default_action": "REVIEW",
+      "interpretation": "Chờ duyệt",
+      "parent_guidance": "Không tự động cho phép; ghi nhận tên miền/tiến trình và yêu cầu phụ huynh quyết định."
+    }
+  ]
+}

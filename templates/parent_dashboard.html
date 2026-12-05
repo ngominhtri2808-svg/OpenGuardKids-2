@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>OpenGuard Kids — Bảng điều khiển phụ huynh (demo)</title>
+  <style>
+    :root { color-scheme: light; --ink:#172033; --muted:#667085; --line:#e5e9f0; --blue:#315be8; --surface:#fff; --bg:#f5f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { background:#fff; border-bottom:1px solid var(--line); }
+    .topbar { width:min(100% - 32px,1080px); min-height:68px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .brand { font-weight:750; letter-spacing:-.02em; font-size:19px; }
+    .demo { color:#7a4800; background:#fff3d8; border:1px solid #f4d28e; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:700; }
+    main { width:min(100% - 32px,1080px); margin:26px auto 48px; }
+    .intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px; }
+    h1 { margin:0; font-size:clamp(24px,4vw,32px); letter-spacing:-.03em; }
+    .sub { margin:5px 0 0; color:var(--muted); }
+    .updated { color:var(--muted); font-size:13px; }
+    .grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 3px 12px #1b2a4610; }
+    .child { grid-column:span 7; display:flex; align-items:center; gap:16px; }
+    .avatar { flex:0 0 52px; height:52px; border-radius:16px; background:#e9edff; display:grid; place-items:center; color:var(--blue); font-weight:800; font-size:20px; }
+    .device { grid-column:span 5; }
+    .section-title { margin:0 0 13px; font-size:15px; color:var(--muted); font-weight:650; }
+    .status { display:flex; gap:9px; align-items:center; font-weight:700; }
+    .dot { width:9px; height:9px; border-radius:50%; background:#1fa971; }
+    .small { margin:4px 0 0; color:var(--muted); font-size:14px; }
+    .usage { grid-column:span 5; }
+    .activity { grid-column:span 7; }
+    .usage-row { display:flex; align-items:baseline; gap:7px; }
+    .number { font-size:36px; font-weight:760; letter-spacing:-.04em; }
+    .slash { color:var(--muted); }
+    .bar { height:10px; border-radius:9px; background:#edf0f5; overflow:hidden; margin:14px 0 8px; }
+    .bar span { display:block; height:100%; width:47%; background:var(--blue); border-radius:inherit; }
+    .activity-list { display:grid; gap:12px; }
+    .activity-item { display:flex; align-items:center; gap:12px; }
+    .badge { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; font-size:13px; font-weight:800; }
+    .green { background:#e5f7ef; color:#08784b; } .blue { background:#e9edff; color:#315be8; } .orange { background:#fff0df; color:#a95700; }
+    .item-name { font-weight:700; } .item-detail { color:var(--muted); font-size:13px; }
+    .actions { grid-column:span 12; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    button { min-height:48px; border:1px solid #d7deeb; background:#fff; color:var(--ink); border-radius:12px; padding:10px 14px; font:inherit; font-weight:700; text-align:left; cursor:default; }
+    button span { display:block; color:var(--muted); font-size:12px; font-weight:450; }
+    .action-link { min-height:48px; border:1px solid #d7deeb; background:#fff; color:var(--ink); border-radius:12px; padding:10px 14px; font:inherit; font-weight:700; text-align:left; text-decoration:none; }
+    .action-link span { display:block; color:var(--muted); font-size:12px; font-weight:450; }
+    footer { color:var(--muted); text-align:center; font-size:12px; padding:18px 16px 26px; }
+    @media (max-width:680px) {
+      .topbar { min-height:60px; } main { margin-top:20px; }
+      .intro { align-items:flex-start; flex-direction:column; gap:7px; }
+      .child,.device,.usage,.activity { grid-column:span 12; }
+      .card { padding:17px; border-radius:14px; }
+      .actions { grid-template-columns:1fr; gap:9px; }
+      button,.action-link { min-height:54px; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="topbar"><div class="brand">OpenGuard Kids</div><span class="demo">CHẾ ĐỘ DEMO · DỮ LIỆU GIẢ</span></div></header>
+  <main>
+    <div class="intro">
+      <div><h1>Bảng điều khiển</h1><p class="sub">Tổng quan thiết bị và hoạt động của trẻ</p></div>
+      <div class="updated">{{ today_label }} · dữ liệu minh họa</div>
+    </div>
+    <section class="grid" aria-label="Tổng quan phụ huynh">
+      <article class="card child"><div class="avatar" aria-hidden="true">MA</div><div><p class="section-title">HỒ SƠ TRẺ</p><strong>{{ child_name }}</strong><p class="small">1 thiết bị được ghép đôi (demo)</p></div></article>
+      <article class="card device"><p class="section-title">TRẠNG THÁI THIẾT BỊ</p><div class="status"><span class="dot" aria-hidden="true"></span>{{ device_name }}</div><p class="small">{{ device_status }}</p></article>
+      <article class="card usage"><p class="section-title">THỜI GIAN HÔM NAY</p><div class="usage-row"><span class="number">{{ used_minutes // 60 }}g {{ used_minutes % 60 }}p</span><span class="slash">/ {{ daily_limit_minutes // 60 }} giờ</span></div><div class="bar" role="img" aria-label="Đã dùng khoảng 47 phần trăm hạn mức"><span></span></div><p class="small">Còn {{ daily_limit_minutes - used_minutes }} phút trong hạn mức demo</p></article>
+      <article class="card activity"><p class="section-title">HOẠT ĐỘNG GẦN ĐÂY</p><div class="activity-list">{% for item in activities %}<div class="activity-item"><span class="badge {{ item.tone }}" aria-hidden="true">{% if item.tone == 'orange' %}!{% elif item.tone == 'green' %}H{% else %}G{% endif %}</span><div><div class="item-name">{{ item.name }}</div><div class="item-detail">{{ item.detail }}</div></div></div>{% endfor %}</div></article>
+      <nav class="actions" aria-label="Tác vụ phụ huynh"><a class="action-link" href="/quota">Hạn mức hôm nay<span>Xem và điều chỉnh · bản demo</span></a><button type="button">Lịch sử sử dụng<span>Xem lịch trong tuần · bản demo</span></button><button type="button">Thiết bị của trẻ<span>Trạng thái và ghép đôi · bản demo</span></button></nav>
+    </section>
+  </main>
+  <footer>Giao diện học tập, chưa đăng nhập và chưa điều khiển thiết bị thật. Các nút hiện chỉ minh họa.</footer>
+</body>
+</html>

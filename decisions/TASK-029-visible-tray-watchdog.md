@@ -1,0 +1,18 @@
+# TASK-029 — Tự dừng khi không có biểu tượng
+
+- Ngày cập nhật: 03/12/2026
+- Trạng thái: TASK-029 Done; verifier logic và hai phép thử vòng đời Windows Service qua SCM đều đạt.
+- Căn cứ: Checklist_OpenGuard_Kids.md, F5-15, trang 7; TASK-025/028.
+
+## Thiết kế
+
+- Tray thoát nếu Windows không thể thêm hoặc khôi phục icon.
+- Service chỉ tiếp tục sau heartbeat `/v1/status` từ tray hợp lệ. Có grace 90 giây khi service mới chạy; sau heartbeat đầu, 30 giây không có heartbeat sẽ làm `SvcDoRun` thoát bình thường.
+- Khi tray tự thoát hoặc bị đóng, kênh dừng theo heartbeat timeout; service không chuyển sang chế độ nền/ẩn và không thực thi giám sát hay hạn chế.
+- Normal service exit dùng mã thành công để Windows failure recovery của TASK-025 không khởi động lại service khi tray vắng.
+
+## Kết quả xác minh
+
+Ngày 2026-12-03, chủ dự án chạy `scripts/verify_task029_watchdog.py`; biên grace 90 giây, heartbeat/timeout 30 giây, đường dừng bình thường của service và fail-visible của tray đều PASS. Biên bản: `evidence/TASK-029-watchdog-verification.md`.
+
+Ngày 2026-12-03, chủ dự án xác nhận trên SCM thật: thoát tray khi service chạy và sau 40 giây service Stopped với exit code 0; khởi động service khi tray vắng và sau 105 giây service Stopped với exit code 0. Biên bản: `evidence/TASK-029-watchdog-verification.md`. TASK-029 Done.
