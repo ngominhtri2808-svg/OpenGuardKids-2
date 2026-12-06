@@ -20,7 +20,8 @@ Ngày ghi: 06/12/2026. Dùng file này để tiếp tục lab và ghi kết qu�
 - Checkpoint đã tạo: `Windows 11 moi cai`; `Windows 11 + Python 3.14 + Git`; `Lab - service va tray ket noi`. **Kiểm tra tên checkpoint trong Hyper-V Manager trước khi Apply**, vì Apply sẽ đưa VM về trạng thái cũ và bỏ các thay đổi sau mốc đó.
 - Python 3.14.10 được cài cho mọi người dùng tại `C:\Program Files\Python314`; Git 2.56.1; mã nguồn ở `C:\Users\ngomi\OpenGuardKids`. `scripts/check_environment.py` đã PASS.
 - `OpenGuardLab` đã được tạo bằng `net user OpenGuardLab * /add`; `net user OpenGuardLab` cho thấy tài khoản thuộc `Users`. Script `provision_task030_acl.ps1` đã cấp ACL và tạo IPC token.
-- Ngày 06/12/2026, đã khởi tạo `C:\ProgramData\OpenGuardKids\agent-state.sqlite3` trên VM. `icacls` chỉ hiện `Administrators` và `SYSTEM` có Full Control. Sau khi khởi động lại service, `scripts/verify_task031_service_store.py` báo `TASK-031 service-store verification: PASS`: service đọc được policy demo từ ProgramData. Chưa chạy phép thử ghi database dưới tài khoản `OpenGuardLab` của VM mới.
+- Ngày 06/12/2026, đã khởi tạo `C:\ProgramData\OpenGuardKids\agent-state.sqlite3` trên VM. `icacls` chỉ hiện `Administrators` và `SYSTEM` có Full Control. Sau khi khởi động lại service, `scripts/verify_task031_service_store.py` báo `TASK-031 service-store verification: PASS`: service đọc được policy demo từ ProgramData. `scripts/verify_task031_local_store.py` cũng PASS cho WAL và dữ liệu sau khi mở lại database tạm.
+- Đã đăng nhập `OpenGuardLab` lần đầu trong VM, `whoami` là `openguardkids\openguardlab`. Khi service dừng, script `verify_task031_store_acl.ps1` chạy từ `C:\Users\Public\Documents` báo `Standard account cannot open the ProgramData database for writing: PASS`. Sau phép thử này cần quay lại `ngomi` và khởi động service; chưa xác nhận service đã chạy lại.
 - Service `OpenGuardKidsLearningService` đã cài dưới `LocalSystem`, startup `Manual`, từng được xác nhận `STATE: 4 RUNNING`. Tray đã chuyển từ “Service chưa kết nối” sang **“Service cục bộ đang chạy · demo”**.
 - VM đã `git pull` tới commit `2245ebe`. Mã mới tự chuẩn bị DLL runtime và đường dẫn import cho service khi `install`/`update`. Hai bước đó đã được áp dụng thủ công trước khi pull ở VM hiện tại.
 - Service/tray hiện chỉ cho thấy vòng đời và timer demo. Chưa nối bộ đếm sử dụng, chặn tiến trình hay DNS Windows thành cơ chế thực thi trên máy trẻ.
@@ -104,7 +105,7 @@ Set-Location "$env:USERPROFILE\OpenGuardKids"
 .\.venv\Scripts\python.exe .\scripts\verify_task045_usage_counter.py --live-hour
 ```
 
-**Chưa thể kiểm tra child account đúng nghĩa trên VM này:** `OpenGuardLab` chưa đăng nhập lần đầu, và mã nguồn hiện nằm trong profile `ngomi`. Không nới ACL của kho ProgramData để chữa lỗi truy cập mã nguồn. Trước khi thử tray dưới tài khoản trẻ, cần cách cài đặt chung mà tài khoản Standard user đọc/chạy được; sau đó chạy `scripts/verify_task030_acl.ps1` dưới tài khoản trẻ và giữ nguyên giới hạn ghi database/token.
+**Còn chờ tray dưới tài khoản trẻ:** `OpenGuardLab` đã đăng nhập và PASS phép thử không ghi được database; mã nguồn hiện nằm trong profile `ngomi`. Không nới ACL của kho ProgramData để chữa lỗi truy cập mã nguồn. Trước khi thử tray dưới tài khoản trẻ, cần cách cài đặt chung mà tài khoản Standard user đọc/chạy được; sau đó chạy `scripts/verify_task030_acl.ps1` dưới tài khoản trẻ và giữ nguyên giới hạn ghi database/token.
 
 ## 6. Mẫu ghi kết quả sau mỗi buổi lab
 
