@@ -45,6 +45,10 @@ def prepare_service_runtime() -> Path:
     venv_root = Path(sys.exec_prefix).resolve()
     service_dir = Path(sys.prefix).resolve() / "Scripts"
     service_dir.mkdir(parents=True, exist_ok=True)
+    project_root = Path(__file__).resolve().parents[1]
+    site_packages = service_dir.parent / "Lib" / "site-packages"
+    site_packages.mkdir(parents=True, exist_ok=True)
+    (site_packages / "openguardkids.pth").write_text(f"{project_root}\n", encoding="utf-8")
     service_exe = service_dir / "pythonservice.exe"
     if not service_exe.exists():
         candidates = (
@@ -63,11 +67,15 @@ def prepare_service_runtime() -> Path:
 
     python_dll_name = f"python{sys.version_info.major}{sys.version_info.minor}.dll"
     python_dll_source = Path(sys.base_prefix) / python_dll_name
-    python_dll_target = service_dir / python_dll_name
     if not python_dll_source.is_file():
         raise FileNotFoundError(f"Python runtime DLL was not found: {python_dll_source}")
-    if not python_dll_target.exists() or python_dll_source.stat().st_mtime > python_dll_target.stat().st_mtime:
-        shutil.copy2(python_dll_source, python_dll_target)
+    for dll_name in (python_dll_name, "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+        source = Path(sys.base_prefix) / dll_name
+        if not source.is_file():
+            continue
+        target = service_dir / dll_name
+        if not target.exists() or source.stat().st_mtime > target.stat().st_mtime:
+            shutil.copy2(source, target)
 
     return service_exe
 
