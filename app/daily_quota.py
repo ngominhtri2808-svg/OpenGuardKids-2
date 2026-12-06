@@ -38,11 +38,14 @@ def evaluate_daily_quota(
     *,
     local_day: date,
     used_seconds: int,
+    reward_seconds: int = 0,
 ) -> dict[str, Any]:
     """Report quota/grace/lock boundaries; does not perform an OS lock."""
     if isinstance(used_seconds, bool) or not isinstance(used_seconds, int) or used_seconds < 0:
         raise ValueError("used_seconds must be a nonnegative integer")
-    limit_seconds = quota_limit_seconds(policy, local_day)
+    if isinstance(reward_seconds, bool) or not isinstance(reward_seconds, int) or reward_seconds < 0:
+        raise ValueError("reward_seconds must be a nonnegative integer")
+    limit_seconds = quota_limit_seconds(policy, local_day) + reward_seconds
     lock_at_seconds = limit_seconds + GRACE_SECONDS
     locked = used_seconds >= lock_at_seconds
     in_grace = limit_seconds <= used_seconds < lock_at_seconds
@@ -50,6 +53,7 @@ def evaluate_daily_quota(
         "local_day": local_day.isoformat(),
         "day_type": "weekend" if local_day.weekday() >= 5 else "weekday",
         "limit_seconds": limit_seconds,
+        "reward_seconds": reward_seconds,
         "used_seconds": used_seconds,
         "grace_seconds": max(0, lock_at_seconds - used_seconds) if in_grace else 0,
         "locked": locked,
@@ -62,17 +66,19 @@ def record_daily_usage(
     *,
     local_day: date,
     additional_seconds: int,
+    child_id: str | None = None,
 ) -> dict[str, Any]:
     """Atomically persist usage for the day, capped at quota plus grace."""
     if isinstance(additional_seconds, bool) or not isinstance(additional_seconds, int) or additional_seconds < 0:
         raise ValueError("additional_seconds must be a nonnegative integer")
-    limit_seconds = quota_limit_seconds(policy, local_day)
+    reward_seconds = store.reward_seconds(child_id=child_id, local_day=local_day.isoformat()) if child_id else 0
+    limit_seconds = quota_limit_seconds(policy, local_day) + reward_seconds
     persisted = store.add_daily_quota_usage(
         local_day.isoformat(),
         additional_seconds,
         lock_at_seconds=limit_seconds + GRACE_SECONDS,
     )
-    return evaluate_daily_quota(policy, local_day=local_day, used_seconds=persisted["used_seconds"])
+    return evaluate_daily_quota(policy, local_day=local_day, used_seconds=persisted["used_seconds"], reward_seconds=reward_seconds)
 
 
 def record_daily_usage_with_clock_guard(
@@ -83,6 +89,7 @@ def record_daily_usage_with_clock_guard(
     wall_now: datetime,
     monotonic_now: float,
     additional_seconds: int,
+    child_id: str | None = None,
 ) -> dict[str, Any]:
     """Observe guarded time and record quota only under its nondecreasing local date."""
     observation = clock_guard.observe(wall_now=wall_now, monotonic_now=monotonic_now)
@@ -92,6 +99,7 @@ def record_daily_usage_with_clock_guard(
         policy,
         local_day=local_day,
         additional_seconds=additional_seconds,
+        child_id=child_id,
     )
     result["clock_rollback_detected"] = observation["rollback_detected"]
     result["clock_rollback_seconds"] = observation["rollback_seconds"]

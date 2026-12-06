@@ -11,6 +11,7 @@
 | Liệt kê hồ sơ trẻ | Có, chỉ qua query theo parent | Không | Không mặc định |
 | Sửa policy | Có, chỉ trẻ thuộc parent | Không | Không mặc định |
 | Quản lý thiết bị | Có, chỉ trẻ thuộc parent | Không | Không mặc định |
+| Tạo mã ghép đôi | Có, kèm consent/CSRF và giới hạn ownership | Không | Không mặc định |
 | Gửi lệnh | Có, chỉ thiết bị thuộc trẻ của parent | Không | Không mặc định |
 | Xem báo cáo | Có, chỉ trẻ thuộc parent | Chỉ báo cáo child_id của chính mình | Không mặc định |
 | Xem audit | Có, chỉ dữ liệu thuộc parent | Không | Chỉ khi có grant `audit:view:any` rõ ràng |
@@ -21,6 +22,7 @@ Admin không có quyền đọc dữ liệu gia đình theo mặc định; quy�
 ## Triển khai
 
 - `app/security/authorization.py`: enum Role/Action, immutable Principal, `is_allowed`, `authorize` và FastAPI dependency `require_action`.
+- Tạo pairing code là thao tác phụ huynh được phép; route ghép đôi áp dụng action `PAIRING_CODE_CREATE`, còn consent và ownership được kiểm soát ở luồng tương ứng.
 - Child-view cần `child_id` được xác thực gắn với identity; dependency report đọc `child_id` từ path param `child_id` và chỉ cho phép khớp chính mình.
 - Bản hiện tại chưa có route đăng nhập, child-view identity hay admin provisioning; dependency `get_principal` sẽ nối với authentication khi API được dựng. Không truyền Principal từ request body/query.
 

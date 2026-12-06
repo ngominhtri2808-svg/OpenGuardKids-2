@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.models import (
     AuditRecord,
     Child,
+    ChildDeletionRequest,
     Command,
     Device,
     EventBatchKey,
@@ -26,6 +27,12 @@ def get_child_for_parent(session: Session, parent_id: str, child_id: str) -> Chi
     statement = select(Child).where(
         Child.id == child_id,
         Child.parent_id == parent_id,
+        ~exists(
+            select(ChildDeletionRequest.id).where(
+                ChildDeletionRequest.child_id == Child.id,
+                ChildDeletionRequest.completed_at.is_(None),
+            )
+        ),
     )
     return session.scalar(statement)
 
@@ -34,13 +41,34 @@ def get_device_for_parent(session: Session, parent_id: str, device_id: str) -> D
     statement = (
         select(Device)
         .join(Child, Device.child_id == Child.id)
-        .where(Device.id == device_id, Child.parent_id == parent_id)
+        .where(
+            Device.id == device_id,
+            Child.parent_id == parent_id,
+            ~exists(
+                select(ChildDeletionRequest.id).where(
+                    ChildDeletionRequest.child_id == Child.id,
+                    ChildDeletionRequest.completed_at.is_(None),
+                )
+            ),
+        )
     )
     return session.scalar(statement)
 
 
 def list_children_for_parent(session: Session, parent_id: str) -> list[Child]:
-    statement = select(Child).where(Child.parent_id == parent_id).order_by(Child.created_at)
+    statement = (
+        select(Child)
+        .where(
+            Child.parent_id == parent_id,
+            ~exists(
+                select(ChildDeletionRequest.id).where(
+                    ChildDeletionRequest.child_id == Child.id,
+                    ChildDeletionRequest.completed_at.is_(None),
+                )
+            ),
+        )
+        .order_by(Child.created_at)
+    )
     return list(session.scalars(statement))
 
 
@@ -54,7 +82,15 @@ def list_devices_for_parent(
     statement = (
         select(Device)
         .join(Child, Device.child_id == Child.id)
-        .where(Child.parent_id == parent_id)
+        .where(
+            Child.parent_id == parent_id,
+            ~exists(
+                select(ChildDeletionRequest.id).where(
+                    ChildDeletionRequest.child_id == Child.id,
+                    ChildDeletionRequest.completed_at.is_(None),
+                )
+            ),
+        )
         .order_by(Device.enrolled_at, Device.id)
     )
     if child_id is not None:

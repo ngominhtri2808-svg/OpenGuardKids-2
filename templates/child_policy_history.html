@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nhật ký luật của em — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--bg:#f0f7ff}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,820px);margin:auto}.bar{height:68px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:850;color:var(--ink);text-decoration:none}.brand::before{content:"🛡️";width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:#eef2ff}.nav{display:flex;gap:12px;align-items:center}.nav a{color:#4f46e5;font-weight:800;text-decoration:none}.nav form{margin:0}.exit{min-height:40px;background:#eef2ff;border:1px solid #dfe5ff;border-radius:11px;padding:7px 11px;color:#4f46e5;font:inherit;font-weight:800;cursor:pointer}
+    main{padding:24px 0 44px}.hero{position:relative;overflow:hidden;padding:22px 24px;margin-bottom:15px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"✨";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:38px}h1{font-size:clamp(27px,6vw,36px);margin:0 0 5px;letter-spacing:-.04em}.hint{color:var(--muted);margin:0 48px 0 0}.notice,.entry,.empty{background:#fff;border:1px solid #dbe7f5;border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 10px 24px #6366f10b}.notice{display:flex;gap:10px;align-items:flex-start;background:#f3f7ff;border-color:#dce7fa;color:#455b85;font-size:14px}.notice-icon{flex:0 0 25px;width:25px;height:25px;display:grid;place-items:center;border-radius:9px;background:#e0e7ff;color:#4f46e5;font-weight:850}.entry h2{font-size:18px;margin:0}.time{font-size:13px;color:var(--muted);margin:4px 0 12px}.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}.side{border:1px solid #e6ecf5;border-radius:13px;padding:12px;background:#fbfdff;min-width:0}.side strong{display:block;margin-bottom:6px;color:#4f46e5;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.side p{margin:0;white-space:pre-line;overflow-wrap:anywhere}.empty{border-style:dashed;background:#fff}.foot{text-align:center;font-size:12px;color:var(--muted);margin:22px 12px}
+    @media(max-width:560px){.bar{height:62px}.bar,main{width:min(100% - 24px,820px)}.hero{padding:18px}.hero::after{display:none}.hint{margin-right:0}.compare{grid-template-columns:1fr}.entry,.notice,.empty{padding:14px}.nav{gap:7px}.nav a{font-size:13px}.exit{font-size:12px;padding:6px 8px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/child-view/report">OpenGuard Kids</a><div class="nav"><a href="/child-view/report">Báo cáo của em</a><form method="post" action="/child-view/exit"><button class="exit" type="submit">Thoát chế độ trẻ</button></form></div></div></header>
+  <main>
+    <section class="hero"><h1>Nhật ký luật của em</h1><p class="hint">Xem những lần người lớn thay đổi hạn mức, lịch và luật · giờ Việt Nam · tối đa 100 thay đổi gần nhất.</p></section>
+    <section class="notice"><span class="notice-icon" aria-hidden="true">i</span><span>Đây là lịch sử thay đổi của hồ sơ đang mở. Trang chỉ xem; em không thể sửa luật tại đây.</span></section>
+    {% if has_entries %}
+      {% for item in entries %}
+      <article class="entry"><h2>{{ item.change }}</h2><div class="time">{{ item.created_at }}</div><div class="compare"><div class="side"><strong>Trước</strong><p>{{ item.before }}</p></div><div class="side"><strong>Sau</strong><p>{{ item.after }}</p></div></div></article>
+      {% endfor %}
+    {% else %}
+      <article class="empty"><strong>Chưa có thay đổi luật nào.</strong><div>Khi người lớn thay đổi hạn mức, lịch hoặc danh sách luật, thay đổi sẽ hiện ở đây.</div></article>
+    {% endif %}
+    <p class="foot">Nếu em thấy điều gì chưa đúng, hãy trao đổi với người lớn.</p>
+  </main>
+</body>
+</html>

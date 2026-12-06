@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f0f7ff">
+  <title>Nhiệm vụ và thưởng giờ — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dbe7f5;--primary:#6366f1;--bg:#f0f7ff;--surface:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+    .bar,main{width:min(calc(100% - 32px),900px);margin:auto}
+    .bar{height:68px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:18px;font-weight:850;text-decoration:none}
+    .brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}
+    .account,.back{color:#4f46e5;font-weight:800;text-decoration:none}
+    main{padding:26px 0 46px}
+    .back{display:inline-flex;align-items:center;min-height:40px;margin-bottom:14px}
+    .hero{position:relative;overflow:hidden;padding:22px 24px;margin-bottom:15px;border:1px solid var(--line);border-radius:23px;background:linear-gradient(135deg,#fff,#f7faff)}
+    .hero::after{content:"⭐";position:absolute;right:26px;top:50%;transform:translateY(-50%);font-size:48px;opacity:.78}
+    .eyebrow{margin:0 0 4px;color:#4f46e5;font-size:12px;font-weight:850;letter-spacing:.08em}
+    h1{margin:0;font-size:clamp(27px,5vw,34px);line-height:1.15;letter-spacing:-.04em}
+    .hero-copy{max-width:680px;margin:8px 55px 0 0;color:var(--muted)}
+    .notice{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;margin:0 0 16px;border:1px solid #dce7fa;border-radius:15px;background:#f3f7ff;color:#455b85;font-size:13px}
+    .notice-icon{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:#e0e7ff;color:#4f46e5;font-weight:900}
+    .card{padding:20px;margin:14px 0;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 12px 28px #6366f10d}
+    .section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+    h2{margin:0;font-size:19px;letter-spacing:-.02em}
+    .section-copy{margin:4px 0 0;color:var(--muted);font-size:13px}
+    .form-fields{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;align-items:end;gap:12px}
+    label{display:grid;gap:6px;color:#344054;font-size:13px;font-weight:800}
+    input{width:100%;min-height:46px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:var(--ink);font:inherit}
+    input:focus{outline:3px solid #6366f126;border-color:#6366f1}
+    .hint{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:500}
+    button{min-height:46px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);box-shadow:0 7px 15px #6366f121;color:#fff;font:inherit;font-weight:850;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}
+    .message{min-height:22px;margin:0 2px;color:#9b2c22;font-size:13px}
+    .task-list{display:grid;gap:11px}
+    .task-card{margin:0;border-left:4px solid #a5b4fc}
+    .task-card.submitted{border-left-color:#fbbf24}
+    .task-card.approved{border-left-color:#34d399}
+    .task-card.rejected{border-left-color:#f87171}
+    .task-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+    .task-title{min-width:0;margin:0;font-size:17px;font-weight:850;overflow-wrap:anywhere}
+    .state{display:inline-flex;align-items:center;flex:0 0 auto;padding:5px 10px;border:1px solid #dfe5ff;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:12px;font-weight:850}
+    .state.submitted{border-color:#f3dfa5;background:#fff7df;color:#805500}
+    .state.approved{border-color:#ccebd6;background:#e8f8ee;color:#16803c}
+    .state.rejected{border-color:#f1cbcb;background:#fff0f0;color:#b42318}
+    .task-details{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;color:var(--muted);font-size:13px}
+    .reward{padding:4px 9px;border-radius:999px;background:#f0f9ff;color:#0369a1;font-weight:850}
+    .task-id{margin-top:7px;color:#8792a5;font-size:11px;overflow-wrap:anywhere}
+    .review-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+    .review-actions button{min-height:44px}
+    .review-actions .reject{border:1px solid #dbe3ee;background:#fff;box-shadow:none;color:#475569}
+    .empty{padding:20px;border:1px dashed #dbe7f5;border-radius:16px;background:#fbfdff;color:var(--muted)}
+    .footer{margin:17px 2px 0;color:var(--muted);font-size:12px}
+    @media(max-width:640px){
+      .bar,main{width:min(calc(100% - 24px),900px)}
+      .bar{height:62px}.brand{font-size:16px}
+      main{padding-top:18px}
+      .hero{padding:19px;border-radius:20px}
+      .hero::after{display:none}
+      .hero-copy{margin-right:0}
+      .form-fields{grid-template-columns:1fr}
+      .form-fields button{width:100%}
+      .card{padding:16px;border-radius:17px}
+    }
+    @media(max-width:460px){
+      .account{font-size:13px}
+      .task-top{display:grid;gap:8px}
+      .state{justify-self:start}
+      .review-actions{display:grid;grid-template-columns:1fr 1fr}
+      .review-actions button{width:100%;padding:9px 10px}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+  </style>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a>
+    <section class="hero">
+      <p class="eyebrow">CÙNG EM HOÀN THÀNH MỤC TIÊU</p>
+      <h1>Nhiệm vụ và thưởng giờ</h1>
+      <p class="hero-copy">Giao một việc nhỏ, để trẻ báo hoàn thành, rồi bạn quyết định có cộng thời gian thưởng hay không.</p>
+    </section>
+    <p class="notice"><span class="notice-icon" aria-hidden="true">i</span><span>Hồ sơ: <strong>{{ child_name }}</strong>. Bản lab chưa tự đo thời gian sử dụng trên thiết bị; thưởng chỉ được cộng sau khi phụ huynh duyệt.</span></p>
+
+    <section class="card" aria-labelledby="create-heading">
+      <div class="section-heading"><div><h2 id="create-heading">Giao nhiệm vụ mới</h2><p class="section-copy">Chọn mô tả ngắn gọn và số phút thưởng phù hợp.</p></div></div>
+      <form id="new-task">
+        <div class="form-fields">
+          <label>Tên nhiệm vụ
+            <input name="title" maxlength="120" required placeholder="Ví dụ: Đọc sách 20 phút">
+            <span class="hint">Tối đa 120 ký tự</span>
+          </label>
+          <label>Số phút thưởng
+            <input name="reward_minutes" type="number" min="1" max="120" step="1" value="15" required>
+            <span class="hint">Từ 1 đến 120 phút</span>
+          </label>
+          <button type="submit">Giao nhiệm vụ</button>
+        </div>
+      </form>
+    </section>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+
+    <section aria-labelledby="tasks-heading">
+      <div class="section-heading"><div><h2 id="tasks-heading">Nhiệm vụ đã giao</h2><p class="section-copy">Các nhiệm vụ mới nhất của hồ sơ này.</p></div></div>
+      {% if tasks %}
+        <div class="task-list">
+          {% for task in tasks %}
+            <article class="card task-card{% if task.status == 'submitted' %} submitted{% elif task.status == 'approved' %} approved{% elif task.status == 'rejected' %} rejected{% endif %}">
+              <div class="task-top">
+                <h3 class="task-title">{{ task.title }}</h3>
+                <span class="state{% if task.status == 'submitted' %} submitted{% elif task.status == 'approved' %} approved{% elif task.status == 'rejected' %} rejected{% endif %}">
+                  {% if task.status == 'assigned' %}Đã giao{% elif task.status == 'submitted' %}Chờ bạn duyệt{% elif task.status == 'approved' %}Đã duyệt{% else %}Đã từ chối{% endif %}
+                </span>
+              </div>
+              <div class="task-details"><span class="reward">🎁 {{ task.reward_minutes }} phút thưởng</span>{% if task.status == 'submitted' %}<span>Trẻ đã báo hoàn thành</span>{% endif %}</div>
+              <div class="task-id">Mã nhiệm vụ lab: {{ task.id }}</div>
+              {% if task.status == 'submitted' %}
+                <div class="review-actions">
+                  <button type="button" data-task-id="{{ task.id }}" data-decision="approved">Duyệt thưởng</button>
+                  <button class="reject" type="button" data-task-id="{{ task.id }}" data-decision="rejected">Từ chối</button>
+                </div>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty">Chưa có nhiệm vụ nào. Tạo nhiệm vụ đầu tiên ở phía trên nhé.</div>
+      {% endif %}
+    </section>
+    <p class="footer">Trẻ báo hoàn thành qua agent lab đã ghép đôi. Mỗi nhiệm vụ chỉ được duyệt một lần.</p>
+  </main>
+  <script>
+    const base={{ ('/parent/children/' ~ child_id ~ '/reward-tasks')|tojson }};
+    const csrf={{ csrf_token|tojson }};
+    const demoMode={{ demo_mode|default(false)|tojson }};
+    const message=document.getElementById("message");
+
+    async function send(url,body){
+      const response=await fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:body?JSON.stringify(body):"{}"});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.detail||`HTTP ${response.status}`);
+      return data;
+    }
+
+    document.getElementById("new-task").addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.target,button=form.querySelector('button[type="submit"]');
+      if(demoMode){message.textContent="Bản xem thử chỉ minh họa; thay đổi chưa được lưu.";return;}
+      button.disabled=true;
+      try{
+        await send(base,{title:form.elements.namedItem("title").value,reward_minutes:Number(form.elements.namedItem("reward_minutes").value)});
+        location.reload();
+      }catch(error){
+        message.textContent=`Không giao được nhiệm vụ: ${error.message}`;
+        button.disabled=false;
+      }
+    });
+
+    document.querySelectorAll("[data-task-id]").forEach(button=>button.addEventListener("click",async()=>{
+      if(demoMode){message.textContent="Bản xem thử chỉ minh họa; chưa lưu quyết định.";return;}
+      button.disabled=true;
+      try{
+        await send(`${base}/${button.dataset.taskId}/${button.dataset.decision}`);
+        location.reload();
+      }catch(error){
+        message.textContent=`Không lưu được quyết định: ${error.message}`;
+        button.disabled=false;
+      }
+    }));
+  </script>
+</body>
+</html>

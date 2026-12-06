@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tên miền được truy vấn nhiều — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#e5e9f0;--blue:#315be8;--bg:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:#fff;border-bottom:1px solid var(--line)}.bar,main{width:min(100% - 32px,900px);margin:auto}.bar{height:64px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:19px;font-weight:750;color:var(--ink);text-decoration:none}
+    main{margin:30px auto}.back,.switch{color:var(--blue);text-decoration:none;font-weight:650}.switch{margin-left:14px}h1{font-size:30px;letter-spacing:-.03em;margin:14px 0 2px}.hint,.muted{color:var(--muted)}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;margin:16px 0;box-shadow:0 3px 12px #1b2a4610}.period{font-size:14px;color:var(--muted);margin:0 0 16px}.bars{display:grid;gap:14px}.row{display:grid;grid-template-columns:38px minmax(160px,230px) minmax(80px,1fr) 105px;gap:12px;align-items:center}.rank{font-weight:750;color:var(--muted)}.domain,.value{font-size:14px}.domain{font-weight:650;overflow-wrap:anywhere}.value{text-align:right;font-variant-numeric:tabular-nums}.track{height:15px;border-radius:99px;background:#edf0f5;overflow:hidden}.fill{height:100%;width:var(--width);background:linear-gradient(90deg,#315be8,#63a1ff);border-radius:99px}.empty{background:#fff8e8;border-color:#f2dba7}.summary{font-weight:700;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.foot{font-size:13px;color:var(--muted);margin-top:20px}
+    @media(max-width:620px){main{margin-top:20px}.card{padding:16px}.row{grid-template-columns:28px minmax(100px,1fr) 80px;gap:8px}.track{grid-column:2/4;grid-row:2}.value{font-size:12px}.domain{font-size:13px}}
+  </style>
+  <style>
+    :root{--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--bg:#f0f7ff}
+    body{background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%)}
+    header{background:rgba(255,255,255,.9);backdrop-filter:blur(12px)}.brand{display:flex;align-items:center;gap:10px}.brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.back,.switch{color:#4f46e5}.hero{position:relative;overflow:hidden;padding:20px 24px;margin:14px 0 16px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"🌐";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:38px}.hero h1{margin:0;font-size:29px}.hero .hint{margin:6px 50px 0}.card{border:1px solid #dbe7f5;border-radius:22px;box-shadow:0 14px 36px #6366f10d}.rank{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#eef2ff;color:#4f46e5}.track{height:12px;border-radius:99px}.fill{background:linear-gradient(90deg,#6366f1,#38bdf8)}.summary{border-top:1px solid #edf1f7}
+    .back-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.switches{display:flex;gap:8px}.switches a{display:inline-block;margin:0;padding:7px 10px;border:1px solid #dbe7f5;border-radius:10px;background:#fff;font-size:13px;text-decoration:none}.account{color:#4f46e5;text-decoration:none;font-weight:750}.hero .hint{font-size:14px}.card h2{font-size:18px;margin:0 0 3px}.period{font-size:13px}
+    @media(max-width:620px){.back-row{align-items:flex-start}.switches{display:grid}.switches a{padding:5px 8px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hero .hint{margin-right:0}.card{padding:16px;border-radius:18px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <div class="back-row"><a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a><nav class="switches" aria-label="Báo cáo khác"><a href="/parent/children/{{ child_id }}/usage/apps">Top ứng dụng</a><a href="/parent/children/{{ child_id }}/usage">Thời lượng</a></nav></div>
+    <section class="hero"><h1>10 tên miền được truy vấn nhiều nhất</h1><p class="hint"><strong>{{ child_name }}</strong> · {{ window_start }}–{{ window_end }} · theo lượt truy vấn.</p></section>
+    {% if not has_usage %}
+    <article class="card empty"><strong>Chưa có dữ liệu tên miền.</strong><div>Báo cáo sẽ có số liệu khi thiết bị gửi event truy vấn tên miền.</div></article>
+    {% else %}
+    <section class="card" aria-label="Xếp hạng tên miền theo lượt truy vấn">
+      <h2>Tên miền theo lượt được ghi nhận</h2><p class="period">Lượt truy vấn trong 8 tuần gần nhất</p>
+      <div class="bars" role="list">
+        {% for item in domains %}<div class="row" role="listitem"><span class="rank">#{{ item.rank }}</span><span class="domain">{{ item.domain }}</span><div class="track" role="img" aria-label="{{ item.domain }}: {{ item.count }} lượt"><div class="fill" style="--width:{{ item.width_percent }}%"></div></div><span class="value">{{ item.count }} lượt</span></div>{% endfor %}
+      </div>
+      <div class="summary">Hiển thị {{ domains|length }} / {{ total_domains }} miền · {{ total_queries }} lượt truy vấn tổng cộng · {{ top_queries }} lượt trong danh sách</div>
+    </section>
+    {% endif %}
+    <p class="foot">Số lượt truy vấn được ghi nhận không đại diện cho thời gian truy cập hay nội dung đã xem. Lượt miền bị chặn không được gộp vào xếp hạng.</p>
+  </main>
+</body>
+</html>

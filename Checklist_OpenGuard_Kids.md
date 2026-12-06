@@ -2,7 +2,7 @@
 
 CHECKLIST TRIỂN KHAI DỰ ÁN • Phiên bản kế hoạch 1.0 • 02/12/2026
 
-Tài liệu kế hoạch cho dự án 3 vai trò, 7 tuần. Người dùng tự thực hiện và quyết định cuối cùng; trong 84 nhiệm vụ: 46 Done, 9 In Progress.
+Tài liệu kế hoạch cho dự án 3 vai trò, 7 tuần. Người dùng tự thực hiện và quyết định cuối cùng; trong 84 nhiệm vụ: 50 Done, 10 In Progress.
 
 Nguồn duy nhất: MoTa_Doan_QLyViecSuDungPCCuaTre.docx, 8 trang (tr. = trang). Mã yêu cầu và mã TASK (nhiệm vụ) do người phân tích đặt để truy vết; không phải mã gốc trừ các nhóm NT (nguyên tắc) và F (chức năng). Không viết mã nguồn ở bước này.
 
@@ -814,9 +814,9 @@ Phụ thuộc: TASK-045, TASK-009. Người thực hiện: Codex (triển khai);
 
 ### TASK-049 — Nhận diện ứng dụng
 
-Mã yêu cầu: F2-01 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F2-01 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Đã thêm schema rule ứng dụng và bộ nhận diện file theo SHA-256, kèm tên tiến trình và hành động allow/block. Hash là định danh chính để bản sao đổi tên vẫn được nhận đúng; chỉ trùng tên nhưng hash khác được coi là unknown. Verifier tổng hợp PASS ngày 2026-12-05, xem `evidence/TASK-049-application-identity-verification.md`. Bài checklist đổi tên bản sao `notepad.exe` thật thành `game.exe` còn chờ lab.
+Thực hiện: Đã thêm schema rule ứng dụng và bộ nhận diện file theo SHA-256, kèm tên tiến trình và hành động allow/block. Hash là định danh chính để bản sao đổi tên vẫn được nhận đúng; chỉ trùng tên nhưng hash khác được coi là unknown. Verifier tổng hợp PASS ngày 2026-12-05; bài lab sao chép `notepad.exe` thật thành `game.exe` và nhận diện theo SHA-256 PASS ngày 2026-12-06. Xem `evidence/TASK-049-application-identity-verification.md`.
 
 Lý do: Đáp ứng F2-01 và bảo đảm bộ nhận diện ứng dụng có thể kiểm chứng độc lập. Đầu ra: Bộ nhận diện ứng dụng.
 
@@ -824,7 +824,7 @@ Kiểm thử: Đổi tên bản sao notepad.exe thành game.exe; nhận diện v
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-037, TASK-042. Người thực hiện: Codex (triển khai); Chủ dự án (xác minh verifier) | Bằng chứng: `app/schemas/applications.py`, `app/application_identity.py`, `scripts/verify_task049_application_identity.py`, `decisions/TASK-049-application-identity.md`, `evidence/TASK-049-application-identity-verification.md` | Ngày triển khai/xác minh tổng hợp: 2026-12-05; bài lab chờ.
+Phụ thuộc: TASK-037, TASK-042. Người thực hiện: Codex (triển khai và kiểm tra lab) | Bằng chứng: `app/schemas/applications.py`, `app/application_identity.py`, `scripts/verify_task049_application_identity.py`, `scripts/verify_task049_real_notepad_lab.py`, `decisions/TASK-049-application-identity.md`, `evidence/TASK-049-application-identity-verification.md` | Ngày nghiệm thu: 2026-12-06.
 
 ### TASK-050 — Xử lý ứng dụng bị chặn
 
@@ -942,23 +942,23 @@ Phụ thuộc: TASK-056, TASK-043, TASK-037. Người thực hiện: Codex (UI/A
 
 ### TASK-058 — Cấu hình lịch
 
-Mã yêu cầu: D03 | Nguồn: tr.3,5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: D03 | Nguồn: tr.3,5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Cho chỉnh và lưu ma trận 7×48.
+Thực hiện: Đã thêm màn hình lịch 7×48, mỗi ô 30 phút, Thứ Hai đến Chủ nhật; parent session/CSRF, same-origin và ownership được kiểm tra. Lịch được mã hóa/ký trong policy version mới và giữ nguyên các trường policy khác. Chủ dự án xác nhận trang giữ version sau tải lại và agent lab nhận policy version 11 với đúng khung giờ đã đổi.
 
 Lý do: Đáp ứng D03 và bảo đảm màn hình lịch tuần có thể kiểm chứng độc lập. Đầu ra: Màn hình lịch tuần.
 
-Kiểm thử: Thay đổi một ô và kiểm tra đúng ô trên thiết bị.
+Kiểm thử: Chủ dự án xác nhận trang hiển thị version 7 sau tải lại. Sau khi chỉnh khung giờ, agent lab áp dụng version 11: `Mon 00:30-24:00 | Tue 00:30-24:00 | Wed 00:00-24:00 | Thu 00:00-24:00 | Fri 00:00-24:00 | Sat 00:00-24:00 | Sun 00:00-24:00`. Điều này xác nhận 00:00–00:30 bị khóa Thứ Hai/Thứ Ba và lịch các ngày còn lại giữ nguyên. TASK-058 đạt kiểm tra thay đổi ô và đồng bộ tới agent lab.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-056, TASK-044, TASK-037. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-056, TASK-044, TASK-037. Người thực hiện: Codex (UI/API); Chủ dự án (lab) | Bằng chứng: `app/routes/parent_policies.py`, `app/services/policies.py`, `app/schemas/schedule.py`, `app/policy_lab_agent.py`, `templates/parent_schedule.html`, `decisions/TASK-058-weekly-schedule.md`, `evidence/TASK-058-weekly-schedule.md` | Ngày nghiệm thu: 2026-12-05.
 
 ### TASK-059 — Cấu hình danh sách ứng dụng
 
-Mã yêu cầu: D04 | Nguồn: tr.3,5–6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: D04 | Nguồn: tr.3,5–6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Cho chỉnh danh sách cho phép/chặn theo định danh ứng dụng.
+Thực hiện: Đã thêm trang `/parent/children/{child_id}/applications` cho phép thêm/xóa luật `allow`/`block` theo `app_id`, tên file tiến trình và SHA-256. Có thể chọn file `.exe` để trình duyệt tính hash; file không được tải lên. API yêu cầu parent session, CSRF, same-origin và quyền sở hữu hồ sơ; server mã hóa/ký policy version mới và giữ nguyên quota/lịch. Agent lab xác thực schema policy rồi in tên/hành động ứng dụng khi nhận phiên bản mới. Chưa nối agent với detector/terminator Windows, nên chưa tự thi hành chặn ứng dụng thật.
 
 Lý do: Đáp ứng D04 và bảo đảm màn hình danh sách ứng dụng có thể kiểm chứng độc lập. Đầu ra: Màn hình danh sách ứng dụng.
 
@@ -966,13 +966,13 @@ Kiểm thử: Thêm/xóa luật, kiểm tra hiệu lực và ngoại lệ.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-056, TASK-049, TASK-037. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-056, TASK-049, TASK-037. Người thực hiện: Codex (UI/API); Chủ dự án (lab) | Bằng chứng: `app/routes/parent_policies.py`, `app/services/policies.py`, `app/schemas/applications.py`, `app/policy_sync.py`, `app/policy_lab_agent.py`, `templates/parent_applications.html`, `decisions/TASK-059-application-list.md`, `evidence/TASK-059-application-list.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Chủ dự án xác nhận lưu và tải lại policy version 12, agent nhận luật `new text document.exe=block` và `deskin_setup_v3.3.5.3_x64.exe=allow`, sau khi xóa agent báo `applications empty`. Hoàn thành theo phạm vi cấu hình/đồng bộ; chưa nối detector/terminator Windows.
 
 ### TASK-060 — Cấu hình danh sách miền
 
-Mã yêu cầu: D05 | Nguồn: tr.3,6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: D05 | Nguồn: tr.3,6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Cho chỉnh danh sách miền từ xa.
+Thực hiện: Đã thêm trang `/parent/children/{child_id}/domains` để chỉnh danh sách allow/block theo miền gốc chuẩn hóa. API lưu policy mã hóa/ký và giữ nguyên các trường khác; agent lab xác thực/cache danh sách. Trang xem trước dùng evaluator hiện có để kiểm tra luật đã lưu và ngoại lệ, không gửi DNS query. Chủ dự án xác nhận version 15 sau tải lại; `sub.blocked.example` trả `block`, `sub.allowed.example` trả `allow`; sau xóa agent báo `applications empty; domains: block=[]; allow=[]` và preview `sub.blocked.example` trả `forward (no_matching_rule)`. TASK-060 Done theo phạm vi cấu hình/preview/đồng bộ. DNS proxy/Windows chưa nối vào policy từ xa.
 
 Lý do: Đáp ứng D05 và bảo đảm màn hình danh sách miền có thể kiểm chứng độc lập. Đầu ra: Màn hình danh sách miền.
 
@@ -980,13 +980,13 @@ Kiểm thử: Thêm/xóa miền thử, kiểm tra hiệu lực và ngoại lệ.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-056, TASK-051, TASK-037. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-056, TASK-051, TASK-037. Người thực hiện: Codex (UI/API); Chủ dự án (lab) | Bằng chứng: `app/routes/parent_policies.py`, `app/services/policies.py`, `app/schemas/domains.py`, `app/dns_filter.py`, `app/policy_sync.py`, `app/policy_lab_agent.py`, `templates/parent_domains.html`, `decisions/TASK-060-domain-list.md`, `evidence/TASK-060-domain-list.md` | Ngày triển khai/nghiệm thu: 2026-12-05.
 
 ### TASK-061 — Xin thêm giờ
 
-Mã yêu cầu: NT3-01 | Nguồn: tr.2–3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: NT3-01 | Nguồn: tr.2–3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Nút gửi yêu cầu thêm giờ tới phụ huynh, lưu yêu cầu.
+Thực hiện: Đã thêm nút **Xin thêm 15 phút** vào tray client khi ghép lab bằng `--request-extra-time`. Nút gửi event `unlock_request` đã xác thực thiết bị tới `/events`; API lưu theo đúng child/device và mã hóa subject trong event store. Trang phụ huynh theo hồ sơ liệt kê thời gian, số phút và device fingerprint/ID. Đây chỉ là yêu cầu chờ phụ huynh xem, chưa phê duyệt/cộng giờ tự động.
 
 Lý do: Đáp ứng NT3-01 và bảo đảm luồng yêu cầu giờ có thể kiểm chứng độc lập. Đầu ra: Luồng yêu cầu giờ.
 
@@ -994,211 +994,211 @@ Kiểm thử: Trẻ gửi, phụ huynh thấy đúng thiết bị và yêu cầu
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-026, TASK-033, TASK-024. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-026, TASK-033, TASK-024. Người thực hiện: Codex (tray/API/portal); Chủ dự án (lab) | Bằng chứng: `app/tray_agent.py`, `app/routes/parent_policies.py`, `templates/parent_requests.html`, `decisions/TASK-061-extra-time-request.md`, `evidence/TASK-061-extra-time-request.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Chủ dự án gửi ảnh portal cho thấy yêu cầu 15 phút từ thiết bị Windows agent 0.1.0-lab, device ID `8715afa7-cdef-454a-a66d-3476af799b36`, event ID 1, thời gian 17:42:55 ngày 05/12/2026. Hoàn thành theo tiêu chí trẻ gửi và phụ huynh thấy đúng request/device; chưa có phê duyệt hoặc cộng giờ tự động.
 
 ### TASK-062 — Báo chặn nhầm
 
-Mã yêu cầu: NT3-02 | Nguồn: tr.2 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: NT3-02 | Nguồn: tr.2 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Nút gửi yêu cầu xem lại miền bị chặn, lưu yêu cầu.
+Thực hiện: Tray lab hiển thị nút **Báo chặn nhầm website này** sau thông báo chặn; yêu cầu được xác thực theo device bearer, chỉ lưu miền cấp hai đã chuẩn hóa và mã hóa, rồi hiện trong trang riêng của đúng hồ sơ phụ huynh. Không tự cho phép miền. Windows balloon không có nút hành động trong giao diện hiện tại; bấm thông báo hoặc biểu tượng khay để mở cửa sổ agent.
 
 Lý do: Đáp ứng NT3-02 và bảo đảm luồng báo chặn nhầm có thể kiểm chứng độc lập. Đầu ra: Luồng báo chặn nhầm.
 
-Kiểm thử: Thử gửi từ thông báo chặn; phụ huynh nhận đúng miền tối thiểu.
+Kiểm thử: Chủ dự án đã gửi báo cáo từ thông báo demo `blocked-demo.example`; portal hiển thị đúng miền cấp hai, trạng thái chờ xem lại, cùng fingerprint và device ID sau khi gửi. Ảnh portal ngày 2026-12-05. URL, path, query và subdomain không được lưu theo schema.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-055, TASK-061. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-055, TASK-061. Người thực hiện: Codex (tray/API/portal); Chủ dự án (lab) | Bằng chứng: `app/tray_agent.py`, `app/routes/false_block_reports.py`, `app/routes/parent_policies.py`, `templates/parent_false_block_reports.html`, `decisions/TASK-062-false-block-report.md`, `evidence/TASK-062-false-block-report.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Chủ dự án xác nhận portal hiển thị `blocked-demo.example`, trạng thái **Chờ xem lại**, platform Windows, agent `0.1.0-lab`, device ID `ac07f092-cb80-438d-8f74-b70b819fe8ac`, mã báo cáo `f13ada2c-203c-4350-9f36-f2f16d5759c3`, thời gian 18:06:45 ngày 05/12/2026. TASK-062 Done; chưa có duyệt/từ chối (TASK-063).
 
 ### TASK-063 — Phản hồi yêu cầu
 
-Mã yêu cầu: NT3-03 | Nguồn: tr.2–3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: NT3-03 | Nguồn: tr.2–3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Phụ huynh duyệt/từ chối và trẻ nhận phản hồi cho mọi yêu cầu.
+Thực hiện: Trang yêu cầu thêm giờ và báo chặn nhầm có nút duyệt/từ chối; quyết định được lưu riêng, tray nhận thông báo qua endpoint có device bearer và ACK. Duyệt thêm giờ xếp lệnh cố định `add_time_15m` cho đúng thiết bị; duyệt báo chặn nhầm không sửa policy.
 
 Lý do: Đáp ứng NT3-03 và bảo đảm màn hình xử lý và phản hồi có thể kiểm chứng độc lập. Đầu ra: Màn hình xử lý và phản hồi.
 
-Kiểm thử: Thử cả hai loại yêu cầu, cả duyệt và từ chối; có trạng thái và phản hồi.
+Kiểm thử: Chủ dự án xác nhận tray hiện phản hồi cho cả bốn trường hợp duyệt/từ chối xin thêm giờ và báo chặn nhầm; trạng thái duyệt/từ chối vẫn còn sau khi tải lại portal (2026-12-05). TASK-063 Done. Phản hồi duyệt xin giờ chỉ xác nhận lệnh đã xếp hàng, chưa xác minh quota/timer tăng; áp dụng lệnh vào timer cần phần tích hợp riêng.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-061, TASK-062, TASK-056, TASK-038. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-061, TASK-062, TASK-056, TASK-038. Người thực hiện: Codex (API/portal/tray lab); Chủ dự án (lab) | Bằng chứng: `app/models.py`, `app/routes/parent_policies.py`, `app/routes/request_responses.py`, `app/schemas/request_decisions.py`, `app/tray_agent.py`, `templates/parent_requests.html`, `templates/parent_false_block_reports.html`, `decisions/TASK-063-request-review.md`, `evidence/TASK-063-request-review.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Bốn phản hồi tray và trạng thái sau tải lại portal đã được chủ dự án xác nhận.
 
 ### TASK-064 — Thống kê thời lượng
 
-Mã yêu cầu: F3-02 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-02 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Tổng hợp thời lượng theo ngày và tuần; biểu đồ phụ huynh.
+Thực hiện: Trang **Thời lượng** trong từng hồ sơ phụ huynh tổng hợp event `app_stop` có `duration_sec`, hiển thị biểu đồ 7 ngày và 8 tuần. Nhóm ngày theo giờ Việt Nam; hồ sơ không có event phù hợp hiển thị trạng thái chưa có dữ liệu.
 
 Lý do: Đáp ứng F3-02 và bảo đảm biểu đồ ngày/tuần có thể kiểm chứng độc lập. Đầu ra: Biểu đồ ngày/tuần.
 
-Kiểm thử: Dùng bộ sự kiện có tổng biết trước, đối chiếu hai biểu đồ.
+Kiểm thử: Chủ dự án xác nhận portal lab mở trang và hiển thị trạng thái rỗng cùng hai biểu đồ. Chủ dự án chạy `scripts/verify_task064_usage_reports.py` PASS: tổng ngày/tuần chính xác, rollover UTC+7, loại event không phù hợp và child khác bị loại, hồ sơ rỗng hiện 0 giây (2026-12-05).
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-040, TASK-056, TASK-024. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-040, TASK-056, TASK-024. Người thực hiện: Codex (portal/report); Chủ dự án (lab) | Bằng chứng: `app/routes/parent_usage_reports.py`, `app/services/usage_reports.py`, `templates/parent_usage_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task064_usage_reports.py`, `decisions/TASK-064-usage-reports.md`, `evidence/TASK-064-usage-reports.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier và xác minh portal PASS.
 
 ### TASK-065 — Xếp hạng ứng dụng
 
-Mã yêu cầu: F3-03 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-03 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Hiển thị 10 ứng dụng hàng đầu.
+Thực hiện: Trang **Top ứng dụng** trong hồ sơ phụ huynh xếp tối đa 10 ứng dụng theo tổng duration lớn hơn 0 của event `app_stop` trong tám tuần gần nhất (cùng khoảng với TASK-064). Gộp session theo tên app không phân biệt hoa/thường; thời lượng giảm dần, tie-break theo tên.
 
 Lý do: Đáp ứng F3-03 và bảo đảm bảng top 10 ứng dụng có thể kiểm chứng độc lập. Đầu ra: Bảng top 10 ứng dụng.
 
-Kiểm thử: Tạo hơn 10 ứng dụng giả lập, đối chiếu thứ tự theo cách xếp hạng đã duyệt.
+Kiểm thử: `scripts/verify_task065_top_apps.py` PASS ngày 2026-12-05: 13 app hợp lệ, đúng top 10; gộp phiên, tie-break xác định; event khác/ngoài khoảng và child khác bị loại; child rỗng không có ranking. Database tạm tự xóa.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-064. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-064. Người thực hiện: Codex (portal/report); Chủ dự án (verifier dữ liệu tổng hợp) | Bằng chứng: `app/services/usage_reports.py`, `app/routes/parent_usage_reports.py`, `templates/parent_top_apps_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task065_top_apps.py`, `decisions/TASK-065-top-apps.md`, `evidence/TASK-065-top-apps.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS.
 
 ### TASK-066 — Xếp hạng tên miền
 
-Mã yêu cầu: F3-04 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-04 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Hiển thị 10 tên miền hàng đầu.
+Thực hiện: Trang **Top tên miền** trong hồ sơ phụ huynh xếp tối đa 10 miền theo số event `domain_query` trong tám tuần gần nhất. Đây là lượt truy vấn được ghi nhận, không phải thời lượng truy cập; event `blocked_domain` không cộng chung. Miền trùng gộp không phân biệt hoa/thường, tie-break theo tên miền.
 
 Lý do: Đáp ứng F3-04 và bảo đảm bảng top 10 miền có thể kiểm chứng độc lập. Đầu ra: Bảng top 10 miền.
 
-Kiểm thử: Tạo hơn 10 miền an toàn, đối chiếu thứ tự theo cách xếp hạng đã duyệt.
+Kiểm thử: `scripts/verify_task066_top_domains.py` PASS ngày 2026-12-05: 13 miền `.example` an toàn; top 10 và tie-break chính xác; event bị chặn, ngoài khoảng và child khác bị loại; child rỗng không có ranking. Database tạm tự xóa.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-064. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-064. Người thực hiện: Codex (portal/report); Chủ dự án (verifier dữ liệu tổng hợp) | Bằng chứng: `app/services/usage_reports.py`, `app/routes/parent_usage_reports.py`, `templates/parent_top_domains_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task066_top_domains.py`, `decisions/TASK-066-top-domains.md`, `evidence/TASK-066-top-domains.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS.
 
 ### TASK-067 — Thống kê lần chặn
 
-Mã yêu cầu: F3-05 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-05 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Hiển thị số lần chặn và danh sách yêu cầu của trẻ.
+Thực hiện: Trang **Lần chặn & yêu cầu** trong hồ sơ phụ huynh hiển thị tổng/số riêng theo ứng dụng và tên miền từ event `blocked_app`/`blocked_domain`, danh sách tối đa 100 lần chặn mới nhất và danh sách yêu cầu xin thêm giờ/báo chặn nhầm cùng trạng thái. Dữ liệu theo hồ sơ trẻ trong tám tuần.
 
 Lý do: Đáp ứng F3-05 và bảo đảm báo cáo chặn và yêu cầu có thể kiểm chứng độc lập. Đầu ra: Báo cáo chặn và yêu cầu.
 
-Kiểm thử: So sánh số liệu với bộ sự kiện và yêu cầu biết trước.
+Kiểm thử: `scripts/verify_task067_block_request_report.py` PASS ngày 2026-12-05: 2 app blocks + 3 domain blocks; 4 yêu cầu có trạng thái khớp; event ngoài kỳ và child khác bị loại; hồ sơ rỗng không có dữ liệu. Database tạm tự xóa.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-064, TASK-063. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-064, TASK-063. Người thực hiện: Codex (portal/report); Chủ dự án (verifier dữ liệu tổng hợp) | Bằng chứng: `app/services/usage_reports.py`, `app/routes/parent_usage_reports.py`, `templates/parent_block_request_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task067_block_request_report.py`, `decisions/TASK-067-block-request-report.md`, `evidence/TASK-067-block-request-report.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS.
 
 ### TASK-068 — Báo cáo dành cho trẻ
 
-Mã yêu cầu: F3-06 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-06 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Màn hình Hôm nay em đã dùng gì, ngôn ngữ đơn giản, hình ảnh minh họa và cùng dữ liệu phụ huynh.
+Thực hiện: Đã thêm trang chỉ đọc “Hôm nay em đã dùng gì?” với ngôn ngữ đơn giản và hình minh họa. Trang gọi cùng bộ tổng hợp của TASK-064–067, dùng cùng hồ sơ trẻ, múi giờ UTC+7 và cửa sổ tám tuần cho xếp hạng/lần chặn/yêu cầu. Từ portal phụ huynh, **Xem trước báo cáo trẻ** là bản xem trong phiên parent; **Chuyển giao cho trẻ** ở TASK-070 mở phiên child-view riêng có thời hạn. Dự án chưa có danh tính/đăng nhập trẻ riêng, vì vậy phiên child-view là bàn giao có giám sát, không xác thực cá nhân người đang cầm trình duyệt.
 
 Lý do: Đáp ứng F3-06 và bảo đảm màn hình báo cáo trẻ có thể kiểm chứng độc lập. Đầu ra: Màn hình báo cáo trẻ.
 
-Kiểm thử: Đối chiếu cùng trẻ, khoảng thời gian và dữ liệu với báo cáo phụ huynh.
+Kiểm thử: `scripts/verify_task068_child_report.py` PASS ngày 2026-12-05: thời lượng hôm nay, toàn bộ top ứng dụng/miền, lần chặn, quyết định yêu cầu và cửa sổ tám tuần trên trang trẻ khớp số liệu tổng hợp của báo cáo phụ huynh; truy vấn không phiên bị chuyển đăng nhập và hồ sơ thuộc phụ huynh khác bị từ chối. Database tạm tự xóa.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-064, TASK-065, TASK-066, TASK-067, TASK-026. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-064, TASK-065, TASK-066, TASK-067, TASK-026. Người thực hiện: Codex | Bằng chứng: `app/routes/parent_usage_reports.py`, `templates/child_friendly_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task068_child_report.py`, `decisions/TASK-068-child-report.md`, `evidence/TASK-068-child-report.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS trên dữ liệu tổng hợp; chưa xác nhận dữ liệu agent/lab thật.
 
 ### TASK-069 — Nhật ký thay đổi
 
-Mã yêu cầu: F4-04 | Nguồn: tr.7 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F4-04 | Nguồn: tr.7 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Ghi ai, lúc nào, địa chỉ IP (Internet Protocol – giao thức Internet), giá trị cũ/mới của mọi thay đổi.
+Thực hiện: Đã thêm nhật ký trong cùng giao dịch khi phụ huynh thay đổi hạn mức, lịch tuần, luật ứng dụng/miền hoặc quyết định yêu cầu thêm giờ/báo chặn nhầm. Ghi actor/ID, thời điểm UTC, IP và snapshot trước/sau; IP và snapshot mã hóa khi lưu. Có trang **Nhật ký thay đổi** theo hồ sơ trẻ, chỉ parent sở hữu xem; ghép thiết bị hiện có cũng ghi fingerprint tối thiểu làm giá trị mới, không ghi credential.
 
 Lý do: Đáp ứng F4-04 và bảo đảm nhật ký kiểm toán có thể kiểm chứng độc lập. Đầu ra: Nhật ký kiểm toán.
 
-Kiểm thử: Thay đổi từng loại luật; đối chiếu đủ trường, không lộ bí mật.
+Kiểm thử: `scripts/verify_task069_audit_log.py` PASS ngày 2026-12-05: quota/lịch/app/domain và hai loại quyết định tạo audit; actor, thời gian, IP, before/after chính xác; IP và snapshots mã hóa; trang audit không lộ credential và parent khác bị từ chối. SQLite tạm tự xóa. Handler được gọi trực tiếp vì môi trường thiếu `httpx2` cho FastAPI TestClient; chưa kiểm tra thủ công qua trình duyệt.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-034, TASK-057, TASK-058, TASK-059, TASK-060, TASK-024. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-034, TASK-057, TASK-058, TASK-059, TASK-060, TASK-024. Người thực hiện: Codex | Bằng chứng: `app/services/audit_log.py`, `app/routes/parent_policies.py`, `app/routes/parent_audit.py`, `templates/parent_audit.html`, `templates/parent_dashboard_real.html`, `app/services/enrollment.py`, `scripts/verify_task069_audit_log.py`, `decisions/TASK-069-audit-log.md`, `evidence/TASK-069-audit-log.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS trên dữ liệu tổng hợp.
 
 ### TASK-070 — Minh bạch hai chiều
 
-Mã yêu cầu: NT5 | Nguồn: tr.2,7 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: NT5 | Nguồn: tr.2,7 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Trẻ xem được cùng báo cáo và nhật ký luật của mình.
+Thực hiện: Đã thêm luồng phụ huynh chuyển giao sang chế độ trẻ chỉ đọc, phiên 30 phút được server gắn duy nhất với một hồ sơ; URL không nhận `child_id`. Báo cáo dùng chung tổng hợp của TASK-068. Trẻ xem được lịch sử luật trước/sau cho chính hồ sơ đó; trang trẻ không lộ IP hoặc toàn bộ audit. Vì chưa có định danh/PIN riêng cho trẻ, đây là chế độ xem có người lớn bàn giao, chưa xác thực cá nhân người đang cầm trình duyệt. Khi chuyển giao, cookie parent bị xóa khỏi trình duyệt đó; thoát chế độ trẻ sẽ yêu cầu đăng nhập parent lại.
 
 Lý do: Đáp ứng NT5 và bảo đảm màn hình nhật ký trẻ có thể kiểm chứng độc lập. Đầu ra: Màn hình nhật ký trẻ.
 
-Kiểm thử: So sánh dữ liệu với phụ huynh; trẻ khác không truy cập được.
+Kiểm thử: Chủ dự án xác nhận kết quả kiểm tra trình duyệt đúng các tiêu chí: báo cáo và nhật ký đúng hồ sơ, URL không có child ID, phiên trẻ không mở hồ sơ khác/full audit, bàn giao xóa cookie parent; thoát/hết hạn phiên trẻ yêu cầu đăng nhập parent lại. Ghi nhận xác minh thủ công ngày 2026-12-05 trong `evidence/TASK-070-child-view.md`.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-068, TASK-069, TASK-024. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-068, TASK-069, TASK-024. Người thực hiện: Codex (child-view); Chủ dự án (xác minh trình duyệt) | Bằng chứng: `app/models.py`, `app/security/child_view_sessions.py`, `app/routes/child_view.py`, `app/routes/parent_usage_reports.py`, `templates/child_friendly_report.html`, `templates/child_policy_history.html`, `templates/parent_dashboard_real.html`, `decisions/TASK-070-child-view.md`, `evidence/TASK-070-child-view.md` | Ngày triển khai/nghiệm thu: 2026-12-05; chủ dự án xác nhận kiểm tra trình duyệt đạt.
 
 ### TASK-071 — Tự xóa sau 90 ngày
 
-Mã yêu cầu: F3-07 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-07 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Tác vụ tự động xóa dữ liệu quá hạn theo phạm vi lưu trữ đã xác nhận.
+Thực hiện: Đã chốt phạm vi là dữ liệu lịch sử: usage events, báo cáo chặn nhầm, quyết định gắn với các bản ghi đã hết hạn, audit, command, heartbeat cũ, idempotency metadata, phiên đăng nhập/child-view cũ và policy version cũ không còn event tham chiếu. Giữ tài khoản, hồ sơ, thiết bị, bằng chứng đồng ý ghép đôi, policy mới nhất, policy cũ còn được event trong hạn dùng và local clock high-water mark. API chạy một lần lúc khởi động rồi mỗi 24 giờ; Windows Service cũng dọn local event outbox/quota/rollback history và cache policy đã xác minh quá 90 ngày lúc khởi động và mỗi 24 giờ. Event quá 90 ngày bị từ chối khi gửi lên server để không phục hồi lại dữ liệu đã xóa. Xóa là xóa bản ghi logic SQLite; không cam kết xóa pháp chứng trên thiết bị lưu trữ.
 
 Lý do: Đáp ứng F3-07 và bảo đảm tác vụ lưu trữ có thể kiểm chứng độc lập. Đầu ra: Tác vụ lưu trữ.
 
-Kiểm thử: Tạo bản ghi trước/sau mốc 90 ngày; chỉ dữ liệu quá hạn bị xóa.
+Kiểm thử: Verifier hiện tại đã bổ sung kiểm tra receipt TASK-072; Chủ dự án chạy ngày 2026-12-05 và xác nhận PASS cho dọn trước/sau cutoff, thứ tự FK, dữ liệu hiện hành và local store. Temporary databases removed.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-009, TASK-007, TASK-031. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-009, TASK-007, TASK-031. Người thực hiện: Codex (retention); Chủ dự án (chạy verifier) | Bằng chứng: `app/services/retention.py`, `app/local_store.py`, `app/main.py`, `app/windows_service.py`, `app/routes/events.py`, `scripts/verify_task071_retention.py`, `decisions/TASK-071-retention.md`, `evidence/TASK-071-retention.md` | Ngày triển khai/nghiệm thu: 2026-12-05; verifier synthetic PASS.
 
 ### TASK-072 — Xóa dữ liệu theo yêu cầu
 
-Mã yêu cầu: F3-08 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-08 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Nút Xóa toàn bộ dữ liệu của con tôi; xóa trên máy chủ và bộ đệm agent, xử lý ngoại tuyến theo quyết định duyệt.
+Thực hiện: Nút Xóa toàn bộ dữ liệu của con tôi; xóa trên máy chủ và bộ đệm agent. Khi thiết bị offline, máy chủ thu hồi credential và xóa dữ liệu nghiệp vụ ngay, giữ tombstone tối thiểu đã băm để ngăn đồng bộ dữ liệu cũ; agent xóa cache khi kết nối lại rồi ACK. Giữ tombstone đến khi mọi thiết bị ACK; thiết bị không bao giờ kết nối lại cần xóa cache thủ công.
 
 Lý do: Đáp ứng F3-08 và bảo đảm luồng xóa hai phía có thể kiểm chứng độc lập. Đầu ra: Luồng xóa hai phía.
 
-Kiểm thử: Tạo dữ liệu của hai trẻ, xóa một trẻ; kiểm tra hai kho, kết nối lại không phục hồi dữ liệu cũ.
+Kiểm thử: Synthetic verifier PASS ngày 2026-12-05 trên database tạm. Chủ dự án xác nhận kiểm tra giao diện/API trên lab đạt: hồ sơ thử bị xóa, agent ACK xóa cache, hồ sơ khác còn nguyên và dashboard không còn thiết bị chờ.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-071, TASK-040, TASK-056, TASK-024. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-071, TASK-040, TASK-056, TASK-024. Người thực hiện: Codex (triển khai); Chủ dự án (chạy verifier và xác minh lab) | Bằng chứng: `app/services/child_data_deletion.py`, `app/routes/parent_deletion.py`, `app/local_store.py`, `app/policy_lab_agent.py`, `scripts/verify_task072_child_data_deletion.py`, `decisions/TASK-072-data-deletion.md`, `evidence/TASK-072-data-deletion.md` | Ngày triển khai/nghiệm thu: 2026-12-05; synthetic và lab PASS.
 
 ### TASK-073 — Tài liệu quyền riêng tư
 
-Mã yêu cầu: F3-09 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F3-09 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Tệp PRIVACY.md dạng bảng trường dữ liệu, mục đích, thời hạn, người xem; loại trường không giải thích được.
+Thực hiện: `PRIVACY.md` lập bảng trường dữ liệu, mục đích, thời hạn, nơi lưu/bảo vệ và người xem; chỉ ra rõ các mục không có lịch xóa tự động.
 
 Lý do: Đáp ứng F3-09 và bảo đảm tệp quyền riêng tư có thể kiểm chứng độc lập. Đầu ra: Tệp quyền riêng tư.
 
-Kiểm thử: Đối chiếu từng trường với kho thực tế, cả bộ đệm và kiểm toán.
+Kiểm thử: Chủ dự án chạy `scripts/inspect_task073_schema.py` trong PowerShell Administrator ngày 2026-12-05. Schema server, ProgramData và lab-agent đã đối chiếu; tên bảng/cột khớp source/PRIVACY.md. Công cụ chỉ in schema, không đọc hàng dữ liệu.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-010, TASK-072, TASK-069, TASK-021. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-010, TASK-072, TASK-069, TASK-021. Người thực hiện: Codex (source/schema inventory); Chủ dự án (schema lab) | Bằng chứng: `PRIVACY.md`, `evidence/TASK-073-privacy.md`, `scripts/inspect_task073_schema.py`, `app/models.py`, `app/local_store.py`, `decisions/TASK-071-retention.md`, `decisions/TASK-072-data-deletion.md` | Ngày triển khai/nghiệm thu: 2026-12-05; schema-only inspection PASS.
 
 ## 4.8 Giai đoạn 8: Kiểm thử tích hợp và nghiệm thu
 
 ### TASK-074 — Bộ miền kiểm thử an toàn
 
-Mã yêu cầu: T01 | Nguồn: tr.6,8 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: T01 | Nguồn: tr.6,8 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Chốt bộ 50 miền và 20 miền giáo dục; đối chiếu phụ lục 20 giáo dục, 10 giải trí, 8 xã hội, 7 trò chơi, 5 DoH (DNS over HTTPS – phân giải tên miền qua kết nối bảo mật), 10 mô phỏng; chỉ miền công khai an toàn hoặc trung tính do nhóm quản lý.
+Thực hiện: Đã chốt fixture kiểm thử dùng hostname `.example` dành riêng, không phải miền công khai thật: 50 ca BLOCK, 20 ca EDUCATION/ALLOW; giữ đủ số nhóm phụ lục 20 giáo dục, 10 giải trí, 8 xã hội, 7 trò chơi, 5 mô phỏng endpoint DoH (DNS over HTTPS – phân giải tên miền qua kết nối bảo mật), 10 mô phỏng, cộng 10 ca BLOCK_CONTROL để đủ mẫu số 50. Các ca DoH chỉ thử quyết định hostname, không kiểm thử giao thức DoH. Chi tiết tại `decisions/TASK-074-safe-domain-corpus.md`.
 
-Lý do: Đáp ứng T01 và bảo đảm danh sách có nhãn và kết quả kỳ vọng có thể kiểm chứng độc lập. Đầu ra: Danh sách có nhãn và kết quả kỳ vọng.
+Lý do: Đáp ứng T01 và bảo đảm danh sách có nhãn và kết quả kỳ vọng có thể kiểm chứng độc lập. Đầu ra: `catalogs/task074_safe_domain_corpus.json` và `scripts/verify_task074_safe_domains.py`.
 
 Kiểm thử: Đếm theo phương án đã xác nhận; rà không có miền người lớn thật; phân biệt miền cần chặn và cho phép.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-002, TASK-052. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-002, TASK-052. Người thực hiện: Codex (manifest/verifier); Chủ dự án (chạy xác minh Windows) | Bằng chứng: `decisions/TASK-074-safe-domain-corpus.md`, `evidence/TASK-074-safe-domain-corpus.md` | Ngày nghiệm thu: 2026-12-06; verifier PASS.
 
 ### TASK-075 — Nghiệm thu bộ lọc
 
-Mã yêu cầu: T02 | Nguồn: tr.6,8 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: T02 | Nguồn: tr.6,8 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Chạy bộ dữ liệu đã duyệt và đo tỷ lệ chặn, chặn nhầm.
+Thực hiện: Chạy 70 fixture TASK-074 qua DNS proxy trên loopback với mock upstream loopback; đo 50 luật BLOCK và 20 miền giáo dục ALLOW. Kiểm tra thêm ngoại lệ an toàn và rewrite SafeSearch. Không đổi DNS Windows hoặc gửi DNS ra Internet. Thiết kế tại `decisions/TASK-075-filter-acceptance.md`.
 
-Lý do: Đáp ứng T02 và bảo đảm bảng kết quả từng miền có thể kiểm chứng độc lập. Đầu ra: Bảng kết quả từng miền.
+Lý do: Đáp ứng T02 và bảo đảm bảng kết quả từng miền có thể kiểm chứng độc lập. Đầu ra: `evidence/TASK-075-domain-results.json` và biên bản nghiệm thu.
 
 Kiểm thử: Đạt ít nhất 95% theo mẫu số được duyệt; 0/20 miền giáo dục bị chặn nhầm.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-074, TASK-051, TASK-053, TASK-054, TASK-042. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-074, TASK-051, TASK-053, TASK-054, TASK-042. Người thực hiện: Codex (verifier/thiết kế); Chủ dự án (chạy Windows) | Bằng chứng: `decisions/TASK-075-filter-acceptance.md`, `evidence/TASK-075-filter-acceptance.md`, `evidence/TASK-075-domain-results.json` | Ngày nghiệm thu: 2026-12-06; 50/50 BLOCK, 0/20 education false positive; kiểm tra bổ sung PASS.
 
 ### TASK-076 — Kiểm tra DoH (DNS over HTTPS – phân giải tên miền qua kết nối bảo mật)
 
-Mã yêu cầu: T03 | Nguồn: tr.8 | Mức: Đề xuất triển khai / phụ lục gợi ý | Ưu tiên: Medium (trung bình) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: T03 | Nguồn: tr.8 | Mức: Đề xuất triển khai / phụ lục gợi ý | Ưu tiên: Medium (trung bình) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Đánh giá 5 điểm cuối DNS-over-HTTPS an toàn trong phụ lục; phạm vi xử lý cần xác nhận.
+Thực hiện: Chốt phạm vi chỉ dùng fixture tổng hợp: năm hostname `.example` của TASK-074 qua DNS proxy UDP bị `REFUSED` 5/5 theo kết quả TASK-075. Không đánh giá endpoint hoặc giao thức DoH thật; giới hạn được ghi tại `decisions/TASK-076-doh-evaluation.md`.
 
 Lý do: Giúp nhóm kiểm chứng hoặc bàn giao có hệ thống; không bổ sung chức năng bắt buộc ngoài nguồn. Đầu ra: Biên bản kiểm tra DoH (DNS over HTTPS – phân giải tên miền qua kết nối bảo mật).
 
@@ -1206,13 +1206,13 @@ Kiểm thử: Ghi kết quả phát hiện/xử lý theo tiêu chí nhóm và gi
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-074, TASK-051. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-074, TASK-051. Người thực hiện: Codex (rà soát); Chủ dự án (duyệt phạm vi A) | Bằng chứng: `decisions/TASK-076-doh-evaluation.md`, `evidence/TASK-076-doh-evaluation.md`, `evidence/TASK-075-domain-results.json` | Ngày nghiệm thu: 2026-12-06; 5/5 fixture bị từ chối qua DNS proxy; không thử DoH thật.
 
 ### TASK-077 — Nghiệm thu thời gian D1 (mã kịch bản trình diễn số 1, nội dung chưa được cung cấp)
 
-Mã yêu cầu: T04 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: T04 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
 
-Thực hiện: Chạy quota 3 phút, lịch, đếm một giờ, cảnh báo, ân hạn và lùi đồng hồ theo các bài thử tương ứng.
+Thực hiện: Đã tổng hợp bằng chứng TASK-043–048 và lập runbook D1 tạm thời. Chủ dự án đồng ý dùng runbook này và kiểm tra TASK-048 bằng mô phỏng ngày 2026-12-06. Còn chờ bài live-hour TASK-045 và biên bản đo thực tế. Xem `decisions/TASK-077-time-demo-acceptance.md`.
 
 Lý do: Đáp ứng T04 và bảo đảm biên bản đo và video demo được đồng ý có thể kiểm chứng độc lập. Đầu ra: Biên bản đo và video demo được đồng ý.
 
@@ -1220,13 +1220,13 @@ Kiểm thử: Tất cả ngưỡng F1 bắt buộc đạt; lỗi nào cũng đư
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-043, TASK-044, TASK-045, TASK-046, TASK-047, TASK-048. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-043, TASK-044, TASK-045, TASK-046, TASK-047, TASK-048. Người thực hiện: Codex (tổng hợp/runbook); Chủ dự án (lab và duyệt D1) | Bằng chứng: `decisions/TASK-077-time-demo-acceptance.md`, `evidence/TASK-077-time-demo-acceptance.md`, evidence TASK-043–048 | Ngày nghiệm thu: Chờ các mục lab/D1.
 
 ### TASK-078 — Nghiệm thu luồng tích hợp
 
-Mã yêu cầu: T05 | Nguồn: tr.2–7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: T05 | Nguồn: tr.2–7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: In Progress (đang thực hiện).
 
-Thực hiện: Chạy ghép đôi, thay luật, lệnh khẩn, ngoại tuyến, khôi phục mạng, yêu cầu và xóa dữ liệu trên Windows 10/11.
+Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Chưa có lượt tổng hợp trên Windows 10/11; xem `decisions/TASK-078-integration-acceptance.md`.
 
 Lý do: Đáp ứng T05 và bảo đảm biên bản tích hợp hai hệ điều hành có thể kiểm chứng độc lập. Đầu ra: Biên bản tích hợp hai hệ điều hành.
 
@@ -1234,43 +1234,43 @@ Kiểm thử: Đạt mốc 60 giây và dưới 5 giây, không trùng dữ li�
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-032, TASK-033, TASK-037, TASK-038, TASK-039, TASK-040, TASK-041, TASK-063, TASK-072, TASK-029. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-032, TASK-033, TASK-037, TASK-038, TASK-039, TASK-040, TASK-041, TASK-063, TASK-072, TASK-029. Người thực hiện: Codex (ma trận/runbook); Chủ dự án (lab Windows 10/11) | Bằng chứng: `decisions/TASK-078-integration-acceptance.md`, `evidence/TASK-078-integration-acceptance.md` | Ngày nghiệm thu: Chờ hai môi trường.
 
 ### TASK-079 — Nghiệm thu bảo mật
 
-Mã yêu cầu: T06 | Nguồn: tr.2,7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: T06 | Nguồn: tr.2,7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Chạy lại các ca xác thực, phiên, mã hóa, thu hồi, quyền sở hữu, quyền cục bộ, không chế độ ẩn và tối thiểu dữ liệu.
+Thực hiện: Bộ chạy tổng hợp 16 verifier đạt 16/16 PASS trên Windows 11, Python 3.14.10 ngày 2026-12-06. ACL được đối chiếu với biên bản TASK-030 ngày 2026-12-03; schema/privacy với TASK-073 ngày 2026-12-05. Xem `decisions/TASK-079-security-acceptance.md` và `evidence/TASK-079-security-acceptance.md`.
 
 Lý do: Đáp ứng T06 và bảo đảm biên bản bảo mật và quyền riêng tư có thể kiểm chứng độc lập. Đầu ra: Biên bản bảo mật và quyền riêng tư.
 
 Kiểm thử: Mọi ca bắt buộc đạt; không có truy cập trái quyền hoặc dữ liệu cấm.
 
-Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
+Điều kiện hoàn thành: Đạt — 16/16 ca tự động PASS; có bằng chứng ACL và privacy/schema; kết quả tổng hợp ghi môi trường, phiên bản và ngày. Không có truy cập trái quyền hoặc trường dữ liệu cấm trong các ca đã chạy.
 
-Phụ thuộc: TASK-012, TASK-013, TASK-015, TASK-016, TASK-018, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-029, TASK-030, TASK-010, TASK-073. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-012, TASK-013, TASK-015, TASK-016, TASK-018, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-029, TASK-030, TASK-010, TASK-073. Người thực hiện: Chủ dự án + Codex | Bằng chứng: `decisions/TASK-079-security-acceptance.md`, `evidence/TASK-079-security-acceptance.md`, `evidence/TASK-079-security-verification.json` | Ngày nghiệm thu: 2026-12-06.
 
 ## 4.9 Giai đoạn 9: Chức năng mở rộng (không bắt buộc)
 
 ### TASK-080 — Ngân sách nhóm ứng dụng
 
-Mã yêu cầu: F1-07 | Nguồn: tr.5 | Mức: Nên có theo nguồn | Ưu tiên: Medium (trung bình) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F1-07 | Nguồn: tr.5 | Mức: Nên có theo nguồn | Ưu tiên: Medium (trung bình) | Trạng thái: In Progress (đang thực hiện).
 
-Thực hiện: Thêm ngân sách theo nhóm, ví dụ học không giới hạn và trò chơi 45 phút.
+Thực hiện: Đã thêm gán luật ứng dụng vào hai nhóm (`study`, `games`), ngân sách theo ngày (học mặc định không giới hạn, trò chơi mặc định 45 phút), bộ đếm SQLite độc lập và UI cấu hình trong trang ứng dụng. Verifier nhóm, retention TASK-071 và deletion TASK-072 PASS ngày 2026-12-06. TASK-049 Done sau bài lab Notepad thật. Portal reload và phụ thuộc TASK-045/077 còn chờ; xem `decisions/TASK-080-application-group-budgets.md`.
 
 Lý do: Đáp ứng F1-07 và bảo đảm hai bộ đếm độc lập có thể kiểm chứng độc lập. Đầu ra: Hai bộ đếm độc lập.
 
 Kiểm thử: Dùng hai nhóm ứng dụng; thời lượng một nhóm không trừ nhầm nhóm kia.
 
-Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
+Điều kiện hoàn thành: verifier nhóm PASS; verifier retention/deletion PASS sau cập nhật; portal giữ group assignment/ngân sách sau reload; TASK-045, TASK-049, TASK-077 được nghiệm thu. Không tuyên bố enforcement Windows thật từ counter logic. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-045, TASK-049, TASK-077. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-045, TASK-049, TASK-077. Người thực hiện: Chủ dự án + Codex | Bằng chứng: `decisions/TASK-080-application-group-budgets.md`, `evidence/TASK-080-application-group-budgets.md` | Ngày nghiệm thu: Chờ verifier, portal và các task phụ thuộc.
 
 ### TASK-081 — Thưởng giờ
 
-Mã yêu cầu: F1-08 | Nguồn: tr.5 | Mức: Điểm thưởng theo nguồn | Ưu tiên: Low (thấp) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F1-08 | Nguồn: tr.5 | Mức: Điểm thưởng theo nguồn | Ưu tiên: Low (thấp) | Trạng thái: In Progress (đang thực hiện).
 
-Thực hiện: Thêm cơ chế thưởng giờ khi hoàn thành nhiệm vụ phụ huynh giao; quy tắc cần xác nhận.
+Thực hiện: Đã triển khai nhiệm vụ phụ huynh giao, thiết bị báo hoàn thành, phụ huynh duyệt/từ chối, grant SQLite local theo task ID và cộng phút một lần vào quota logic. Verifier TASK-081 và các verifier TASK-043/071/072 PASS ngày 2026-12-06. Chờ kiểm tra luồng browser/agent lab và xác nhận quy tắc; xem `decisions/TASK-081-reward-tasks.md`.
 
 Lý do: Đáp ứng F1-08 và bảo đảm luồng giao nhiệm vụ và thưởng có thể kiểm chứng độc lập. Đầu ra: Luồng giao nhiệm vụ và thưởng.
 
@@ -1278,13 +1278,13 @@ Kiểm thử: Đề xuất nghiệm thu: hoàn thành nhiệm vụ hợp lệ, c
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-063, TASK-043. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-063, TASK-043. Người thực hiện: Codex (triển khai), Chủ dự án (lab và duyệt quy tắc) | Bằng chứng: `app/models.py`, `app/services/reward_tasks.py`, `app/routes/reward_tasks.py`, `app/local_store.py`, `app/daily_quota.py`, `app/policy_lab_agent.py`, `templates/parent_reward_tasks.html`, `scripts/verify_task081_reward_tasks.py`, `decisions/TASK-081-reward-tasks.md`, `evidence/TASK-081-reward-tasks.md` | Ngày nghiệm thu: Chờ lab đầu cuối.
 
 ### TASK-082 — Xác thực hai yếu tố
 
-Mã yêu cầu: F5-17 | Nguồn: tr.7 | Mức: Điểm thưởng theo nguồn | Ưu tiên: Low (thấp) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: F5-17 | Nguồn: tr.7 | Mức: Điểm thưởng theo nguồn | Ưu tiên: Low (thấp) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: TOTP (mật khẩu dùng một lần theo thời gian) nếu còn nguồn lực.
+Thực hiện: Đã thêm TOTP tùy chọn cho phụ huynh, mã 6 số mỗi 30 giây, bí mật mã hóa, xác nhận kích hoạt, giới hạn mã sai, chống dùng lại mã và thu hồi phiên khi bật/tắt. Verifier TASK-082 PASS với mã đúng/sai/hết hạn trên tài khoản giả ngày 2026-12-06; không tự bật trên tài khoản thật. Xem `decisions/TASK-082-totp.md` và `evidence/TASK-082-totp-verification.md`.
 
 Lý do: Đáp ứng F5-17 và bảo đảm luồng xác thực bổ sung có thể kiểm chứng độc lập. Đầu ra: Luồng xác thực bổ sung.
 
@@ -1292,7 +1292,7 @@ Kiểm thử: Mã đúng được chấp nhận, mã sai/hết hạn bị từ c
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-011, TASK-014. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-011, TASK-014. Người thực hiện: Codex (triển khai và kiểm tra) | Bằng chứng: `app/models.py`, `app/security/totp.py`, `app/routes/auth.py`, `app/routes/parent_totp.py`, `templates/parent_login.html`, `templates/parent_totp.html`, `scripts/verify_task082_totp.py`, `decisions/TASK-082-totp.md`, `evidence/TASK-082-totp-verification.md` | Ngày nghiệm thu: 2026-12-06.
 
 ## 4.10 Giai đoạn 10: Báo cáo và bàn giao
 
@@ -1606,15 +1606,15 @@ Thứ tự mã TASK tăng dần là thứ tự hợp lệ theo các phụ thuộ
 | Vấn đề (đều cần xác nhận) | Nội dung cần chốt / giảm rủi ro | Nhiệm vụ |
 | --- | --- | --- |
 | Ngoại tuyến | Đã chốt: dùng chính sách gần nhất tối đa 7 ngày; mạng về thì xác minh/cập nhật; quá hạn chuyển fail-open có giới hạn, giữ ngoại lệ an toàn, hiển thị mất mạng và xếp sự kiện chờ đồng bộ. | TASK-003, TASK-039, TASK-041 |
-| 50 hay 60 miền | Phụ lục cộng 60; chốt tập 50, mẫu số tỷ lệ chặn và 20 miền giáo dục riêng hay giao nhau. Nếu mẫu số 50 miền cần chặn, đạt ít nhất 48/50. | TASK-074, TASK-075 |
+| 50 hay 60 miền | Đã chốt cho fixture: giữ đủ 60 mục đếm theo phụ lục, thêm 10 ca BLOCK_CONTROL để có 50 BLOCK riêng và 20 EDUCATION/ALLOW; TASK-075 dùng mẫu số 50 BLOCK (ngưỡng 95% tương ứng tối thiểu 48/50) và kiểm tra chặn nhầm 0/20 education. Xem quyết định TASK-074. | TASK-074, TASK-075 |
 | Khóa và ân hạn | Xác định mốc quota 3 phút, 60 giây ân hạn, khóa lịch 5 giây; ngoại lệ cuộc gọi khẩn cấp trên Windows; không gọi tổng đài thật. | TASK-042, TASK-043, TASK-047 |
-| Đồng hồ và sự kiện | Loại sự kiện chỉnh giờ không có trong danh sách; báo chặn nhầm cũng chưa có loại; chốt lưu riêng hoặc phương án được duyệt không mở rộng lược đồ trái nguồn. | TASK-048, TASK-009, TASK-062 |
+| Đồng hồ và sự kiện | Loại sự kiện chỉnh giờ không có trong danh sách; cần phương án lưu riêng, không mở rộng lược đồ trái nguồn. TASK-062 đã quyết định dùng bảng yêu cầu riêng cho báo chặn nhầm; nghiệm thu theo task đó. | TASK-048, TASK-009, TASK-062 |
 | Chống trùng | Khóa chống trùng không nằm trong 7 trường sự kiện; cần thống nhất lưu ở thông tin bao ngoài hoặc kho riêng. | TASK-040 |
 | Xóa ngoại tuyến | Không thể xóa đồng thời khi thiết bị mất mạng; chốt trạng thái chờ, xác nhận xóa, ngăn dữ liệu cũ quay lại; phạm vi nhật ký/thiết bị/khóa lưu trữ. | TASK-072 |
 | Nhiều thiết bị | Quota chung theo trẻ hay riêng thiết bị; đồng bộ sử dụng đồng thời, đổi ngày, múi giờ, ngủ máy, khởi động lại. | TASK-008, TASK-043, TASK-045 |
 | Lọc nội dung | Chốt thứ tự ưu tiên allow/block, định nghĩa miền cấp hai, danh sách trường/cứu hộ, luật mặc định 6–11, công cụ SafeSearch; không truy cập nội dung người lớn. | TASK-049, TASK-051, TASK-053, TASK-054, TASK-042 |
 | Giải thích chặn web | DNS (Domain Name System – hệ thống phân giải tên miền) đơn thuần không đảm bảo trình duyệt hiện lý do; cần giải pháp minh bạch phù hợp HTTPS (Hypertext Transfer Protocol Secure – giao thức web bảo mật), không giả mạo trang/lỗi mạng. | TASK-055, TASK-051 |
-| DoH (DNS over HTTPS – phân giải tên miền qua kết nối bảo mật) | Phụ lục gợi ý 5 điểm cuối nhưng không có ngưỡng bắt buộc; chốt phạm vi phát hiện/xử lý. | TASK-076 |
+| DoH (DNS over HTTPS – phân giải tên miền qua kết nối bảo mật) | Đã chốt chỉ đánh giá fixture `.example`; ghi rõ không phát hiện/chặn DoH thật. Endpoint thật và tiêu chí bổ sung không nằm trong phạm vi nghiệm thu này. | TASK-076 |
 | Phiên và khóa | Hạn refresh token chưa rõ, ngưỡng giới hạn tần suất, vòng đời khóa, thay chứng chỉ, bí mật thiết bị và fingerprint tối thiểu. | TASK-013, TASK-018, TASK-019, TASK-021, TASK-033 |
 | Quyền và đồng ý | Chốt quyền admin/child-view, cách xác thực trẻ, lưu bằng chứng đồng ý, thu hồi đồng ý, phạm vi hợp pháp; nguồn nhắc Nghị định 13/2023 nhưng không phải xác nhận pháp lý hiện hành. | TASK-002, TASK-023, TASK-032 |
 | Báo cáo | Top 10 miền theo lượt hay thời lượng; sự kiện domain_query không chứng minh thời lượng duyệt; cách tổng hợp thời gian không cộng trùng; nhật ký IP (Internet Protocol – giao thức Internet) và giá trị cũ/mới cần che bí mật. | TASK-064, TASK-066, TASK-069 |

@@ -51,6 +51,25 @@ class Parent(Base):
     children: Mapped[list[Child]] = relationship(back_populates="parent")
 
 
+class ParentTotp(Base):
+    """Encrypted TOTP enrollment and replay/attempt state for one parent."""
+
+    __tablename__ = "parent_totp"
+    __table_args__ = (
+        CheckConstraint("failed_attempts >= 0", name="ck_parent_totp_failures"),
+    )
+
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id"), primary_key=True)
+    secret_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    secret_nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    secret_key_id: Mapped[str] = mapped_column(String(64))
+    pending_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Child(Base):
     __tablename__ = "children"
 
@@ -146,6 +165,58 @@ class UsageEvent(Base):
     policy_id: Mapped[str | None] = mapped_column(ForeignKey("policies.id"), nullable=True)
 
 
+class FalseBlockReport(Base):
+    """A child/device request to review a blocked registrable domain."""
+
+    __tablename__ = "false_block_reports"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','approved','rejected')", name="ck_false_block_report_status"),
+        Index("ix_false_block_child_created", "child_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"), index=True)
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
+    domain_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    domain_nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    domain_key_id: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class RequestDecision(Base):
+    """Parent decision and child-delivery acknowledgement for a request."""
+
+    __tablename__ = "request_decisions"
+    __table_args__ = (
+        CheckConstraint("request_type IN ('extra_time','false_block')", name="ck_request_decision_type"),
+        CheckConstraint("decision IN ('approved','rejected')", name="ck_request_decision_value"),
+        CheckConstraint(
+            "(request_type='extra_time' AND unlock_request_event_id IS NOT NULL AND false_block_report_id IS NULL) OR "
+            "(request_type='false_block' AND unlock_request_event_id IS NULL AND false_block_report_id IS NOT NULL)",
+            name="ck_request_decision_source",
+        ),
+        UniqueConstraint("unlock_request_event_id", name="uq_decision_unlock_event"),
+        UniqueConstraint("false_block_report_id", name="uq_decision_false_block"),
+        Index("ix_request_decision_device_ack", "device_id", "child_acknowledged_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id"), index=True)
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"), index=True)
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
+    request_type: Mapped[str] = mapped_column(String(24))
+    unlock_request_event_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usage_events.id"), nullable=True
+    )
+    false_block_report_id: Mapped[str | None] = mapped_column(
+        ForeignKey("false_block_reports.id"), nullable=True
+    )
+    decision: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    child_acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class EventBatchKey(Base):
     """Idempotency data stored outside the seven-field event record."""
 
@@ -239,3 +310,67 @@ class AuthSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ChildViewSession(Base):
+    """Short-lived, server-scoped read-only handoff session for one child view."""
+
+    __tablename__ = "child_view_sessions"
+    __table_args__ = (Index("ix_child_view_parent_child", "parent_id", "child_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id"), index=True)
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"), index=True)
+    session_token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ChildDeletionRequest(Base):
+    """Minimal deletion tombstone retained only until devices wipe/ack locally."""
+
+    __tablename__ = "child_deletion_requests"
+    __table_args__ = (Index("ix_child_deletion_parent_created", "parent_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id"), index=True)
+    # Not an FK: the child row is physically removed when every device acknowledges.
+    child_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ChildDeletionDevice(Base):
+    """Per-device wipe receipt; stores only a hash of the device identifier."""
+
+    __tablename__ = "child_deletion_devices"
+    __table_args__ = (UniqueConstraint("deletion_id", "device_id_hash", name="uq_deletion_device"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    deletion_id: Mapped[str] = mapped_column(ForeignKey("child_deletion_requests.id", ondelete="CASCADE"), index=True)
+    device_id_hash: Mapped[bytes] = mapped_column(LargeBinary(32))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RewardTask(Base):
+    """Parent-assigned task; one approval grants at most one reward."""
+
+    __tablename__ = "reward_tasks"
+    __table_args__ = (
+        CheckConstraint("reward_minutes BETWEEN 1 AND 120", name="ck_reward_minutes"),
+        CheckConstraint("status IN ('assigned','submitted','approved','rejected')", name="ck_reward_status"),
+        Index("ix_reward_child_status", "child_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id"), index=True)
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"), index=True)
+    title_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    title_nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    title_key_id: Mapped[str] = mapped_column(String(64))
+    reward_minutes: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="assigned")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

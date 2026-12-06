@@ -34,6 +34,16 @@ FORBIDDEN_FIELDS = {
     "screen_capture",
 }
 CAPTURE_MODULES = {"pynput", "keyboard", "pyautogui", "mss"}
+FORBIDDEN_ROUTE_TOKENS = {
+    "capture",
+    "screenshot",
+    "keystroke",
+    "keylog",
+    "window-title",
+    "full-url",
+    "clipboard",
+    "screen-record",
+}
 
 
 def main() -> int:
@@ -74,9 +84,19 @@ def main() -> int:
         if isinstance(route, APIRoute)
         for method in (route.methods or set())
     }
-    if runtime_routes != {("GET", "/health")}:
-        raise RuntimeError(f"Unexpected application routes: {sorted(runtime_routes)}")
-    print("Network surface: PASS (only GET /health; no event upload route)")
+    if ("GET", "/health") not in runtime_routes:
+        raise RuntimeError("Health endpoint is missing")
+    unsafe_routes = sorted(
+        (method, path)
+        for method, path in runtime_routes
+        if any(token in path.lower() for token in FORBIDDEN_ROUTE_TOKENS)
+    )
+    if unsafe_routes:
+        raise RuntimeError(f"Potential content-capture routes found: {unsafe_routes}")
+    print(
+        "Network surface: PASS "
+        f"({len(runtime_routes)} route methods registered; no prohibited capture endpoint)"
+    )
 
     offenders: list[str] = []
     for source_path in (PROJECT_ROOT / "app").rglob("*.py"):

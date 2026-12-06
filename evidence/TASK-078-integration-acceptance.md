@@ -1,0 +1,26 @@
+# Biên bản TASK-078 — Nghiệm thu luồng tích hợp
+
+- Trạng thái: In Progress — runbook đã lập; chưa có lần chạy tổng hợp Windows 10/11.
+- Người lập ma trận: Codex.
+- Người kiểm tra lab: Chờ chủ dự án.
+- Môi trường: Windows 11 có bằng chứng thành phần; chưa có bằng chứng Windows 10 trong workspace.
+
+## Ma trận trạng thái hiện tại
+
+| Ca | Trạng thái hồ sơ hiện tại | Còn cần cho TASK-078 |
+| --- | --- | --- |
+| INT-01 Ghép đôi/enrollment | Logic TASK-032/033 PASS; TASK-032 vẫn In Progress | Xác minh consent, CSRF, HTTP và agent enrollment cùng luồng trên Win10/Win11 |
+| INT-02 Policy | TASK-037 verifier PASS; TASK-057 có xác nhận policy version cập nhật ngoài lab | Ghi một lượt tương quan end-to-end và cache/restart trên mỗi OS |
+| INT-03 Lệnh | TASK-038 verifier logic PASS | Ghi thời gian thực từ lệnh tới nhận/ACK trên socket/client; không coi command queued là timer đã áp dụng |
+| INT-04 Offline/recovery | TASK-039/040/041 verifier mô phỏng PASS | Thử ngắt/kết nối mạng ở lab; kiểm version, outbox và chống trùng |
+| INT-05 Yêu cầu | TASK-063 lab đã xác nhận 4 trạng thái, tray và portal reload; biên bản hiện Done | Ghi lại/tái lập request/decision/ACK trong lượt tích hợp trên Win10/Win11 |
+| INT-06 Xóa dữ liệu | TASK-072 verifier và một lượt lab đã PASS | Chạy/ghi ca tổng hợp trên cả OS bằng child/device dùng một lần; đối chứng child khác |
+| INT-07 Watchdog | TASK-029 Done; logic/watchdog và SCM đã có bằng chứng Windows | Ghi OS/build cụ thể trong đợt tổng hợp; không cần làm lại nếu bằng chứng cùng OS/phạm vi còn hợp lệ |
+
+## Giới hạn và bảo vệ dữ liệu thử
+
+Không chạy thao tác xóa trên child hiện có của gia đình. Tạo hồ sơ dùng một lần cho INT-06. Không đưa bearer token, pairing code, cookie, khóa dữ liệu hoặc mật khẩu vào log/ảnh. Chỉ dùng thời gian đo bằng đồng hồ độc lập cho các ngưỡng; không lấy timestamp log của server làm thay thế cho đồng hồ client khi kiểm tra 60 giây/5 giây.
+
+## Kết quả thực tế
+
+Chưa chạy bài tích hợp TASK-078. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.

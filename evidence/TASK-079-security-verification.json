@@ -1,0 +1,96 @@
+{
+  "task": "TASK-079",
+  "recorded_at_utc": "2026-12-06T06:18:07.646935+00:00",
+  "python_executable": "G:\\open\\.venv\\Scripts\\python.exe",
+  "python_version": "3.14.10",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "synthetic_or_temporary_data_only": true,
+  "network_scope": "loopback-only TLS checks; no external requests",
+  "results": [
+    {
+      "verifier": "verify_task010_minimization.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task011_passwords.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task012_lockout.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task013_rate_pagination.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task014_session_cookie.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task015_logout.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task016_csrf.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task017_tls.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task018_certificate_pin.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task019_device_tokens.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task020_device_revocation.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task021_encryption.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task022_device_secret.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task023_authorization.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task024_ownership_queries.py",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "verifier": "verify_task029_watchdog.py",
+      "exit_code": 0,
+      "result": "PASS"
+    }
+  ],
+  "summary": {
+    "passed": 16,
+    "failed": 0,
+    "total": 16
+  }
+}

@@ -13,9 +13,9 @@
 - Policy tải về được validate trước khi cache; sai schema bị từ chối.
 - Mâu thuẫn allow/block cho cùng một miền bị từ chối; chưa có ngoại lệ allow sâu hơn lồng trong miền block.
 
-## Phạm vi chưa chốt
+## Phạm vi còn chờ
 
-Checklist còn điểm cần chủ dự án chốt về bộ 50 hay 60 miền và danh sách educational 20 miền. Không tự tạo danh sách miền thật hoặc tuyên bố đạt ngưỡng 95% trên bộ dữ liệu đã duyệt. Verifier chỉ dùng miền `.example` tổng hợp; chưa bind cổng 53, đổi DNS Windows, gửi truy vấn tới upstream, kiểm tra TCP/DoH hoặc chạy bộ acceptance trên máy lab.
+Phương án đếm 50 BLOCK + 20 EDUCATION/ALLOW đã chốt tại TASK-074. Verifier cũ `scripts/verify_task051_domain_filter.py` vẫn chỉ kiểm tra logic thuần bằng miền `.example`. Kiểm tra DNS packet qua proxy với mock upstream thuộc TASK-075; kiểm tra trình duyệt/Windows resolver, TCP và giao thức DoH chưa được khẳng định. Không tự tạo danh sách miền thật hoặc tuyên bố chất lượng phân loại trên website thật.
 
 ## Đầu ra
 

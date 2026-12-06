@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nhật ký thay đổi — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--bg:#f0f7ff}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,980px);margin:auto}.bar{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:850;color:var(--ink);text-decoration:none}.brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.account{color:#4f46e5;text-decoration:none;font-weight:750}
+    main{padding:28px 0 48px}.back{display:inline-flex;align-items:center;min-height:40px;color:#4f46e5;font-weight:750;text-decoration:none}.hero{position:relative;overflow:hidden;padding:20px 24px;margin:14px 0 16px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"🧾";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:38px}.hero h1{font-size:29px;letter-spacing:-.04em;margin:0}.hint{color:var(--muted);margin:6px 50px 0}
+    .notice,.empty,.entry{background:#fff;border:1px solid #dbe7f5;border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 12px 28px #6366f10d}.notice{display:flex;gap:10px;align-items:flex-start;background:#f3f7ff;border-color:#dce7fa;color:#455b85;font-size:13px}.notice-icon{flex:0 0 25px;width:25px;height:25px;display:grid;place-items:center;border-radius:9px;background:#e0e7ff;color:#4f46e5;font-weight:850}.entry-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.title{font-size:17px;font-weight:850}.when{white-space:nowrap;color:var(--muted);font-size:12px;background:#f4f7fb;padding:5px 9px;border-radius:9px}.meta{color:var(--muted);font-size:12px;margin-top:5px;overflow-wrap:anywhere}.changes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}.change{min-width:0;border:1px solid #e6ecf5;border-radius:13px;padding:12px;background:#fbfdff}.change strong{display:block;margin-bottom:6px;color:#4f46e5;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.change pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,Consolas,monospace}.empty{border-style:dashed;color:var(--muted)}.footer{font-size:12px;color:var(--muted);margin-top:18px}
+    @media(max-width:620px){.bar{height:64px}.brand{font-size:17px}main{width:min(100% - 24px,980px);padding-top:18px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hint{margin-right:0}.entry-head{display:block}.when{display:inline-block;margin-top:5px}.changes{grid-template-columns:1fr}.entry,.notice{padding:14px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <a class="back" href="/parent/dashboard">← Hồ sơ gia đình</a>
+    <section class="hero"><h1>Nhật ký thay đổi</h1><p class="hint">Lịch sử của hồ sơ trẻ và thiết bị đã ghép · {{ report_timezone }} · tối đa 100 mục gần nhất.</p></section>
+    <section class="notice"><span class="notice-icon" aria-hidden="true">i</span><span><strong>Thông tin riêng tư:</strong> địa chỉ IP và giá trị trước/sau được mã hóa khi lưu. Chỉ phụ huynh sở hữu hồ sơ này mới xem được nhật ký.</span></section>
+    {% if has_entries %}
+      {% for item in entries %}
+      <article class="entry">
+        <div class="entry-head"><div><div class="title">{{ item.action }}</div><div class="meta">{{ item.actor }} · mã người thực hiện {{ item.actor_id }} · {{ item.action_code }}</div></div><time class="when">{{ item.created_at }}</time></div>
+        <div class="meta">Đối tượng: {{ item.object_type }} · {{ item.object_id }} · IP: {{ item.ip }}</div>
+        <div class="changes"><div class="change"><strong>Trước</strong><pre>{{ item.before }}</pre></div><div class="change"><strong>Sau</strong><pre>{{ item.after }}</pre></div></div>
+      </article>
+      {% endfor %}
+    {% else %}
+      <article class="empty"><strong>Chưa có thay đổi được ghi lại.</strong><div>Thay đổi hạn mức, lịch tuần, luật ứng dụng/miền hoặc quyết định yêu cầu sẽ xuất hiện ở đây.</div></article>
+    {% endif %}
+    <p class="footer">Đây là nhật ký do máy chủ ghi nhận; nó không chứng minh thiết bị đã nhận hoặc thực thi chính sách.</p>
+  </main>
+</body>
+</html>

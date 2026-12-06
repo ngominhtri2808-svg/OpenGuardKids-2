@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lịch tuần — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--allowed:#6366f1;--locked:#f1f5f9;--bg:#f0f7ff}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,980px);margin:auto}.bar{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:850;color:var(--ink);text-decoration:none}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.account{color:#4f46e5;text-decoration:none;font-weight:750}
+    main{padding:28px 0 48px}.back{display:inline-flex;align-items:center;min-height:40px;color:#4f46e5;font-weight:750;text-decoration:none;margin-bottom:14px}.hero{position:relative;overflow:hidden;padding:20px 24px;margin-bottom:16px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"▦";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:42px;color:#818cf8}.hero h1{font-size:29px;line-height:1.15;margin:0;letter-spacing:-.04em}.hero .muted{color:var(--muted);margin:6px 50px 0}.card{background:rgba(255,255,255,.96);border:1px solid #dbe7f5;border-radius:22px;padding:20px;box-shadow:0 14px 36px #6366f10d}
+    .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.legend{display:flex;flex-wrap:wrap;gap:10px}.legend-item{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;font-weight:700}.legend-dot{width:14px;height:14px;border-radius:5px;border:1.5px solid #cdd9ea}.legend-dot.allowed{background:#6366f1;border-color:#6366f1}.legend-dot.locked{background:#fff}.note{flex:1;margin:0;border-radius:14px;background:#f3f7ff;border:1px solid #dce7fa;color:#455b85;padding:10px 12px;font-size:12px}
+    .matrix-scroll{overflow:auto;max-height:68vh;border:1.5px solid #e1e8f3;border-radius:16px;background:#fff}.matrix{border-collapse:separate;border-spacing:0;min-width:1900px;width:100%;font-size:11px}.matrix th,.matrix td{border-right:1px solid #edf1f7;border-bottom:1px solid #edf1f7;text-align:center;padding:4px 2px}.matrix thead th{position:sticky;top:0;background:#f8fafc;z-index:2;height:42px;color:#64748b}.matrix .day-head,.matrix .day-name{position:sticky;left:0;z-index:3;background:#fff;width:102px;min-width:102px;text-align:left;padding-left:12px;font-weight:800}.matrix thead .day-head{z-index:4;background:#f8fafc}.matrix td{height:38px}.cell{display:flex;align-items:center;justify-content:center;min-height:29px}.cell input{appearance:none;width:24px;height:24px;margin:0;border:1.5px solid #cbd7e8;border-radius:7px;background:#fff;cursor:pointer;transition:.15s ease}.cell input:checked{border-color:#6366f1;background:linear-gradient(135deg,#6366f1,#818cf8);box-shadow:0 5px 12px #6366f129}.cell input:checked::after{content:"✓";display:block;color:#fff;font-size:14px;font-weight:900;text-align:center;line-height:22px}.cell input:focus-visible{outline:3px solid #c7d2fe;outline-offset:2px}.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}.action-left{display:flex;align-items:center;gap:10px}.version{color:var(--muted);font-size:13px;margin:0}button{min-height:48px;border:0;border-radius:13px;padding:10px 18px;font:inherit;font-weight:850;background:linear-gradient(135deg,#6366f1,#818cf8);color:white;cursor:pointer;box-shadow:0 10px 20px #6366f126}button:disabled{opacity:.65;cursor:wait}#save-status{min-height:24px;margin:12px 0 0;color:#08784b;font-weight:650}.error{color:#b42318!important}
+    @media(max-width:560px){.bar{height:64px}.brand{font-size:17px}main{width:min(100% - 24px,980px);padding-top:18px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hero .muted{margin-right:0}.card{padding:12px;border-radius:18px}.toolbar{align-items:flex-start}.note{display:none}.actions{flex-direction:column;align-items:stretch}.actions,button{width:100%}.action-left{justify-content:space-between}.matrix-scroll{max-height:62vh}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard"><span class="brand-mark" aria-hidden="true">O</span>OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a>
+    <section class="hero"><h1>Lịch sử dụng hằng tuần</h1><p class="muted">Thiết lập khung cho phép cho {{ child_name }}.</p></section>
+    <section class="card">
+      <div class="toolbar"><p class="note">Mỗi ô là 30 phút. Ô được chọn là cho phép sử dụng; bỏ chọn là khóa. Cuộn ngang để xem đủ 48 khung giờ.</p><div class="legend"><span class="legend-item"><span class="legend-dot allowed"></span>Cho phép</span><span class="legend-item"><span class="legend-dot locked"></span>Khóa</span></div></div>
+      <form id="schedule-form" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/schedule">
+        <div class="matrix-scroll" role="region" aria-label="Ma trận lịch tuần 7 ngày, 48 khung giờ mỗi ngày" tabindex="0">
+          <table class="matrix">
+            <thead><tr><th class="day-head" scope="col">Ngày</th>
+              {% for slot in time_slots %}<th scope="col" title="{{ slot.label if slot.label else 'Mỗi ô tương ứng 30 phút' }}">{{ slot.label }}</th>{% endfor %}
+            </tr></thead>
+            <tbody>
+              {% for day in day_names %}
+                {% set day_index = loop.index0 %}
+                <tr data-day="{{ day_index }}"><th class="day-name" scope="row">{{ day }}</th>
+                  {% for slot in time_slots %}
+                    <td><label class="cell"><input type="checkbox" data-slot="{{ slot.index }}" aria-label="{{ day }}, khung 30 phút số {{ slot.index + 1 }}" {% if schedule_days[day_index][slot.index] %}checked{% endif %}><span></span></label></td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="actions"><div class="action-left"><p class="version">{% if policy_version %}Phiên bản chính sách: {{ policy_version }}{% else %}Chưa có chính sách; mặc định cho phép mọi khung giờ.{% endif %}</p></div><button id="save" type="submit">Lưu lịch tuần</button></div>
+        <p id="save-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const form=document.getElementById("schedule-form"),button=document.getElementById("save"),status=document.getElementById("save-status");
+      form.addEventListener("submit",async event=>{
+        event.preventDefault();button.disabled=true;status.className="";status.textContent="Đang lưu lịch tuần…";
+        const days=[...form.querySelectorAll("tbody tr[data-day]")].map(row=>[...row.querySelectorAll('input[type="checkbox"]')].map(cell=>cell.checked));
+        try {
+          const response=await fetch(form.dataset.url,{method:"PUT",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":form.dataset.csrf},body:JSON.stringify({days})});
+          const body=await response.json();if(!response.ok)throw new Error(body.detail||`HTTP ${response.status}`);
+          status.textContent=`Đã lưu lịch tuần ở policy version ${body.policy_version}. Tải lại trang để xác nhận lịch đã được lưu.`;
+        } catch(error) {status.textContent=`Không lưu được: ${error.message}`;status.className="error";}
+        finally {button.disabled=false;}
+      });
+    })();
+  </script>
+</body>
+</html>

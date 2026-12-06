@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Danh sách ứng dụng — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#e5e9f0;--blue:#315be8;--bg:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:#fff;border-bottom:1px solid var(--line)}.bar,main{width:min(100% - 32px,980px);margin:auto}.bar{height:64px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:19px;font-weight:750;color:var(--ink);text-decoration:none}
+    main{margin:28px auto}.back{display:inline-block;color:var(--blue);font-weight:650;text-decoration:none;margin-bottom:16px}h1{font-size:clamp(25px,5vw,32px);line-height:1.2;margin:0;letter-spacing:-.03em}.muted{color:var(--muted);margin:7px 0 20px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 3px 12px #1b2a4610}.note{margin:0 0 16px;border-radius:12px;background:#edf4ff;border:1px solid #cbd8ff;color:#243d8c;padding:12px 14px;font-size:14px}.rule{display:grid;grid-template-columns:minmax(95px,.9fr) minmax(125px,1.1fr) minmax(170px,1.8fr) minmax(115px,.8fr) minmax(120px,.8fr) auto;gap:10px;align-items:end;padding:14px 0;border-top:1px solid var(--line)}label{display:block;font-size:13px;font-weight:650;color:#475467}input,select{display:block;width:100%;min-height:42px;margin-top:5px;border:1px solid #cfd6e2;border-radius:9px;padding:8px 10px;font:inherit;color:var(--ink);background:white}input[type=file]{font-size:12px;padding:7px}.hash{font-family:ui-monospace,Consolas,monospace;font-size:12px}.remove{min-height:42px;border:1px solid #e7b9b4;border-radius:9px;padding:8px 11px;background:#fff6f5;color:#9b2c22;font:inherit;font-weight:650;cursor:pointer}.actions{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}button.primary,.add{min-height:46px;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}.primary{background:var(--blue);color:white}.add{background:#edf1ff;color:#2645b4}.primary:disabled{opacity:.65;cursor:wait}#save-status{min-height:24px;margin:12px 0 0;color:#08784b;font-weight:650}.error{color:#8d2c24!important}.version{color:var(--muted);font-size:14px;margin-top:9px}.empty{padding:18px 0;color:var(--muted);border-top:1px solid var(--line)}.foot{font-size:13px;color:var(--muted);margin-top:18px}.budgets{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:12px}.budgets legend{font-weight:700;padding:0 6px}.help{font-size:12px;color:var(--muted);font-weight:400}
+    @media(max-width:900px){.rule{grid-template-columns:1fr 1fr}.rule .hash-field,.rule .file-field{grid-column:1/-1}.rule .remove{justify-self:start}}
+    @media(max-width:560px){.budgets{grid-template-columns:1fr}.card{padding:15px}}
+  </style>
+  <style>
+    :root{--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--blue:#6366f1;--bg:#f0f7ff}
+    body{background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%)}
+    header{background:rgba(255,255,255,.9);backdrop-filter:blur(12px)}
+    .brand{display:flex;align-items:center;gap:10px}.brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}
+    .back{color:#4f46e5}.hero{position:relative;overflow:hidden;margin-bottom:16px;padding:20px 24px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero h1{font-size:29px}.hero::after{content:"▦";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:42px;color:#818cf8}
+    .card{border:1px solid #dbe7f5;border-radius:22px;padding:22px;box-shadow:0 14px 36px #6366f10d}.note{border-radius:15px;background:#f3f7ff;border-color:#dce7fa;color:#455b85}.budgets{border:1.5px solid #e1e8f3;border-radius:16px;background:#fbfdff}.budgets legend{color:#4f46e5}.rule{border-top-color:#edf1f7}.rule input,.rule select{border:1.5px solid #d7e1ef;border-radius:12px}.remove{border-radius:12px}.add{border-radius:12px;background:#eef2ff;color:#4f46e5}.primary{border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);box-shadow:0 10px 20px #6366f126}
+    @media(max-width:560px){.bar{height:64px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.card{padding:15px;border-radius:18px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a>
+    <section class="hero"><h1>Danh sách ứng dụng</h1><p class="muted">Thiết lập luật cho {{ child_name }}.</p></section>
+    <section class="card">
+      <p class="note">Luật nhận diện ứng dụng bằng SHA-256 của file `.exe`; chỉ trùng tên không đủ để nhận diện. Chọn file sẽ tính hash ngay trong trình duyệt; file không được tải lên. Mỗi luật được gán vào một nhóm để theo dõi bộ đếm riêng. Policy được ký và đồng bộ tới agent lab; hiện chưa tự quét hay đóng ứng dụng trên Windows.</p>
+      <form id="applications-form" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/applications">
+        <fieldset class="budgets"><legend>Ngân sách theo nhóm mỗi ngày</legend>
+          <label>Học tập — phút<input id="study-limit" type="number" min="0" max="1440" step="1" value="{% if study_limit_minutes is not none %}{{ study_limit_minutes }}{% endif %}" placeholder="Không giới hạn"><span class="help">Để trống để không giới hạn; vẫn theo dõi tổng thời gian.</span></label>
+          <label>Trò chơi — phút<input id="games-limit" type="number" min="0" max="1440" step="1" value="{{ games_limit_minutes }}" required><span class="help">Mặc định 45 phút. Mỗi nhóm có bộ đếm riêng theo ngày.</span></label>
+        </fieldset>
+        <div id="rules">
+          {% for rule in rules %}
+          <div class="rule">
+            <label>ID ứng dụng<input class="app-id" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" value="{{ rule.app_id }}" required></label>
+            <label>Tên file tiến trình<input class="process-name" maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9 ._+-]{0,120}\.exe" value="{{ rule.process_name }}" placeholder="game.exe" required></label>
+            <label class="hash-field">SHA-256<input class="hash" value="{{ rule.sha256 }}" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label>
+            <label>Hành động<select class="action"><option value="allow" {% if rule.action == 'allow' %}selected{% endif %}>Cho phép</option><option value="block" {% if rule.action == 'block' %}selected{% endif %}>Chặn</option></select></label>
+            <label>Nhóm tính giờ<select class="group-id"><option value="" {% if not rule.group_id %}selected{% endif %}>Không tính</option><option value="study" {% if rule.group_id == 'study' %}selected{% endif %}>Học tập</option><option value="games" {% if rule.group_id == 'games' %}selected{% endif %}>Trò chơi</option></select></label>
+            <button class="remove" type="button">Xóa luật</button>
+            <label class="file-field">Chọn `.exe` để tính hash<input class="executable" type="file" accept=".exe,application/vnd.microsoft.portable-executable"></label>
+          </div>
+          {% endfor %}
+        </div>
+        {% if not rules %}<p id="empty-note" class="empty">Chưa có luật ứng dụng. Bấm “Thêm luật” để cấu hình.</p>{% endif %}
+        <div class="actions"><button class="add" id="add-rule" type="button">Thêm luật</button><button class="primary" id="save" type="submit">Lưu danh sách ứng dụng</button></div>
+        <p class="version">{% if policy_version %}Version policy hiện tại: {{ policy_version }}{% else %}Chưa có policy ứng dụng.{% endif %}</p>
+        <p id="save-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <p class="foot">Để kiểm tra hiệu lực trong lab, giữ agent lab đang chạy và đối chiếu tên ứng dụng/hành động ở dòng “Applied policy version”.</p>
+  </main>
+  <script>
+    (() => {
+      const form=document.getElementById("applications-form"),list=document.getElementById("rules"),status=document.getElementById("save-status"),save=document.getElementById("save"),empty=document.getElementById("empty-note");
+      const refreshEmpty=()=>{if(empty)empty.hidden=list.children.length>0};
+      const formatDetail=detail=>Array.isArray(detail)?detail.map(issue=>`${Array.isArray(issue.loc)?issue.loc.slice(1).join("."):"danh sách"}: ${issue.msg||"giá trị không hợp lệ"}`).join("; "):typeof detail==="string"?detail:"Dữ liệu không hợp lệ (HTTP 422). Kiểm tra ID, tên file, SHA-256 và hành động.";
+      const addRule=(values={})=>{
+        const row=document.createElement("div");row.className="rule";
+        row.innerHTML='<label>ID ứng dụng<input class="app-id" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" required></label><label>Tên file tiến trình<input class="process-name" maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9 ._+-]{0,120}\\.exe" placeholder="game.exe" required></label><label class="hash-field">SHA-256<input class="hash" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label><label>Hành động<select class="action" required><option value="">Chọn</option><option value="allow">Cho phép</option><option value="block">Chặn</option></select></label><label>Nhóm tính giờ<select class="group-id"><option value="">Không tính</option><option value="study">Học tập</option><option value="games">Trò chơi</option></select></label><button class="remove" type="button">Xóa luật</button><label class="file-field">Chọn `.exe` để tính hash<input class="executable" type="file" accept=".exe,application/vnd.microsoft.portable-executable"></label>';
+        for(const key of ["app_id","process_name","sha256","action"]){if(values[key])row.querySelector("."+({app_id:"app-id",process_name:"process-name",sha256:"hash",action:"action"}[key])).value=values[key]}
+        if(values.group_id)row.querySelector(".group-id").value=values.group_id;
+        row.querySelector(".remove").addEventListener("click",()=>{row.remove();refreshEmpty()});
+        row.querySelector(".executable").addEventListener("change",async event=>{
+          const file=event.target.files?.[0];if(!file)return;
+          try {
+            const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+            row.querySelector(".hash").value=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+            row.querySelector(".process-name").value=file.name.toLowerCase();
+            const base=file.name.replace(/\.exe$/i,"").toLowerCase().replace(/[^a-z0-9_.-]+/g,"-").replace(/^[^a-z0-9]+/,"").slice(0,64);
+            const id=row.querySelector(".app-id");if(!id.value)id.value=base||"app-rule";
+            status.className="";status.textContent="Đã tính SHA-256 trong trình duyệt; file không được gửi lên server.";
+          } catch(error) {status.className="error";status.textContent="Trình duyệt không tính được hash. Chọn lại file hoặc nhập SHA-256.";}
+        });
+        list.append(row);refreshEmpty();
+      };
+      document.getElementById("add-rule").addEventListener("click",()=>addRule());
+      list.querySelectorAll(".rule").forEach(row=>{
+        row.querySelector(".remove").addEventListener("click",()=>{row.remove();refreshEmpty()});
+        row.querySelector(".executable").addEventListener("change",async event=>{
+          const file=event.target.files?.[0];if(!file)return;
+          try {const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());row.querySelector(".hash").value=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");row.querySelector(".process-name").value=file.name.toLowerCase();const id=row.querySelector(".app-id");if(!id.value)id.value=file.name.replace(/\.exe$/i,"").toLowerCase().replace(/[^a-z0-9_.-]+/g,"-").replace(/^[^a-z0-9]+/,"").slice(0,64)||"app-rule";status.className="";status.textContent="Đã tính SHA-256 trong trình duyệt; file không được gửi lên server.";} catch(error){status.className="error";status.textContent="Trình duyệt không tính được hash. Chọn lại file hoặc nhập SHA-256.";}
+        });
+      });
+      form.addEventListener("submit",async event=>{
+        event.preventDefault();save.disabled=true;status.className="";status.textContent="Đang lưu policy ứng dụng…";
+        const rules=[...list.querySelectorAll(".rule")].map(row=>({app_id:row.querySelector(".app-id").value.trim(),process_name:row.querySelector(".process-name").value.trim(),sha256:row.querySelector(".hash").value.trim(),action:row.querySelector(".action").value,group_id:row.querySelector(".group-id").value||null}));
+        const studyValue=document.getElementById("study-limit").value, gamesValue=document.getElementById("games-limit").value;
+        const groupMinutes=value=>value===""?null:Number(value);
+        const studyLimit=groupMinutes(studyValue),gamesLimit=groupMinutes(gamesValue);
+        if((studyLimit!==null&&(!Number.isInteger(studyLimit)||studyLimit<0||studyLimit>1440))||!Number.isInteger(gamesLimit)||gamesLimit<0||gamesLimit>1440){status.className="error";status.textContent="Hạn mức nhóm phải là số phút nguyên từ 0 đến 1440; học tập có thể để trống.";save.disabled=false;return}
+        const ids=rules.map(rule=>rule.app_id.toLowerCase()),hashes=rules.map(rule=>rule.sha256.toLowerCase());
+        if(new Set(ids).size!==ids.length){status.className="error";status.textContent="Không lưu được: ID ứng dụng bị trùng. Mỗi luật cần một ID riêng.";save.disabled=false;return}
+        if(new Set(hashes).size!==hashes.length){status.className="error";status.textContent="Không lưu được: SHA-256 bị trùng. Nếu muốn đổi hành động của ứng dụng đã có, sửa luật hiện tại thay vì thêm lại cùng file.";save.disabled=false;return}
+        try {
+          const response=await fetch(form.dataset.url,{method:"PUT",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":form.dataset.csrf},body:JSON.stringify({rules,study_limit_minutes:studyLimit,games_limit_minutes:gamesLimit})});
+          const body=await response.json();if(!response.ok)throw new Error(formatDetail(body.detail));
+          status.textContent=`Đã lưu danh sách ứng dụng ở policy version ${body.policy_version}. Tải lại trang để xác nhận.`;
+        } catch(error) {status.textContent=`Không lưu được: ${error.message}`;status.className="error";}
+        finally {save.disabled=false;}
+      });
+    })();
+  </script>
+</body>
+</html>

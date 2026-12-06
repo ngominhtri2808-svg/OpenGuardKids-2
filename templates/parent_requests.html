@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Yêu cầu thêm giờ — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--bg:#f0f7ff}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,840px);margin:auto}.bar{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:850;color:var(--ink);text-decoration:none}.brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.account{color:#4f46e5;text-decoration:none;font-weight:750}
+    main{padding:28px 0 48px}.back{display:inline-flex;align-items:center;min-height:40px;color:#4f46e5;font-weight:750;text-decoration:none;margin-bottom:14px}.hero{position:relative;overflow:hidden;padding:20px 24px;margin-bottom:16px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"⏳";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:40px}.hero h1{font-size:29px;line-height:1.15;margin:0;letter-spacing:-.04em}.hero .muted{color:var(--muted);margin:6px 50px 0}
+    .note{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border:1px solid #dce7fa;border-radius:15px;background:#f3f7ff;color:#455b85;font-size:13px}.note-icon{flex:0 0 25px;width:25px;height:25px;display:grid;place-items:center;border-radius:9px;background:#e0e7ff;color:#4f46e5;font-weight:850}
+    .request{position:relative;background:#fff;border:1px solid #dbe7f5;border-left:4px solid #fbbf24;border-radius:19px;padding:20px;margin:13px 0;box-shadow:0 12px 28px #6366f10d}.request h2{font-size:19px;margin:0 0 12px}.request-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.state{display:inline-flex;align-items:center;background:#fff7df;border:1px solid #f3dfa5;border-radius:999px;padding:5px 10px;color:#805500;font-size:12px;font-weight:850;white-space:nowrap}.state.approved{background:#e8f8ee;border-color:#ccebd6;color:#16803c}.state.rejected{background:#fff0f0;border-color:#f1cbcb;color:#b42318}.meta{color:var(--muted);font-size:13px;overflow-wrap:anywhere;margin-top:5px}.meta-label{color:#45546a;font-weight:750}.review-actions{display:flex;gap:9px;margin-top:16px;flex-wrap:wrap}.review-actions button{min-height:44px;border:0;border-radius:12px;padding:9px 14px;font:inherit;font-weight:850;cursor:pointer;background:linear-gradient(135deg,#6366f1,#818cf8);color:white;box-shadow:0 7px 15px #6366f121}.review-actions button.reject{background:#fff;color:#475569;border:1px solid #dbe3ee;box-shadow:none}.review-actions button:disabled{opacity:.6;cursor:wait}.review-status{font-size:13px;color:var(--muted);margin-top:10px}.empty{color:var(--muted);border:1px dashed #dbe7f5;background:rgba(255,255,255,.8);border-radius:19px;padding:22px}.page-foot{font-size:12px;color:var(--muted);margin-top:18px}
+    @media(max-width:520px){.bar{height:64px}.brand{font-size:17px}main{width:min(100% - 24px,840px);padding-top:18px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hero .muted{margin-right:0}.request{padding:16px;border-radius:17px}.request-top{display:block}.state{margin:0 0 8px}.review-actions{display:grid;grid-template-columns:1fr 1fr}.review-actions button{width:100%}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a>
+    <section class="hero"><h1>Yêu cầu thêm giờ</h1><p class="muted">Hồ sơ: <strong>{{ child_name }}</strong></p></section>
+    <p class="note"><span class="note-icon" aria-hidden="true">i</span><span>Khi duyệt, lệnh cộng 15 phút được xếp hàng cho đúng thiết bị. Agent cần đang kết nối để nhận lệnh. Thời gian hiển thị theo trình duyệt.</span></p>
+    {% if requests %}
+      {% for item in requests %}
+      <article class="card request">
+        <div class="request-top"><h2>Xin thêm {{ item.minutes if item.minutes is not none else '—' }} phút</h2><span class="state{% if item.decision == 'approved' %} approved{% elif item.decision == 'rejected' %} rejected{% endif %}">{% if item.decision == 'approved' %}Đã duyệt{% elif item.decision == 'rejected' %}Đã từ chối{% else %}Chờ quyết định{% endif %}</span></div>
+        <div class="meta"><span class="meta-label">Thiết bị:</span> {{ item.platform }} · agent {{ item.agent_version }} · ID {{ item.device_id }}</div>
+        <div class="meta"><span class="meta-label">Mã yêu cầu:</span> {{ item.event_id }} · <span class="meta-label">Thời gian:</span> <time class="local-time" datetime="{{ item.requested_at }}">{{ item.requested_at }}</time></div>
+        {% if item.subject == 'extra_time' and not item.decision %}
+        <div class="review-actions"><button type="button" data-request-type="extra-time" data-request-id="{{ item.event_id }}" data-decision="approved">Duyệt thêm 15 phút</button><button class="reject" type="button" data-request-type="extra-time" data-request-id="{{ item.event_id }}" data-decision="rejected">Từ chối</button></div>
+        {% endif %}
+        {% if item.subject == 'extra_time' %}<div class="review-status" aria-live="polite"></div>{% endif %}
+      </article>
+      {% endfor %}
+    {% else %}
+      <article class="card empty">Chưa có yêu cầu thêm giờ nào từ thiết bị của hồ sơ này.</article>
+    {% endif %}
+  </main>
+  <script>
+    document.querySelectorAll("time.local-time").forEach(item=>{const date=new Date(item.dateTime);if(!Number.isNaN(date.valueOf()))item.textContent=date.toLocaleString()});
+    const csrf={{ csrf_token|tojson }};
+    document.querySelectorAll(".review-actions button").forEach(button=>button.addEventListener("click",async()=>{
+      if(!window.confirm(button.dataset.decision==="approved"?"Duyệt yêu cầu cộng thêm 15 phút cho thiết bị này?":"Từ chối yêu cầu thêm giờ này?"))return;
+      const card=button.closest(".request"),status=card.querySelector(".review-status");
+      card.querySelectorAll("button").forEach(item=>item.disabled=true);status.textContent="Đang lưu quyết định…";
+      try{const path=`/parent/children/{{ child_id }}/requests/${button.dataset.requestType}/${button.dataset.requestId}/${button.dataset.decision}`;const response=await fetch(path,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrf,"Accept":"application/json"}});const result=await response.json();if(!response.ok)throw new Error(result.detail||`HTTP ${response.status}`);status.textContent=result.message;window.location.reload();}
+      catch(error){status.textContent=`Không lưu được: ${error.message}`;card.querySelectorAll("button").forEach(item=>item.disabled=false);}
+    }));
+  </script>
+</body>
+</html>

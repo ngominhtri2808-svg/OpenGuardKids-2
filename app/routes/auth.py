@@ -13,11 +13,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database_dependencies import get_db
-from app.models import Parent
+from app.models import Parent, ParentTotp
 from app.schemas.auth import LoginCsrfResponse, ParentLoginRequest, ParentLoginResponse, ParentSessionResponse
 from app.security.data_cipher import DataCipher
 from app.security.login_attempts import authenticate_parent
 from app.security.parent_identity import parent_email_lookup_hash
+from app.security.totp import TotpError, verify_and_consume
+from datetime import datetime, timezone
 from app.security.sessions import (
     SESSION_COOKIE_NAME,
     clear_session_cookie,
@@ -134,6 +136,22 @@ def parent_login(
                 headers={"Retry-After": str(result.retry_after_seconds)},
             )
         raise HTTPException(status_code=401, detail="invalid_email_or_password")
+
+    totp = db.get(ParentTotp, parent.id)
+    if totp is not None and totp.enabled_at is not None:
+        try:
+            verify_and_consume(
+                db, row=totp, code=payload.totp_code, cipher=data_cipher,
+                now=datetime.now(timezone.utc), require_enabled=True,
+            )
+        except TotpError as exc:
+            db.commit()
+            if str(exc) == "totp_temporarily_locked" or exc.retry_after_seconds:
+                raise HTTPException(
+                    status_code=423, detail="totp_temporarily_locked",
+                    headers={"Retry-After": str(exc.retry_after_seconds)},
+                ) from exc
+            raise HTTPException(status_code=401, detail="invalid_or_expired_totp") from exc
 
     session_token, auth_session = issue_session(db, parent.id)
     csrf_token = issue_csrf_token(db, auth_session)

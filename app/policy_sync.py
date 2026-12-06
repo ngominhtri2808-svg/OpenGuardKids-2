@@ -18,6 +18,7 @@ from app.schemas.quota import DailyQuotaPolicy
 from app.schemas.schedule import WeeklySchedule
 from app.schemas.safety import SafetyExceptionPolicy
 from app.schemas.domains import DomainFilterPolicy
+from app.schemas.applications import ApplicationPolicy
 from app.security.policy_integrity import PolicyIntegrityError, verify_policy
 
 
@@ -69,6 +70,11 @@ def apply_downloaded_policy(
             DomainFilterPolicy.model_validate(envelope.payload["domain_filter_policy"])
         except ValidationError as exc:
             raise PolicySyncError("invalid_domain_filter_policy") from exc
+    if "application_policy" in envelope.payload:
+        try:
+            ApplicationPolicy.model_validate(envelope.payload["application_policy"])
+        except ValidationError as exc:
+            raise PolicySyncError("invalid_application_policy") from exc
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None or current.utcoffset() is None:
         raise ValueError("now must include a timezone")

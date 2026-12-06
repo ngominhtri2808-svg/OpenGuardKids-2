@@ -1,75 +1,116 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
-  <title>OpenGuard Kids — Bảng điều khiển phụ huynh (demo)</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f0f7ff">
+  <title>OpenGuard Kids — Bảng điều khiển demo</title>
   <style>
-    :root { color-scheme: light; --ink:#172033; --muted:#667085; --line:#e5e9f0; --blue:#315be8; --surface:#fff; --bg:#f5f7fb; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-    header { background:#fff; border-bottom:1px solid var(--line); }
-    .topbar { width:min(100% - 32px,1080px); min-height:68px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    .brand { font-weight:750; letter-spacing:-.02em; font-size:19px; }
-    .demo { color:#7a4800; background:#fff3d8; border:1px solid #f4d28e; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:700; }
-    main { width:min(100% - 32px,1080px); margin:26px auto 48px; }
-    .intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px; }
-    h1 { margin:0; font-size:clamp(24px,4vw,32px); letter-spacing:-.03em; }
-    .sub { margin:5px 0 0; color:var(--muted); }
-    .updated { color:var(--muted); font-size:13px; }
-    .grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px; }
-    .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px; box-shadow:0 3px 12px #1b2a4610; }
-    .child { grid-column:span 7; display:flex; align-items:center; gap:16px; }
-    .avatar { flex:0 0 52px; height:52px; border-radius:16px; background:#e9edff; display:grid; place-items:center; color:var(--blue); font-weight:800; font-size:20px; }
-    .device { grid-column:span 5; }
-    .section-title { margin:0 0 13px; font-size:15px; color:var(--muted); font-weight:650; }
-    .status { display:flex; gap:9px; align-items:center; font-weight:700; }
-    .dot { width:9px; height:9px; border-radius:50%; background:#1fa971; }
-    .small { margin:4px 0 0; color:var(--muted); font-size:14px; }
-    .usage { grid-column:span 5; }
-    .activity { grid-column:span 7; }
-    .usage-row { display:flex; align-items:baseline; gap:7px; }
-    .number { font-size:36px; font-weight:760; letter-spacing:-.04em; }
-    .slash { color:var(--muted); }
-    .bar { height:10px; border-radius:9px; background:#edf0f5; overflow:hidden; margin:14px 0 8px; }
-    .bar span { display:block; height:100%; width:47%; background:var(--blue); border-radius:inherit; }
-    .activity-list { display:grid; gap:12px; }
-    .activity-item { display:flex; align-items:center; gap:12px; }
-    .badge { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; font-size:13px; font-weight:800; }
-    .green { background:#e5f7ef; color:#08784b; } .blue { background:#e9edff; color:#315be8; } .orange { background:#fff0df; color:#a95700; }
-    .item-name { font-weight:700; } .item-detail { color:var(--muted); font-size:13px; }
-    .actions { grid-column:span 12; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-    button { min-height:48px; border:1px solid #d7deeb; background:#fff; color:var(--ink); border-radius:12px; padding:10px 14px; font:inherit; font-weight:700; text-align:left; cursor:default; }
-    button span { display:block; color:var(--muted); font-size:12px; font-weight:450; }
-    .action-link { min-height:48px; border:1px solid #d7deeb; background:#fff; color:var(--ink); border-radius:12px; padding:10px 14px; font:inherit; font-weight:700; text-align:left; text-decoration:none; }
-    .action-link span { display:block; color:var(--muted); font-size:12px; font-weight:450; }
-    footer { color:var(--muted); text-align:center; font-size:12px; padding:18px 16px 26px; }
-    @media (max-width:680px) {
-      .topbar { min-height:60px; } main { margin-top:20px; }
-      .intro { align-items:flex-start; flex-direction:column; gap:7px; }
-      .child,.device,.usage,.activity { grid-column:span 12; }
-      .card { padding:17px; border-radius:14px; }
-      .actions { grid-template-columns:1fr; gap:9px; }
-      button,.action-link { min-height:54px; }
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dbe7f5;--primary:#6366f1;--bg:#f0f7ff;--surface:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+    .topbar,main{width:min(calc(100% - 32px),1080px);margin:auto}
+    .topbar{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+    .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:18px;font-weight:850;letter-spacing:-.02em}
+    .brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}
+    .demo{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid #f3dfa5;border-radius:999px;background:#fff8e6;color:#805500;font-size:12px;font-weight:850}
+    .demo::before{content:"";width:8px;height:8px;border-radius:50%;background:#f59e0b}
+    main{margin:25px auto 42px}
+    .hero{position:relative;overflow:hidden;padding:24px;margin-bottom:16px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(135deg,#fff,#f7faff)}
+    .hero::after{content:"🌈";position:absolute;right:28px;top:50%;transform:translateY(-50%);font-size:54px;opacity:.8}
+    .eyebrow{margin:0 0 5px;color:#4f46e5;font-size:12px;font-weight:850;letter-spacing:.08em}
+    h1{margin:0;font-size:clamp(27px,5vw,36px);line-height:1.15;letter-spacing:-.04em}
+    .hero-copy{max-width:680px;margin:8px 60px 0 0;color:var(--muted)}
+    .updated{margin-top:10px;color:#56647b;font-size:12px;font-weight:750}
+    .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+    .card{padding:19px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 12px 28px #6366f10d}
+    .child{grid-column:span 5;display:flex;align-items:center;gap:13px}
+    .avatar{flex:0 0 50px;width:50px;height:50px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(135deg,#eef2ff,#dbeafe);color:#4f46e5;font-size:18px;font-weight:900}
+    .section-title{margin:0 0 3px;color:#4f46e5;font-size:11px;font-weight:850;letter-spacing:.06em}
+    .child-name{font-size:17px;font-weight:900;overflow-wrap:anywhere}
+    .small{margin:4px 0 0;color:var(--muted);font-size:13px}
+    .device{grid-column:span 7}
+    .device-status{display:flex;align-items:center;gap:9px;font-weight:850}
+    .dot{flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px #dcfce7}
+    .usage{grid-column:span 5;background:linear-gradient(145deg,#fff,#f4f7ff)}
+    .activity{grid-column:span 7}
+    .usage-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+    .number{font-size:36px;font-weight:900;letter-spacing:-.05em;line-height:1.15;color:#4f46e5}
+    .slash{color:var(--muted);font-size:14px;font-weight:700}
+    .bar{height:12px;margin:14px 0 8px;overflow:hidden;border-radius:999px;background:#e8edf7}
+    .bar span{display:block;width:var(--usage);height:100%;border-radius:inherit;background:linear-gradient(90deg,#6366f1,#38bdf8)}
+    .activity-list{display:grid;gap:12px}
+    .activity-item{display:flex;align-items:center;gap:11px;min-width:0}
+    .badge{flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;font-size:13px;font-weight:900}
+    .green{background:#e8f8ee;color:#16803c}.blue{background:#eef2ff;color:#4f46e5}.orange{background:#fff7df;color:#805500}
+    .item-name{font-weight:850;overflow-wrap:anywhere}.item-detail{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+    .actions{grid-column:span 12;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+    .action-link,button{min-height:56px;padding:11px 14px;border:1px solid #dbe4fa;border-radius:14px;background:#f7f8ff;color:#344054;font:inherit;font-weight:850;text-align:left}
+    .action-link{text-decoration:none}
+    .action-link span,button span{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:550}
+    .action-link:hover{border-color:#c7d2fe;background:#eef2ff}
+    button{cursor:default}
+    footer{width:min(calc(100% - 32px),1080px);margin:18px auto 0;color:var(--muted);text-align:center;font-size:12px}
+    @media(max-width:680px){
+      .topbar,main,footer{width:min(calc(100% - 24px),1080px)}
+      .topbar{min-height:62px}.brand{font-size:16px}
+      main{margin-top:18px}
+      .hero{padding:19px;border-radius:20px}
+      .hero::after{display:none}
+      .hero-copy{margin-right:0}
+      .child,.device,.usage,.activity{grid-column:span 12}
+      .card{padding:17px;border-radius:17px}
+      .actions{grid-template-columns:1fr}
     }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
   </style>
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-  <header><div class="topbar"><div class="brand">OpenGuard Kids</div><span class="demo">CHẾ ĐỘ DEMO · DỮ LIỆU GIẢ</span></div></header>
+  <header><div class="topbar"><div class="brand">OpenGuard Kids</div><span class="demo">DEMO · DỮ LIỆU GIẢ</span></div></header>
   <main>
-    <div class="intro">
-      <div><h1>Bảng điều khiển</h1><p class="sub">Tổng quan thiết bị và hoạt động của trẻ</p></div>
+    <section class="hero">
+      <p class="eyebrow">TỔNG QUAN GIA ĐÌNH</p>
+      <h1>Cùng khám phá thế giới số an toàn!</h1>
+      <p class="hero-copy">Theo dõi thời gian và hoạt động trong ngày của {{ child_name }}.</p>
       <div class="updated">{{ today_label }} · dữ liệu minh họa</div>
-    </div>
+    </section>
     <section class="grid" aria-label="Tổng quan phụ huynh">
-      <article class="card child"><div class="avatar" aria-hidden="true">MA</div><div><p class="section-title">HỒ SƠ TRẺ</p><strong>{{ child_name }}</strong><p class="small">1 thiết bị được ghép đôi (demo)</p></div></article>
-      <article class="card device"><p class="section-title">TRẠNG THÁI THIẾT BỊ</p><div class="status"><span class="dot" aria-hidden="true"></span>{{ device_name }}</div><p class="small">{{ device_status }}</p></article>
-      <article class="card usage"><p class="section-title">THỜI GIAN HÔM NAY</p><div class="usage-row"><span class="number">{{ used_minutes // 60 }}g {{ used_minutes % 60 }}p</span><span class="slash">/ {{ daily_limit_minutes // 60 }} giờ</span></div><div class="bar" role="img" aria-label="Đã dùng khoảng 47 phần trăm hạn mức"><span></span></div><p class="small">Còn {{ daily_limit_minutes - used_minutes }} phút trong hạn mức demo</p></article>
-      <article class="card activity"><p class="section-title">HOẠT ĐỘNG GẦN ĐÂY</p><div class="activity-list">{% for item in activities %}<div class="activity-item"><span class="badge {{ item.tone }}" aria-hidden="true">{% if item.tone == 'orange' %}!{% elif item.tone == 'green' %}H{% else %}G{% endif %}</span><div><div class="item-name">{{ item.name }}</div><div class="item-detail">{{ item.detail }}</div></div></div>{% endfor %}</div></article>
-      <nav class="actions" aria-label="Tác vụ phụ huynh"><a class="action-link" href="/quota">Hạn mức hôm nay<span>Xem và điều chỉnh · bản demo</span></a><button type="button">Lịch sử sử dụng<span>Xem lịch trong tuần · bản demo</span></button><button type="button">Thiết bị của trẻ<span>Trạng thái và ghép đôi · bản demo</span></button></nav>
+      <article class="card child">
+        <div class="avatar" aria-hidden="true">{{ child_name[:1]|upper }}</div>
+        <div><p class="section-title">HỒ SƠ TRẺ</p><div class="child-name">{{ child_name }}</div><p class="small">1 thiết bị được ghép đôi (demo)</p></div>
+      </article>
+      <article class="card device">
+        <p class="section-title">TRẠNG THÁI THIẾT BỊ</p>
+        <div class="device-status"><span class="dot" aria-hidden="true"></span>{{ device_name }}</div>
+        <p class="small">{{ device_status }}</p>
+      </article>
+      {% set usage_percent = 0 if daily_limit_minutes <= 0 else ((used_minutes * 100 / daily_limit_minutes)|int) %}
+      {% if usage_percent > 100 %}{% set usage_percent = 100 %}{% endif %}
+      <article class="card usage">
+        <p class="section-title">THỜI GIAN HÔM NAY</p>
+        <div class="usage-row"><span class="number">{{ used_minutes // 60 }}g {{ used_minutes % 60 }}p</span><span class="slash">/ {{ daily_limit_minutes // 60 }} giờ</span></div>
+        <div class="bar" role="img" aria-label="Đã dùng {{ usage_percent }} phần trăm hạn mức"><span style="--usage:{{ usage_percent }}%"></span></div>
+        <p class="small">{% if used_minutes < daily_limit_minutes %}Còn {{ daily_limit_minutes - used_minutes }} phút trong hạn mức demo{% elif used_minutes == daily_limit_minutes %}Đã dùng hết hạn mức demo hôm nay{% else %}Đã vượt hạn mức demo {{ used_minutes - daily_limit_minutes }} phút{% endif %}</p>
+      </article>
+      <article class="card activity">
+        <p class="section-title">HOẠT ĐỘNG GẦN ĐÂY</p>
+        <div class="activity-list">
+          {% for item in activities %}
+          <div class="activity-item">
+            <span class="badge {{ item.tone }}" aria-hidden="true">{% if item.tone == 'orange' %}!{% elif item.tone == 'green' %}H{% else %}G{% endif %}</span>
+            <div><div class="item-name">{{ item.name }}</div><div class="item-detail">{{ item.detail }}</div></div>
+          </div>
+          {% endfor %}
+        </div>
+      </article>
+      <nav class="actions" aria-label="Tác vụ phụ huynh">
+        <a class="action-link" href="/quota">Hạn mức hôm nay<span>Xem và điều chỉnh · bản demo</span></a>
+        <button type="button">Lịch sử sử dụng<span>Xem lịch trong tuần · bản demo</span></button>
+        <button type="button">Thiết bị của trẻ<span>Trạng thái và ghép đôi · bản demo</span></button>
+      </nav>
     </section>
   </main>
-  <footer>Giao diện học tập, chưa đăng nhập và chưa điều khiển thiết bị thật. Các nút hiện chỉ minh họa.</footer>
+  <footer>Giao diện demo dùng dữ liệu giả; không đăng nhập, không điều khiển thiết bị thật.</footer>
 </body>
 </html>

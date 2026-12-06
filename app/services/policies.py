@@ -20,6 +20,7 @@ from app.schemas.quota import DailyQuotaPolicy
 from app.schemas.schedule import WeeklySchedule
 from app.schemas.safety import SafetyExceptionPolicy
 from app.schemas.domains import DomainFilterPolicy
+from app.schemas.applications import ApplicationPolicy
 
 
 class PolicyChildNotFound(LookupError):
@@ -118,6 +119,11 @@ def save_policy_version(
             WeeklySchedule.model_validate(payload["weekly_schedule"])
         except ValidationError as exc:
             raise InvalidPolicyPayload("invalid_weekly_schedule") from exc
+    if "application_policy" in payload:
+        try:
+            ApplicationPolicy.model_validate(payload["application_policy"])
+        except ValidationError as exc:
+            raise InvalidPolicyPayload("invalid_application_policy") from exc
 
     canonical = _canonical_payload(payload)
     latest_version = session.scalar(
@@ -205,6 +211,102 @@ def save_daily_quota_version(
         weekday_minutes=weekday_minutes,
         weekend_minutes=weekend_minutes,
     ).model_dump()
+    return save_policy_version(
+        session,
+        parent_id=parent_id,
+        child_id=child_id,
+        payload=payload,
+        data_cipher=data_cipher,
+        signing_key=signing_key,
+        signing_key_id=signing_key_id,
+    )
+
+
+def save_weekly_schedule_version(
+    session: Session,
+    *,
+    parent_id: str,
+    child_id: str,
+    schedule: WeeklySchedule,
+    data_cipher: DataCipher,
+    signing_key: Ed25519PrivateKey,
+    signing_key_id: str,
+) -> Policy:
+    """Create a signed schedule revision while preserving every other policy field."""
+    if get_child_for_parent(session, parent_id, child_id) is None:
+        raise PolicyChildNotFound("child_not_found")
+    latest = session.scalar(
+        select(Policy)
+        .where(Policy.child_id == child_id)
+        .order_by(Policy.version.desc())
+        .limit(1)
+    )
+    payload = decode_policy_payload(latest, data_cipher=data_cipher) if latest is not None else {}
+    payload["weekly_schedule"] = WeeklySchedule.model_validate(schedule).model_dump()
+    return save_policy_version(
+        session,
+        parent_id=parent_id,
+        child_id=child_id,
+        payload=payload,
+        data_cipher=data_cipher,
+        signing_key=signing_key,
+        signing_key_id=signing_key_id,
+    )
+
+
+def save_application_policy_version(
+    session: Session,
+    *,
+    parent_id: str,
+    child_id: str,
+    application_policy: ApplicationPolicy,
+    data_cipher: DataCipher,
+    signing_key: Ed25519PrivateKey,
+    signing_key_id: str,
+) -> Policy:
+    """Create a signed application-list revision, preserving other policy fields."""
+    if get_child_for_parent(session, parent_id, child_id) is None:
+        raise PolicyChildNotFound("child_not_found")
+    latest = session.scalar(
+        select(Policy)
+        .where(Policy.child_id == child_id)
+        .order_by(Policy.version.desc())
+        .limit(1)
+    )
+    payload = decode_policy_payload(latest, data_cipher=data_cipher) if latest is not None else {}
+    payload["application_policy"] = ApplicationPolicy.model_validate(application_policy).model_dump()
+    return save_policy_version(
+        session,
+        parent_id=parent_id,
+        child_id=child_id,
+        payload=payload,
+        data_cipher=data_cipher,
+        signing_key=signing_key,
+        signing_key_id=signing_key_id,
+    )
+
+
+def save_domain_filter_policy_version(
+    session: Session,
+    *,
+    parent_id: str,
+    child_id: str,
+    domain_policy: DomainFilterPolicy,
+    data_cipher: DataCipher,
+    signing_key: Ed25519PrivateKey,
+    signing_key_id: str,
+) -> Policy:
+    """Create a signed domain-list revision while preserving other policy fields."""
+    if get_child_for_parent(session, parent_id, child_id) is None:
+        raise PolicyChildNotFound("child_not_found")
+    latest = session.scalar(
+        select(Policy)
+        .where(Policy.child_id == child_id)
+        .order_by(Policy.version.desc())
+        .limit(1)
+    )
+    payload = decode_policy_payload(latest, data_cipher=data_cipher) if latest is not None else {}
+    payload["domain_filter_policy"] = DomainFilterPolicy.model_validate(domain_policy).model_dump()
     return save_policy_version(
         session,
         parent_id=parent_id,

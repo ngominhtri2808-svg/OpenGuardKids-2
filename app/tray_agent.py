@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import json
+import getpass
+import os
 import queue
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -16,12 +22,50 @@ if str(ROOT) not in sys.path:
 
 from app.local_channel import DEFAULT_PORT, token_path  # noqa: E402
 from app.block_explanations import format_block_explanation  # noqa: E402
+from app.schemas.events import is_second_level_domain  # noqa: E402
 from app.time_warnings import QuotaWarningTracker, warning_text  # noqa: E402
 
 
 APP_NAME = "OpenGuard Kids Tray"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "OpenGuardKidsTray"
+
+
+def enroll_for_extra_time_requests(base_url: str) -> tuple[str, str, str, str]:
+    """Enroll this visible lab client; keep its device bearer only in memory."""
+    base_url = base_url.rstrip("/")
+    parsed = urlsplit(base_url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise RuntimeError("OPENGUARD_LAB_AGENT_API_URL phải là URL http(s) hợp lệ")
+    if parsed.scheme == "http" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise RuntimeError("HTTP chỉ được dùng với API loopback; API từ xa cần HTTPS")
+    code = getpass.getpass("Mã ghép đôi (không hiện khi nhập): ").strip()
+    if not code:
+        raise RuntimeError("Cần mã ghép đôi để liên kết thiết bị lab")
+    request = urllib.request.Request(
+        f"{base_url}/enroll",
+        data=json.dumps(
+            {"code": code, "device_fingerprint": {"platform": "windows", "agent_version": "0.1.0-lab"}}
+        ).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            enrolled = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Ghép thiết bị thất bại (HTTP {exc.code})") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError("Không kết nối được API để ghép thiết bị") from exc
+    values = (
+        enrolled.get("access_token"),
+        enrolled.get("refresh_token"),
+        enrolled.get("device_id"),
+        enrolled.get("child_id"),
+    )
+    if not all(isinstance(value, str) and value for value in values):
+        raise RuntimeError("API enrollment thiếu thông tin thiết bị")
+    return values
 
 
 def set_login_startup(enabled: bool) -> None:
@@ -42,7 +86,18 @@ def set_login_startup(enabled: bool) -> None:
 
 
 class TrayApplication:
-    def __init__(self, *, demo_save_grace: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        demo_save_grace: bool = False,
+        request_api_url: str | None = None,
+        request_access_token: str | None = None,
+        request_refresh_token: str | None = None,
+        request_device_id: str | None = None,
+        request_child_id: str | None = None,
+        request_extra_time: bool = False,
+        report_false_blocks: bool = False,
+    ) -> None:
         if sys.platform != "win32":
             raise RuntimeError("The tray application is Windows-only")
         import tkinter as tk
@@ -55,6 +110,25 @@ class TrayApplication:
         self.win32con = win32con
         self.win32gui = win32gui
         self._demo_save_grace = demo_save_grace
+        self._request_api_url = request_api_url.rstrip("/") if request_api_url else None
+        self._request_access_token = request_access_token
+        self._request_refresh_token = request_refresh_token
+        self._request_device_id = request_device_id
+        self._request_child_id = request_child_id
+        self._report_false_blocks = report_false_blocks
+        self._request_result_queue: queue.Queue[tuple[bool, str]] = queue.Queue()
+        self._false_block_result_queue: queue.Queue[tuple[bool, str]] = queue.Queue()
+        self._parent_response_queue: queue.Queue[list[dict[str, object]]] = queue.Queue()
+        self._parent_response_poll_active = False
+        self._next_parent_response_poll = 0.0
+        self._parent_response_ids_shown: set[str] = set()
+        self._credential_refresh_queue: queue.Queue[tuple[str | None, str | None]] = queue.Queue()
+        self._credential_refresh_active = False
+        self._next_credential_refresh = time.monotonic() + 600
+        self._request_pending: tuple[dict[str, object], str] | None = None
+        self._request_active = False
+        self._false_block_active = False
+        self._current_blocked_domain: str | None = None
         self._demo_save_deadline = time.monotonic() + 60 if demo_save_grace else None
         self._demo_save_locked = False
         self._demo_save_close_deadline: float | None = None
@@ -69,7 +143,7 @@ class TrayApplication:
                 self.token = ""
         self.root = tk.Tk()
         self.root.title("OpenGuard Kids — trạng thái agent")
-        self.root.geometry("390x190")
+        self.root.geometry("410x325" if request_extra_time or report_false_blocks else "410x255")
         self.root.resizable(False, False)
         self.root.protocol("WM_DELETE_WINDOW", self.hide_window)
         initial_status = (
@@ -85,12 +159,42 @@ class TrayApplication:
         tk.Label(self.root, text="OpenGuard Kids", font=("Segoe UI", 15, "bold")).pack(pady=(16, 6))
         tk.Label(self.root, textvariable=self.status_var, font=("Segoe UI", 10)).pack(pady=4)
         tk.Label(self.root, textvariable=self.timer_var, font=("Segoe UI", 13)).pack(pady=6)
+        self.request_status_var = tk.StringVar(value="Thiết bị lab đã ghép; gửi yêu cầu tới phụ huynh.")
+        self.request_button = None
+        if request_extra_time and self._request_access_token:
+            self.request_button = tk.Button(
+                self.root,
+                text="Xin thêm 15 phút",
+                command=self._send_extra_time_request,
+                state=tk.NORMAL,
+            )
+            self.request_button.pack(pady=(5, 2))
+            tk.Label(self.root, textvariable=self.request_status_var, font=("Segoe UI", 9), wraplength=370).pack(pady=2)
+        self.false_block_status_var = tk.StringVar(value="")
+        self.false_block_button = None
+        if self._report_false_blocks and self._request_access_token:
+            self.false_block_button = tk.Button(
+                self.root,
+                text="Báo chặn nhầm website này",
+                command=self._send_false_block_report,
+                state=tk.DISABLED,
+            )
+            self.false_block_button.pack(pady=(5, 2))
+            tk.Label(self.root, textvariable=self.false_block_status_var, font=("Segoe UI", 9), wraplength=370).pack(pady=2)
+        self.parent_response_status_var = tk.StringVar(value="")
+        if self._request_access_token:
+            tk.Label(
+                self.root,
+                textvariable=self.parent_response_status_var,
+                font=("Segoe UI", 9),
+                wraplength=370,
+            ).pack(pady=2)
         tk.Label(
             self.root,
             text="Bản học minh bạch • chỉ hiển thị trạng thái, chưa giám sát hay chặn.",
             wraplength=350,
             font=("Segoe UI", 8),
-        ).pack(pady=(6, 10))
+        ).pack(pady=(5, 8))
         self._closed = False
         self._block_notice_queue: queue.Queue[tuple[str, str, str, str]] = queue.Queue()
         self._icon_added = False
@@ -105,6 +209,53 @@ class TrayApplication:
         self._setup_tray_icon()
         self._show_startup_notice()
         self.root.after(100, self._tick)
+
+    def _send_extra_time_request(self) -> None:
+        if not all((self._request_api_url, self._request_access_token, self._request_device_id, self._request_child_id)):
+            self.request_status_var.set("Thiết bị chưa được ghép; chưa gửi yêu cầu nào.")
+            return
+        if self._request_active:
+            return
+        if self._request_pending is None:
+            event = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "device_id": self._request_device_id,
+                "child_id": self._request_child_id,
+                "type": "unlock_request",
+                "subject": "extra_time",
+                "duration_sec": 900,
+                "policy_id": None,
+            }
+            self._request_pending = (event, f"ogk-request-{uuid4().hex}")
+        event, idempotency_key = self._request_pending
+        self._request_active = True
+        self.request_button.configure(state=self.tk.DISABLED)
+        self.request_status_var.set("Đang gửi yêu cầu 15 phút…")
+
+        def submit() -> None:
+            try:
+                request = urllib.request.Request(
+                    f"{self._request_api_url}/events",
+                    data=json.dumps({"events": [event]}).encode("utf-8"),
+                    headers={
+                        "Authorization": f"Bearer {self._request_access_token}",
+                        "Idempotency-Key": idempotency_key,
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                if result.get("accepted", 0) + result.get("duplicates", 0) != 1:
+                    raise ValueError("API không xác nhận đã lưu yêu cầu")
+                self._request_result_queue.put((True, "Đã gửi yêu cầu 15 phút tới phụ huynh; chưa được phê duyệt."))
+            except urllib.error.HTTPError as exc:
+                self._request_result_queue.put((False, f"API từ chối yêu cầu (HTTP {exc.code}); có thể thử lại."))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+                self._request_result_queue.put((False, "Chưa nhận được xác nhận từ API; bấm thử lại để gửi cùng yêu cầu."))
+
+        threading.Thread(target=submit, name="OpenGuardExtraTimeRequest", daemon=True).start()
 
     def _setup_tray_icon(self) -> None:
         gui = self.win32gui
@@ -204,7 +355,17 @@ class TrayApplication:
         self._block_notice_queue.put((kind, subject, reason, rule_set_by))
 
     def _show_blocked_domain_notice(self, domain: str, reason: str, rule_set_by: str) -> None:
+        # DNS filtering passes the matched canonical rule, not the full URL or query.
+        self._current_blocked_domain = domain
+        if self.false_block_button is not None:
+            self.false_block_button.configure(state=self.tk.NORMAL)
+            self.false_block_status_var.set(f"Miền để báo cáo: {domain}")
         explanation = format_block_explanation("website", domain, reason, rule_set_by)
+        notice_text = (
+            explanation[:165] + " Bấm thông báo hoặc biểu tượng khay để báo chặn nhầm."
+            if self.false_block_button is not None
+            else explanation[:240]
+        )
         self.status_var.set(f"Website bị chặn: {domain[:48]}")
         nid = (
             self._hwnd,
@@ -213,7 +374,7 @@ class TrayApplication:
             self._callback_message,
             self._icon,
             "OpenGuard Kids — website bị chặn",
-            explanation[:240],
+            notice_text[:240],
             8000,
             "OpenGuard Kids",
             self.win32gui.NIIF_WARNING,
@@ -222,11 +383,146 @@ class TrayApplication:
         if shown is not None and not shown:
             self.status_var.set("Không hiển thị được giải thích chặn trong Windows.")
 
+    def _send_false_block_report(self) -> None:
+        domain = self._current_blocked_domain
+        if not all((self._request_api_url, self._request_access_token, domain)):
+            self.false_block_status_var.set("Chưa có kết nối thiết bị lab hoặc miền bị chặn.")
+            return
+        if not is_second_level_domain(domain):
+            self.false_block_status_var.set("Miền báo cáo không hợp lệ; chưa gửi dữ liệu.")
+            return
+        if self._false_block_active:
+            return
+        self._false_block_active = True
+        self.false_block_button.configure(state=self.tk.DISABLED)
+        self.false_block_status_var.set("Đang gửi yêu cầu xem lại cho phụ huynh…")
+
+        def submit() -> None:
+            try:
+                request = urllib.request.Request(
+                    f"{self._request_api_url}/reports/false-block",
+                    data=json.dumps({"domain": domain}).encode("utf-8"),
+                    headers={
+                        "Authorization": f"Bearer {self._request_access_token}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                if not isinstance(result.get("report_id"), str) or result.get("status") != "pending":
+                    raise ValueError("API không xác nhận đã lưu báo cáo")
+                self._false_block_result_queue.put((True, f"Đã gửi báo cáo miền {domain} tới phụ huynh."))
+            except urllib.error.HTTPError as exc:
+                self._false_block_result_queue.put((False, f"API từ chối báo cáo (HTTP {exc.code}); có thể thử lại."))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+                self._false_block_result_queue.put((False, "Chưa nhận được xác nhận từ API; bấm thử lại để gửi."))
+
+        threading.Thread(target=submit, name="OpenGuardFalseBlockReport", daemon=True).start()
+
+    def _poll_parent_responses(self) -> None:
+        if not all((self._request_api_url, self._request_access_token)):
+            self._parent_response_queue.put([])
+            return
+
+        def poll() -> None:
+            try:
+                request = urllib.request.Request(
+                    f"{self._request_api_url}/requests/responses",
+                    headers={
+                        "Authorization": f"Bearer {self._request_access_token}",
+                        "Accept": "application/json",
+                    },
+                )
+                with urllib.request.urlopen(request, timeout=4) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                responses = result.get("responses", []) if isinstance(result, dict) else []
+                self._parent_response_queue.put(
+                    [item for item in responses if isinstance(item, dict)]
+                    if isinstance(responses, list)
+                    else []
+                )
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+                self._parent_response_queue.put([])
+
+        threading.Thread(target=poll, name="OpenGuardParentResponsePoll", daemon=True).start()
+
+    def _refresh_lab_credentials(self) -> None:
+        def refresh() -> None:
+            try:
+                request = urllib.request.Request(
+                    f"{self._request_api_url}/device/refresh",
+                    data=json.dumps({"refresh_token": self._request_refresh_token}).encode("utf-8"),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                access_token = result.get("access_token")
+                refresh_token = result.get("refresh_token")
+                if not isinstance(access_token, str) or not isinstance(refresh_token, str):
+                    raise ValueError("API không trả credential mới hợp lệ")
+                self._credential_refresh_queue.put((access_token, refresh_token))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+                self._credential_refresh_queue.put((None, None))
+
+        threading.Thread(target=refresh, name="OpenGuardDeviceTokenRefresh", daemon=True).start()
+
+    def _acknowledge_parent_response(self, decision_id: str) -> None:
+        def acknowledge() -> None:
+            try:
+                request = urllib.request.Request(
+                    f"{self._request_api_url}/requests/responses/{decision_id}/ack",
+                    headers={"Authorization": f"Bearer {self._request_access_token}"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(request, timeout=4):
+                    pass
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+                # The unacknowledged response will be returned on the next poll.
+                return
+
+        threading.Thread(target=acknowledge, name="OpenGuardParentResponseAck", daemon=True).start()
+
+    def _display_parent_response(self, item: dict[str, object]) -> None:
+        decision_id = item.get("decision_id")
+        message = item.get("message")
+        if not isinstance(decision_id, str) or not isinstance(message, str):
+            return
+        if decision_id in self._parent_response_ids_shown:
+            self._acknowledge_parent_response(decision_id)
+            return
+        self.parent_response_status_var.set(message)
+        nid = (
+            self._hwnd,
+            0,
+            self.win32gui.NIF_INFO,
+            self._callback_message,
+            self._icon,
+            "OpenGuard Kids — phản hồi phụ huynh",
+            message[:240],
+            8000,
+            "OpenGuard Kids",
+            self.win32gui.NIIF_INFO,
+        )
+        try:
+            shown = self.win32gui.Shell_NotifyIcon(self.win32gui.NIM_MODIFY, nid)
+        except (self.win32gui.error, OSError):
+            shown = False
+        if shown is not False:
+            self._parent_response_ids_shown.add(decision_id)
+            self._acknowledge_parent_response(decision_id)
+
     def _window_proc(self, hwnd: int, message: int, wparam: int, lparam: int) -> int:
         con = self.win32con
         gui = self.win32gui
         if message == self._callback_message:
-            if lparam in (con.WM_LBUTTONUP, con.WM_LBUTTONDBLCLK):
+            balloon_click = getattr(con, "NIN_BALLOONUSERCLICK", con.WM_USER + 5)
+            if lparam in (con.WM_LBUTTONUP, con.WM_LBUTTONDBLCLK, balloon_click):
                 self.show_window()
             elif lparam == con.WM_RBUTTONUP:
                 menu = gui.CreatePopupMenu()
@@ -353,6 +649,61 @@ class TrayApplication:
                     self.status_var.set("Service cục bộ đang chạy")
             except (OSError, ValueError, json.JSONDecodeError, urllib.error.URLError):
                 self.status_var.set("Service chưa kết nối; đang hiển thị timer demo.")
+        if self._request_access_token and now >= self._next_parent_response_poll:
+            self._next_parent_response_poll = now + 3
+            if not self._parent_response_poll_active:
+                self._parent_response_poll_active = True
+                self._poll_parent_responses()
+        if (
+            self._request_access_token
+            and self._request_refresh_token
+            and now >= self._next_credential_refresh
+            and not self._credential_refresh_active
+        ):
+            self._credential_refresh_active = True
+            self._next_credential_refresh = now + 30
+            self._refresh_lab_credentials()
+        try:
+            access_token, refresh_token = self._credential_refresh_queue.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self._credential_refresh_active = False
+            if access_token and refresh_token:
+                self._request_access_token = access_token
+                self._request_refresh_token = refresh_token
+                self._next_credential_refresh = time.monotonic() + 600
+                self._next_parent_response_poll = 0.0
+            else:
+                self.parent_response_status_var.set("Không làm mới được kết nối agent; sẽ thử lại.")
+        try:
+            parent_responses = self._parent_response_queue.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self._parent_response_poll_active = False
+            for response in parent_responses:
+                self._display_parent_response(response)
+        try:
+            request_ok, request_message = self._request_result_queue.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self._request_active = False
+            self.request_status_var.set(request_message)
+            if request_ok:
+                self._request_pending = None
+            if self.request_button is not None:
+                self.request_button.configure(state=self.tk.NORMAL)
+        try:
+            report_ok, report_message = self._false_block_result_queue.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self._false_block_active = False
+            self.false_block_status_var.set(report_message)
+            if self.false_block_button is not None:
+                self.false_block_button.configure(state=self.tk.DISABLED if report_ok else self.tk.NORMAL)
         if self._demo_save_grace:
             if not self._demo_save_locked and self._demo_save_deadline is not None:
                 seconds_left = max(0, int(self._demo_save_deadline - now + 0.999))
@@ -386,6 +737,35 @@ class TrayApplication:
 
 def main() -> None:
     args = set(sys.argv[1:])
+    if "--request-extra-time" in args or "--report-false-block" in args:
+        api_url = os.environ.get("OPENGUARD_LAB_AGENT_API_URL", "").strip()
+        if not api_url:
+            raise SystemExit("Hãy đặt OPENGUARD_LAB_AGENT_API_URL trước khi chạy lab client.")
+        try:
+            access_token, refresh_token, device_id, child_id = enroll_for_extra_time_requests(api_url)
+        except RuntimeError as exc:
+            raise SystemExit(str(exc)) from exc
+        print(f"Thiết bị lab đã ghép: {device_id}. Credential chỉ giữ trong bộ nhớ, không in/lưu ra đĩa.")
+        application = TrayApplication(
+            request_api_url=api_url,
+            request_access_token=access_token,
+            request_refresh_token=refresh_token,
+            request_device_id=device_id,
+            request_child_id=child_id,
+            request_extra_time="--request-extra-time" in args,
+            report_false_blocks="--report-false-block" in args,
+        )
+        if "--demo-blocked-domain" in args:
+            application.root.after(
+                1000,
+                lambda: application._show_blocked_domain_notice(
+                    "blocked-demo.example",
+                    "Miền thử nằm trong danh sách chặn do phụ huynh cấu hình.",
+                    "Phụ huynh",
+                ),
+            )
+        application.run()
+        return
     if "--enable-startup" in args:
         set_login_startup(True)
         print("Tray startup registered for the current user.")

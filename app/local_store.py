@@ -7,7 +7,7 @@ import json
 import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator, Mapping
 from uuid import uuid4
@@ -103,6 +103,24 @@ class LocalStateStore:
                     used_seconds INTEGER NOT NULL CHECK (used_seconds >= 0),
                     locked INTEGER NOT NULL CHECK (locked IN (0, 1)),
                     updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS application_group_quota_state (
+                    local_day TEXT NOT NULL,
+                    group_id TEXT NOT NULL CHECK (group_id IN ('study','games')),
+                    used_seconds INTEGER NOT NULL CHECK (used_seconds >= 0),
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (local_day, group_id)
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS reward_grants (
+                    task_id TEXT PRIMARY KEY,
+                    child_id TEXT NOT NULL,
+                    local_day TEXT NOT NULL,
+                    reward_seconds INTEGER NOT NULL CHECK (reward_seconds BETWEEN 60 AND 7200),
+                    applied_at TEXT NOT NULL
                 )"""
             )
             connection.execute(
@@ -327,6 +345,122 @@ class LocalStateStore:
             )
             return cursor.rowcount
 
+    def purge_expired_data(self, *, now: datetime | None = None) -> dict[str, int]:
+        """Purge local history older than 90 days, retaining current guard state."""
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ValueError("now must include a timezone")
+        cutoff = current.astimezone(timezone.utc) - timedelta(days=90)
+        local_cutoff_day = (current.astimezone().date() - timedelta(days=90)).isoformat()
+        cutoff_text = cutoff.isoformat()
+        counts = {
+            "pending_events": 0,
+            "daily_quota_state": 0,
+            "application_group_quota_state": 0,
+            "reward_grants": 0,
+            "clock_rollback_events": 0,
+            "remote_policy": 0,
+        }
+
+        with self._connection() as connection:
+            stale_event_ids: list[str] = []
+            for row in connection.execute("SELECT event_id, payload_json FROM pending_events").fetchall():
+                try:
+                    raw_ts = json.loads(row["payload_json"]).get("ts")
+                    event_time = datetime.fromisoformat(raw_ts) if isinstance(raw_ts, str) else None
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    event_time = None
+                if (
+                    event_time is not None
+                    and event_time.tzinfo is not None
+                    and event_time.utcoffset() is not None
+                    and event_time.astimezone(timezone.utc) < cutoff
+                ):
+                    stale_event_ids.append(row["event_id"])
+            if stale_event_ids:
+                connection.executemany(
+                    "DELETE FROM pending_events WHERE event_id = ?",
+                    ((event_id,) for event_id in stale_event_ids),
+                )
+                counts["pending_events"] = len(stale_event_ids)
+
+            quota_result = connection.execute(
+                "DELETE FROM daily_quota_state WHERE local_day < ?", (local_cutoff_day,)
+            )
+            counts["daily_quota_state"] = max(0, quota_result.rowcount)
+            group_quota_result = connection.execute(
+                "DELETE FROM application_group_quota_state WHERE local_day < ?", (local_cutoff_day,)
+            )
+            counts["application_group_quota_state"] = max(0, group_quota_result.rowcount)
+            reward_result = connection.execute(
+                "DELETE FROM reward_grants WHERE local_day < ?", (local_cutoff_day,)
+            )
+            counts["reward_grants"] = max(0, reward_result.rowcount)
+            rollback_result = connection.execute(
+                "DELETE FROM clock_rollback_events WHERE detected_at_utc < ?", (cutoff_text,)
+            )
+            counts["clock_rollback_events"] = max(0, rollback_result.rowcount)
+
+            cached_policy = connection.execute(
+                "SELECT verified_at FROM remote_policy WHERE singleton = 1"
+            ).fetchone()
+            if cached_policy is not None:
+                try:
+                    verified_at = datetime.fromisoformat(cached_policy["verified_at"])
+                except (TypeError, ValueError):
+                    verified_at = None
+                if (
+                    verified_at is not None
+                    and verified_at.tzinfo is not None
+                    and verified_at.utcoffset() is not None
+                    and verified_at.astimezone(timezone.utc) < cutoff
+                ):
+                    result = connection.execute("DELETE FROM remote_policy WHERE singleton = 1")
+                    counts["remote_policy"] = max(0, result.rowcount)
+        return counts
+
+    def erase_child_data(self, child_id: str) -> dict[str, int]:
+        """Erase this child's cached policy, quota and outbox after a server ticket."""
+        if not isinstance(child_id, str) or not child_id:
+            raise ValueError("child_id is required")
+        counts = {
+            "pending_events": 0,
+            "remote_policy": 0,
+            "daily_quota_state": 0,
+            "application_group_quota_state": 0,
+            "reward_grants": 0,
+        }
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            stale_ids: list[str] = []
+            for row in connection.execute("SELECT event_id, payload_json FROM pending_events").fetchall():
+                try:
+                    payload = json.loads(row["payload_json"])
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                if isinstance(payload, dict) and payload.get("child_id") == child_id:
+                    stale_ids.append(row["event_id"])
+            if stale_ids:
+                connection.executemany(
+                    "DELETE FROM pending_events WHERE event_id = ?",
+                    ((event_id,) for event_id in stale_ids),
+                )
+                counts["pending_events"] = len(stale_ids)
+
+            cached = connection.execute(
+                "SELECT child_id FROM remote_policy WHERE singleton = 1"
+            ).fetchone()
+            if cached is not None and cached["child_id"] == child_id:
+                result = connection.execute("DELETE FROM remote_policy WHERE singleton = 1")
+                counts["remote_policy"] = max(0, result.rowcount)
+                quota_result = connection.execute("DELETE FROM daily_quota_state")
+                counts["daily_quota_state"] = max(0, quota_result.rowcount)
+                group_quota_result = connection.execute("DELETE FROM application_group_quota_state")
+                counts["application_group_quota_state"] = max(0, group_quota_result.rowcount)
+                reward_result = connection.execute("DELETE FROM reward_grants WHERE child_id = ?", (child_id,))
+                counts["reward_grants"] = max(0, reward_result.rowcount)
+        return counts
+
     def add_daily_quota_usage(
         self,
         local_day: str,
@@ -365,6 +499,40 @@ class LocalStateStore:
             )
         return {"local_day": local_day, "used_seconds": used_seconds, "locked": locked}
 
+    def apply_reward_grant(self, *, task_id: str, child_id: str, local_day: str, reward_minutes: int) -> bool:
+        """Apply an approved reward once; duplicate delivery leaves quota unchanged."""
+        if not task_id or not child_id:
+            raise ValueError("task_id and child_id are required")
+        datetime.strptime(local_day, "%Y-%m-%d")
+        if isinstance(reward_minutes, bool) or not isinstance(reward_minutes, int) or not 1 <= reward_minutes <= 120:
+            raise ValueError("reward_minutes must be 1 to 120")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                "SELECT child_id, local_day, reward_seconds FROM reward_grants WHERE task_id = ?", (task_id,)
+            ).fetchone()
+            if existing is not None:
+                if (existing["child_id"], existing["local_day"], existing["reward_seconds"]) != (
+                    child_id, local_day, reward_minutes * 60,
+                ):
+                    raise ValueError("reward_grant_conflict")
+                return False
+            connection.execute(
+                "INSERT INTO reward_grants(task_id, child_id, local_day, reward_seconds, applied_at) VALUES(?, ?, ?, ?, ?)",
+                (task_id, child_id, local_day, reward_minutes * 60, _utc_now()),
+            )
+            connection.execute("UPDATE daily_quota_state SET locked = 0 WHERE local_day = ?", (local_day,))
+        return True
+
+    def reward_seconds(self, *, child_id: str, local_day: str) -> int:
+        datetime.strptime(local_day, "%Y-%m-%d")
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(SUM(reward_seconds), 0) AS total FROM reward_grants WHERE child_id = ? AND local_day = ?",
+                (child_id, local_day),
+            ).fetchone()
+        return int(row["total"])
+
     def daily_quota_usage(self, local_day: str) -> dict[str, object] | None:
         """Read the persistent quota counter for a local calendar day."""
         with self._connection() as connection:
@@ -381,6 +549,66 @@ class LocalStateStore:
             "locked": bool(row["locked"]),
             "updated_at": row["updated_at"],
         }
+
+    def add_application_group_usage(
+        self, local_day: str, group_id: str, additional_seconds: int, *, cap_seconds: int | None = None
+    ) -> dict[str, object]:
+        """Atomically increment one group's independent daily usage counter."""
+        if not isinstance(local_day, str) or len(local_day) != 10:
+            raise ValueError("local_day must use YYYY-MM-DD")
+        datetime.strptime(local_day, "%Y-%m-%d")
+        if group_id not in {"study", "games"}:
+            raise ValueError("group_id must be study or games")
+        if isinstance(additional_seconds, bool) or not isinstance(additional_seconds, int) or additional_seconds < 0:
+            raise ValueError("additional_seconds must be a nonnegative integer")
+        if cap_seconds is not None and (
+            isinstance(cap_seconds, bool) or not isinstance(cap_seconds, int) or cap_seconds < 0
+        ):
+            raise ValueError("cap_seconds must be a nonnegative integer or None")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if cap_seconds is None:
+                connection.execute(
+                    """INSERT INTO application_group_quota_state(local_day, group_id, used_seconds, updated_at)
+                       VALUES(?, ?, ?, ?)
+                       ON CONFLICT(local_day, group_id) DO UPDATE SET
+                         used_seconds=application_group_quota_state.used_seconds + excluded.used_seconds,
+                         updated_at=excluded.updated_at""",
+                    (local_day, group_id, additional_seconds, _utc_now()),
+                )
+            else:
+                connection.execute(
+                    """INSERT INTO application_group_quota_state(local_day, group_id, used_seconds, updated_at)
+                       VALUES(?, ?, ?, ?)
+                       ON CONFLICT(local_day, group_id) DO UPDATE SET
+                         used_seconds=min(?, application_group_quota_state.used_seconds + excluded.used_seconds),
+                         updated_at=excluded.updated_at""",
+                    (local_day, group_id, min(cap_seconds, additional_seconds), _utc_now(), cap_seconds),
+                )
+            row = connection.execute(
+                "SELECT used_seconds, updated_at FROM application_group_quota_state "
+                "WHERE local_day = ? AND group_id = ?",
+                (local_day, group_id),
+            ).fetchone()
+        return {"local_day": local_day, "group_id": group_id,
+                "used_seconds": int(row["used_seconds"]), "updated_at": row["updated_at"]}
+
+    def application_group_usage(self, local_day: str, group_id: str) -> dict[str, object] | None:
+        if not isinstance(local_day, str) or len(local_day) != 10:
+            raise ValueError("local_day must use YYYY-MM-DD")
+        datetime.strptime(local_day, "%Y-%m-%d")
+        if group_id not in {"study", "games"}:
+            raise ValueError("group_id must be study or games")
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT used_seconds, updated_at FROM application_group_quota_state "
+                "WHERE local_day = ? AND group_id = ?",
+                (local_day, group_id),
+            ).fetchone()
+        if row is None:
+            return None
+        return {"local_day": local_day, "used_seconds": int(row["used_seconds"]),
+                "updated_at": row["updated_at"]}
 
     def clock_guard_logical_time(self) -> datetime | None:
         """Return the persisted high-water mark used to prevent date rollback."""

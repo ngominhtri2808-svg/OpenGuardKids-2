@@ -1,6 +1,6 @@
 # Quyết định TASK-049 — Nhận diện ứng dụng
 
-- Trạng thái: Thiết kế triển khai; chờ chủ dự án xác minh.
+- Trạng thái: Đã triển khai và nghiệm thu bài lab ngày 2026-12-06.
 - Người quyết định cuối cùng: Chủ dự án.
 - Căn cứ: `Checklist_OpenGuard_Kids.md`, F2-01/TASK-049; phụ thuộc TASK-037 và TASK-042.
 
@@ -14,9 +14,9 @@
 
 ## Đầu ra
 
-`app/schemas/applications.py`, `app/application_identity.py`, và `scripts/verify_task049_application_identity.py`.
+`app/schemas/applications.py`, `app/application_identity.py`, `scripts/verify_task049_application_identity.py` và `scripts/verify_task049_real_notepad_lab.py`.
 
 ## Giới hạn
 
-Verifier dùng bytes tổng hợp trong thư mục tạm để kiểm tra quy tắc đổi tên và hash mismatch; không dùng bản `notepad.exe` hệ thống. Checklist yêu cầu bài lab đổi tên bản sao Notepad thật, cần thực hiện riêng trước khi đánh dấu Done. TASK-050 sẽ xử lý hành động ứng dụng bị chặn; TASK-049 hiện chỉ nhận diện và trả về quyết định từ rule.
+Verifier đầu dùng bytes tổng hợp trong thư mục tạm để kiểm tra quy tắc đổi tên và hash mismatch. Verifier lab sao chép Notepad thật vào thư mục tạm dưới tên `game.exe`, xác nhận cùng hash và `app_id`, rồi tự xóa bản sao; file gốc giữ nguyên. TASK-050 xử lý hành động ứng dụng bị chặn; TASK-049 chỉ nhận diện và trả về quyết định từ rule.
 

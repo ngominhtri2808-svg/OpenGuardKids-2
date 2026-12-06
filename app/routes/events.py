@@ -12,6 +12,7 @@ from app.security.data_cipher import DataCipher
 from app.security.device_tokens import DeviceTokenError, validate_access_token
 from app.config import device_token_signing_key_from_environment
 from app.models import Device
+from app.services.retention import retention_cutoff
 from app.services.event_batches import (
     EventBatchScopeError,
     IdempotencyKeyError,
@@ -39,6 +40,8 @@ def post_event_batch(
         )
     if idempotency_key is None:
         raise HTTPException(status_code=400, detail="idempotency_key_required")
+    if any(event.ts < retention_cutoff() for event in payload.events):
+        raise HTTPException(status_code=422, detail="event_exceeds_90_day_retention")
 
     try:
         token_key = device_token_signing_key_from_environment()

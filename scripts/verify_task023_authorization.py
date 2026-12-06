@@ -26,6 +26,7 @@ def main() -> None:
         Action.CHILD_LIST,
         Action.POLICY_WRITE,
         Action.DEVICE_MANAGE,
+        Action.PAIRING_CODE_CREATE,
         Action.COMMAND_WRITE,
         Action.REPORT_VIEW,
         Action.AUDIT_VIEW,

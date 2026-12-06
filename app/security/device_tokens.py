@@ -57,7 +57,14 @@ def _sign(payload: dict, signing_key: bytes) -> str:
     return f"{body}.{_b64encode(signature)}"
 
 
-def _read_signed(token: str, signing_key: bytes, *, token_type: str, now: datetime) -> dict:
+def _read_signed(
+    token: str,
+    signing_key: bytes,
+    *,
+    token_type: str,
+    now: datetime,
+    allow_expired_for_deletion: bool = False,
+) -> dict:
     _require_key(signing_key)
     try:
         body, encoded_signature = token.split(".", 1)
@@ -70,7 +77,9 @@ def _read_signed(token: str, signing_key: bytes, *, token_type: str, now: dateti
             raise DeviceTokenError("invalid_token")
         if payload.get("typ") != token_type or not isinstance(payload.get("device_id"), str):
             raise DeviceTokenError("invalid_token")
-        if not isinstance(payload.get("exp"), int) or payload["exp"] <= int(now.timestamp()):
+        if not isinstance(payload.get("exp"), int) or (
+            payload["exp"] <= int(now.timestamp()) and not allow_expired_for_deletion
+        ):
             raise DeviceTokenError("token_expired")
         return payload
     except DeviceTokenError:
@@ -136,6 +145,22 @@ def validate_access_token(
         raise DeviceTokenError("device_mismatch")
     _get_active_device(session, device_id)
     return device_id
+
+
+def validate_deletion_access_token(token: str, signing_key: bytes, *, now: datetime | None = None) -> str:
+    """Validate a signed access token for the wipe-only recovery endpoint.
+
+    Expired/revoked devices may use this token only to fetch/ack their pending
+    deletion ticket; the route must verify that a ticket is still outstanding.
+    """
+    payload = _read_signed(
+        token,
+        signing_key,
+        token_type="access",
+        now=now or _now(),
+        allow_expired_for_deletion=True,
+    )
+    return payload["device_id"]
 
 
 def access_token_expires_at(

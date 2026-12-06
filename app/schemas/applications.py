@@ -14,6 +14,7 @@ class ApplicationRule(BaseModel):
     process_name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,120}\.exe$", max_length=128)
     sha256: str = Field(pattern=r"^[A-Fa-f0-9]{64}$")
     action: Literal["allow", "block"]
+    group_id: Literal["study", "games"] | None = None
 
     @field_validator("process_name")
     @classmethod
@@ -30,6 +31,8 @@ class ApplicationPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     rules: list[ApplicationRule] = Field(default_factory=list, max_length=500)
+    study_limit_minutes: int | None = Field(default=None, strict=True, ge=0, le=24 * 60)
+    games_limit_minutes: int = Field(default=45, strict=True, ge=0, le=24 * 60)
 
     @model_validator(mode="after")
     def require_unique_applications_and_hashes(self) -> ApplicationPolicy:

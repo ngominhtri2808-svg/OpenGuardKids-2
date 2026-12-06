@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pywintypes
@@ -22,6 +23,7 @@ import win32serviceutil
 
 from app.local_channel import LocalControlChannel
 from app.local_store import LocalStateStore
+from app.services.retention import RETENTION_INTERVAL_SECONDS
 
 
 SERVICE_NAME = "OpenGuardKidsLearningService"
@@ -128,6 +130,15 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
         channel = LocalControlChannel()
         store = channel.store
         store.initialize_demo_policy()
+        try:
+            local_retention_counts = store.purge_expired_data()
+            servicemanager.LogInfoMsg(
+                f"Local 90-day retention completed; removed={sum(local_retention_counts.values())}"
+            )
+        except Exception as exc:
+            servicemanager.LogErrorMsg(
+                f"Local 90-day retention failed at startup: {type(exc).__name__}"
+            )
         channel.start()
         servicemanager.LogInfoMsg(
             f"{SERVICE_DISPLAY_NAME} started (pid={pid}, process={process_name}, "
@@ -135,10 +146,23 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
         )
         self.ReportServiceStatus(win32service.SERVICE_RUNNING)
         service_failed = False
+        next_retention_run = time.monotonic() + RETENTION_INTERVAL_SECONDS
         try:
             while win32event.WaitForSingleObject(self.stop_event, 1_000) == win32event.WAIT_TIMEOUT:
                 if os.getpid() != pid:
                     raise RuntimeError("Service process identity changed unexpectedly")
+                if time.monotonic() >= next_retention_run:
+                    try:
+                        local_retention_counts = store.purge_expired_data()
+                        servicemanager.LogInfoMsg(
+                            f"Local 90-day retention completed; removed={sum(local_retention_counts.values())}"
+                        )
+                        next_retention_run = time.monotonic() + RETENTION_INTERVAL_SECONDS
+                    except Exception as exc:
+                        servicemanager.LogErrorMsg(
+                            f"Local 90-day retention failed: {type(exc).__name__}"
+                        )
+                        next_retention_run = time.monotonic() + 60 * 60
                 if not channel.tray_present():
                     servicemanager.LogInfoMsg(
                         f"{SERVICE_DISPLAY_NAME} stopping because the visible tray heartbeat is unavailable"

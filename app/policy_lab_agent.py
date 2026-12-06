@@ -29,6 +29,7 @@ from app.policy_sync import synchronize_policy_once  # noqa: E402
 
 
 POLL_SECONDS = 5
+WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def _required_environment(name: str) -> str:
@@ -93,6 +94,73 @@ def _fetcher(base_url: str, token: str):
     return fetch
 
 
+def _pending_deletion(base_url: str, token: str) -> dict[str, str] | None:
+    request = Request(
+        f"{base_url}/device/deletion-status",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        method="GET",
+    )
+    with urlopen(request, timeout=10) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    if not isinstance(result, dict) or result.get("wipe_required") is not True:
+        return None
+    deletion_id, child_id = result.get("deletion_id"), result.get("child_id")
+    if not isinstance(deletion_id, str) or not isinstance(child_id, str):
+        raise ValueError("Deletion ticket response is invalid")
+    return {"deletion_id": deletion_id, "child_id": child_id}
+
+
+def _sync_reward_tasks(base_url: str, token: str, child_id: str, store: LocalStateStore) -> None:
+    """Apply server-approved grants once in this lab agent's local day."""
+    request = Request(
+        f"{base_url}/device/reward-tasks",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        method="GET",
+    )
+    with urlopen(request, timeout=10) as response:
+        rows = json.loads(response.read().decode("utf-8"))
+    if not isinstance(rows, list):
+        raise ValueError("Reward-task response is invalid")
+    local_day = time.strftime("%Y-%m-%d")
+    for row in rows:
+        if not isinstance(row, dict) or row.get("child_id") != child_id:
+            raise ValueError("Reward task child scope mismatch")
+        if row.get("status") != "approved":
+            continue
+        task_id, minutes = row.get("id"), row.get("reward_minutes")
+        if not isinstance(task_id, str) or isinstance(minutes, bool) or not isinstance(minutes, int):
+            raise ValueError("Approved reward task is malformed")
+        if store.apply_reward_grant(
+            task_id=task_id, child_id=child_id, local_day=local_day, reward_minutes=minutes,
+        ):
+            print(f"Applied one-time task reward: {minutes} minutes (lab quota cache only).")
+
+
+def _submit_reward_task(base_url: str, token: str, task_id: str) -> None:
+    request = Request(
+        f"{base_url}/device/reward-tasks/{task_id}/submit",
+        data=b"{}",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urlopen(request, timeout=10) as response:
+        result = json.loads(response.read().decode("utf-8"))
+    if not isinstance(result, dict) or result.get("status") != "submitted":
+        raise ValueError("Reward task submission response is invalid")
+    print("Task completion reported to parent; waiting for their decision.")
+
+
+def _acknowledge_deletion(base_url: str, token: str, deletion_id: str) -> None:
+    request = Request(
+        f"{base_url}/device/deletions/{deletion_id}/ack",
+        data=b"",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        method="POST",
+    )
+    with urlopen(request, timeout=10) as _response:
+        return
+
+
 def _enroll(base_url: str) -> tuple[str, str, str]:
     code = getpass.getpass("Mã ghép đôi (không hiện khi nhập): ").strip()
     if not code:
@@ -125,9 +193,76 @@ def _enroll(base_url: str) -> tuple[str, str, str]:
     return token, device_id, child_id
 
 
+def _format_weekly_schedule(payload: dict[str, object]) -> str:
+    schedule = payload.get("weekly_schedule")
+    if not isinstance(schedule, dict):
+        return "weekly schedule unset"
+    days = schedule.get("days")
+    if not isinstance(days, list) or len(days) != 7:
+        return "weekly schedule unavailable"
+    summaries: list[str] = []
+    for day_name, row in zip(WEEKDAY_NAMES, days):
+        if not isinstance(row, list) or len(row) != 48:
+            return "weekly schedule unavailable"
+        ranges: list[str] = []
+        start: int | None = None
+        for index in range(49):
+            allowed = bool(row[index]) if index < 48 else False
+            if allowed and start is None:
+                start = index
+            elif not allowed and start is not None:
+                start_minute, end_minute = start * 30, index * 30
+                ranges.append(
+                    f"{start_minute // 60:02d}:{start_minute % 60:02d}-"
+                    f"{end_minute // 60:02d}:{end_minute % 60:02d}"
+                )
+                start = None
+        summaries.append(f"{day_name} " + (", ".join(ranges) if ranges else "none"))
+    return " | ".join(summaries)
+
+
+def _format_application_policy(payload: dict[str, object]) -> str:
+    app_policy = payload.get("application_policy")
+    if not isinstance(app_policy, dict):
+        return "applications unset"
+    rules = app_policy.get("rules")
+    if not isinstance(rules, list):
+        return "applications unavailable"
+    summary = [
+        f"{rule.get('process_name')}={rule.get('action')}"
+        + (f"@{rule.get('group_id')}" if rule.get("group_id") else "")
+        for rule in rules
+        if isinstance(rule, dict)
+    ]
+    study = app_policy.get("study_limit_minutes")
+    games = app_policy.get("games_limit_minutes", 45)
+    study_label = "unlimited" if study is None else f"{study}min"
+    return (
+        "applications: " + (", ".join(summary) if summary else "empty")
+        + f"; group budgets study={study_label}, games={games}min"
+    )
+
+
+def _format_domain_policy(payload: dict[str, object]) -> str:
+    domain_policy = payload.get("domain_filter_policy")
+    if not isinstance(domain_policy, dict):
+        return "domains unset"
+    parts: list[str] = []
+    for key, label in (("blocked_domains", "block"), ("allowed_domains", "allow")):
+        values = domain_policy.get(key)
+        if not isinstance(values, list):
+            return "domains unavailable"
+        shown = [str(value) for value in values[:10]]
+        if len(values) > 10:
+            shown.append(f"+{len(values) - 10} more")
+        parts.append(f"{label}=[{', '.join(shown)}]")
+    return "domains: " + "; ".join(parts)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Lab agent to verify signed policy synchronization.")
     parser.add_argument("--enroll", action="store_true", help="Enroll with a one-time parent pairing code, then poll")
+    parser.add_argument("--submit-task", metavar="TASK_ID", help="Report one assigned lab task complete, then poll")
     args = parser.parse_args()
     base_url = _required_environment("OPENGUARD_LAB_AGENT_API_URL").rstrip("/")
     parsed = urlsplit(base_url)
@@ -147,12 +282,25 @@ def main() -> None:
     key_id, public_key = _load_trust()
     trusted_keys = {key_id: public_key}
     store = LocalStateStore(_local_store_path())
+    if args.submit_task:
+        _submit_reward_task(base_url, token, args.submit_task)
     fetch_policy = _fetcher(base_url, token)
     print("Lab agent is polling signed policy every 5 seconds. Ctrl+C stops it.")
     print(f"Device: {device_id}; child: {child_id}; trust key: {key_id}")
     while True:
         before = store.latest_remote_policy()
         try:
+            deletion = _pending_deletion(base_url, token)
+            if deletion is not None:
+                if deletion["child_id"] != child_id:
+                    raise RuntimeError("Server deletion ticket does not match this agent's enrolled child")
+                erased = store.erase_child_data(child_id)
+                _acknowledge_deletion(base_url, token, deletion["deletion_id"])
+                print(
+                    "Child data erased from this agent cache and deletion acknowledged; "
+                    f"removed={sum(erased.values())} local records."
+                )
+                return
             version = synchronize_policy_once(
                 fetch_policy,
                 expected_device_id=device_id,
@@ -162,14 +310,19 @@ def main() -> None:
             )
             after = store.latest_remote_policy()
             if before is None or int(before["revision"]) != version:
-                quota = (after or {}).get("payload", {}).get("daily_quota", {})
+                applied_payload = (after or {}).get("payload", {})
+                quota = applied_payload.get("daily_quota", {})
                 print(
                     f"Applied policy version {version}; "
                     f"weekday={quota.get('weekday_minutes', 'unset')} min, "
-                    f"weekend={quota.get('weekend_minutes', 'unset')} min"
+                    f"weekend={quota.get('weekend_minutes', 'unset')} min; "
+                    f"{_format_weekly_schedule(applied_payload)}; "
+                    f"{_format_application_policy(applied_payload)}; "
+                    f"{_format_domain_policy(applied_payload)}"
                 )
             else:
                 print(f"Policy version {version} is current; signature verified.")
+            _sync_reward_tasks(base_url, token, child_id, store)
         except HTTPError as exc:
             print(f"Policy request failed with HTTP {exc.code}; cached policy remains unchanged.")
             if exc.code in {401, 403, 404}:

@@ -6,6 +6,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.domains import DomainFilterPolicy
+from app.schemas.schedule import WeeklySchedule
+
 
 class DailyQuotaWriteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -18,6 +21,31 @@ class DailyQuotaWriteResponse(BaseModel):
     policy_id: str
     policy_version: int
     issued_at: datetime
+
+
+class WeeklyScheduleWriteResponse(BaseModel):
+    policy_id: str
+    policy_version: int
+    issued_at: datetime
+
+
+class ApplicationPolicyWriteResponse(BaseModel):
+    policy_id: str
+    policy_version: int
+    issued_at: datetime
+
+
+class DomainFilterPolicyWriteResponse(BaseModel):
+    policy_id: str
+    policy_version: int
+    issued_at: datetime
+
+
+class DomainPreviewResponse(BaseModel):
+    hostname: str
+    action: str
+    reason: str
+    matched_domain: str
 
 
 class ParentChildSummary(BaseModel):

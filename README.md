@@ -667,7 +667,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe .\scripts\verify_task049_application_identity.py
 ```
 
-Verifier dùng file giả trong thư mục tạm. Bài checklist đổi tên bản sao Notepad thật thành `game.exe` vẫn cần kiểm tra trong lab trước khi TASK-049 Done. Chi tiết: `decisions/TASK-049-application-identity.md`, `evidence/TASK-049-application-identity-verification.md`.
+Verifier đầu dùng file giả trong thư mục tạm. Bài lab dùng bản sao Notepad thật, đổi tên thành `game.exe` và xác nhận danh tính SHA-256 đã PASS ngày 2026-12-06; TASK-049 Done. Chạy lại bằng `scripts/verify_task049_real_notepad_lab.py`. Chi tiết: `decisions/TASK-049-application-identity.md`, `evidence/TASK-049-application-identity-verification.md`.
 
 ## TASK-050 — Xử lý ứng dụng bị chặn
 
@@ -700,7 +700,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe .\scripts\verify_task051_domain_filter.py
 ```
 
-Verifier không bind cổng 53, đổi DNS Windows hay gửi truy vấn ra mạng; nó dùng miền `.example` tổng hợp. Danh sách acceptance thật (50/60 miền và 20 miền giáo dục) chưa được chốt, proxy chưa chạy trên Windows, chưa hỗ trợ TCP/DoH. Không đánh dấu TASK-051 Done chỉ từ verifier tổng hợp. Tài liệu: `decisions/TASK-051-domain-filter.md`, `evidence/TASK-051-domain-filter-verification.md`.
+Verifier TASK-051 chỉ kiểm tra logic thuần với hostname `.example`. Phương án corpus 50 BLOCK + 20 EDUCATION/ALLOW được chốt tại TASK-074; TASK-075 chạy UDP proxy với mock upstream loopback. Những kiểm tra đó không đổi DNS adapter Windows, không xác minh trình duyệt, TCP hay giao thức DoH. Không đánh dấu TASK-051 Done chỉ từ verifier logic. Tài liệu: `decisions/TASK-051-domain-filter.md`, `evidence/TASK-051-domain-filter-verification.md`.
 
 ## TASK-052 — Bảng phân loại
 
@@ -718,7 +718,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe .\scripts\verify_task052_catalog.py
 ```
 
-Catalog có 240 mục, 6 nhóm × 40; gồm website, application, game và các rule trừu tượng. Nguồn được giữ nguyên, hash nguồn lưu trong catalog; mọi mục là `unreviewed`, các hành động chỉ là giá trị gợi ý chứ chưa thành policy chạy. Không có hostname người lớn thật trong nhóm không phù hợp lứa tuổi của seed. Verifier PASS ngày 2026-12-05; TASK-052 Done. Policy mặc định được chủ dự án duyệt và xác minh riêng tại TASK-053; hostname con và danh sách acceptance domain của TASK-051 vẫn cần xử lý riêng. Chi tiết: `decisions/TASK-052-classification-catalog.md`, `evidence/TASK-052-catalog-verification.md`.
+Catalog có 240 mục, 6 nhóm × 40; gồm website, application, game và các rule trừu tượng. Nguồn được giữ nguyên, hash nguồn lưu trong catalog; mọi mục là `unreviewed`, các hành động chỉ là giá trị gợi ý chứ chưa thành policy chạy. Không có hostname người lớn thật trong nhóm không phù hợp lứa tuổi của seed. Verifier PASS ngày 2026-12-05; TASK-052 Done. Policy mặc định được chủ dự án duyệt và xác minh riêng tại TASK-053; corpus acceptance tổng hợp nằm riêng ở TASK-074 và không kích hoạt catalog. Chi tiết: `decisions/TASK-052-classification-catalog.md`, `evidence/TASK-052-catalog-verification.md`.
 
 ## TASK-053 — Chính sách mặc định 6–11 tuổi
 
@@ -805,6 +805,237 @@ Sau đó tạo pairing code trên portal và chạy agent runner trong cửa s�
 Trong portal `/parent/dashboard`, bấm **Ghép thiết bị lab**, đọc xác nhận và chấp thuận nếu bạn là người giám hộ. Nhập mã một lần vào prompt ẩn của agent runner trong 10 phút. Runner giữ credential chỉ trong bộ nhớ, polling `/policy` mỗi 5 giây, kiểm tra chữ ký bằng file public key dưới `%LOCALAPPDATA%\OpenGuardKids`, rồi cache policy trong SQLite lab riêng. Nó không dùng private signing key, không nối Windows Service hiện tại, và không thực thi khóa/chặn.
 
 KT-057 đã được chủ dự án xác minh ngày 2026-12-05: agent nhận version 1 (`100/200`), sau khi lưu hạn mức mới nhận version 2 (`123/323`) trong dưới 1 giây theo stopwatch; API log ghi `GET /policy` HTTP 200. TASK-057 Done theo tiêu chí lưu policy, đọc lại và agent nhận bản mới trong 60 giây. Runner là lab client chỉ kiểm chữ ký và cache policy; chưa nối Windows Service và không thực thi khóa/hạn mức trên máy. Chi tiết: `decisions/TASK-057-quota-settings.md`, `evidence/TASK-057-quota-settings.md`.
+
+## TASK-058 — Cấu hình lịch tuần
+
+Portal thật có link **Lịch tuần** trong từng hồ sơ trẻ. Ma trận có 7 hàng (Thứ Hai–Chủ nhật) và 48 ô/ngày, mỗi ô 30 phút; chọn ô là cho phép, bỏ chọn là khóa. Khi chưa có `weekly_schedule`, trang hiển thị lịch mặc định cho phép toàn bộ thời gian. API PUT yêu cầu parent session, CSRF, same-origin và đúng quyền sở hữu hồ sơ; backend tạo policy version mã hóa/ký, giữ nguyên `daily_quota` và các trường khác. Lịch dùng giờ địa phương hiện tại của thiết bị; chưa có giao diện chọn múi giờ.
+
+Sau khi cập nhật mã, khởi động lại API trong PowerShell thường. Mở `http://127.0.0.1:8000/parent/dashboard` → **Lịch tuần**. Bỏ chọn một ô, lưu và tải lại để xác nhận. Khi agent lab đang chạy, nó polling mỗi 5 giây và in `Applied policy version N` cùng các khoảng giờ. Chủ dự án xác minh TASK-058 ngày 2026-12-05: agent nhận version 11 với `Mon 00:30-24:00` và `Tue 00:30-24:00`, các ngày khác `00:00-24:00`; TASK-058 Done theo tiêu chí thay đổi ô và kiểm tra lịch trên agent lab. Runner chỉ cache policy, chưa nối Windows Service và chưa khóa máy. Chi tiết: `decisions/TASK-058-weekly-schedule.md`, `evidence/TASK-058-weekly-schedule.md`.
+
+## TASK-059 — Danh sách ứng dụng phụ huynh
+
+Trong PowerShell thường chạy API bằng cấu hình khóa lab hiện có (dừng API cũ bằng Ctrl+C trước khi khởi động lại):
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Mở `/parent/dashboard`, rồi **Ứng dụng** ở hồ sơ trẻ. Bấm **Thêm luật**, chọn file `.exe` không nhạy cảm; trình duyệt tự tính SHA-256 và điền tên tiến trình/ID gợi ý. Chọn `Chặn` hoặc `Cho phép`, lưu và tải lại để kiểm tra dữ liệu. File không được upload. Có thể xóa luật và lưu danh sách rỗng. API tạo policy mới có chữ ký, đồng thời giữ nguyên quota/lịch.
+
+Để kiểm tra đồng bộ, khởi chạy lại agent lab với cùng URL/credential/trust file đã dùng ở TASK-057 (nếu agent cũ đang chạy, dừng bằng Ctrl+C trước). Sau mỗi thay đổi agent phải báo `Applied policy version N` và `applications: <tên>=block` hoặc `=allow`; khi xóa hết, báo `applications empty`. Agent chỉ xác minh/cache và in luật, không thực thi chặn ứng dụng.
+
+Chủ dự án xác minh ngày 2026-12-05: policy version 12 giữ nguyên sau tải lại; agent nhận rule `new text document.exe=block`, `deskin_setup_v3.3.5.3_x64.exe=allow` và sau khi xóa báo `applications empty`. TASK-059 Done theo phạm vi cấu hình/đồng bộ. Chưa nối với detector/terminator Windows nên danh sách chưa tự chặn hay đóng ứng dụng đang chạy. Chi tiết: `decisions/TASK-059-application-list.md`, `evidence/TASK-059-application-list.md`.
+
+## TASK-060 — Danh sách tên miền phụ huynh
+
+Trang **Tên miền** theo từng hồ sơ trẻ nhận mỗi dòng một miền gốc chuẩn hóa, ví dụ `blocked.example`, trong danh sách chặn và cho phép. Không nhập URL, wildcard, đường dẫn hoặc hostname con. Luật áp dụng cho root và subdomain; luật cụ thể hơn thắng, cùng mức cụ thể thì allow thắng block. Safety exceptions đã lưu trong policy được kiểm tra trước.
+
+Sau khi cập nhật mã, khởi động lại API trong PowerShell thường:
+
+```powershell
+Set-Location G:\open
+\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Mở `/parent/dashboard` → **Tên miền**. Giữ nguyên luật sẵn có rồi thêm `blocked.example` vào danh sách chặn và `allowed.example` vào danh sách cho phép; lưu và tải lại. Xem trước `sub.blocked.example` (kỳ vọng `block`) và `sub.allowed.example` (kỳ vọng `allow`). Bản xem trước chỉ dùng policy đã lưu, không gửi DNS request.
+
+Để agent in định dạng domain mới, khởi chạy lại agent lab sau khi dừng phiên cũ bằng Ctrl+C. Tạo pairing code mới trên portal và dùng `\.venv\Scripts\python.exe -m app.policy_lab_agent --enroll`; sau khi agent nhận policy, cần thấy dòng `Applied policy version N` và `domains: block=[blocked.example]; allow=[allowed.example]`.
+
+Sau đó xóa riêng hai dòng thử (giữ lại luật cũ nếu có), lưu và tải lại; preview `sub.blocked.example` phải chuyển về `forward` nếu không có luật khác khớp. Agent nhận version mới với các danh sách thử đã bỏ. Việc này xác minh cấu hình/preview/đồng bộ; chưa nối DNS proxy/Windows resolver để chặn lưu lượng mạng thật.
+
+Chủ dự án xác nhận ngày 2026-12-05: version 15 còn sau tải lại; preview `sub.blocked.example` là `block`, `sub.allowed.example` là `allow`; sau khi xóa, agent báo hai danh sách rỗng và preview trả `forward (no_matching_rule)`. TASK-060 Done theo phạm vi cấu hình/preview/đồng bộ. Danh sách từ xa chưa nối vào DNS proxy hay Windows resolver, nên chưa chặn lưu lượng thật. Chi tiết: `decisions/TASK-060-domain-list.md`, `evidence/TASK-060-domain-list.md`.
+
+## TASK-061 — Yêu cầu thêm giờ từ thiết bị
+
+Nút gửi hiện trên tray client được ghép lab bằng `--request-extra-time`. Nếu API đang chạy bản cũ, dừng bằng Ctrl+C và khởi động lại trong PowerShell thường tại `G:\open` (giữ cùng cửa sổ để giữ biến môi trường khóa):
+
+```powershell
+Set-Location G:\open
+\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Sau đó, trong portal phụ huynh mở hồ sơ trẻ → **Ghép thiết bị lab**, xác nhận consent và lấy mã dùng một lần. Trong PowerShell thường:
+
+```powershell
+Set-Location G:\open
+$env:OPENGUARD_LAB_AGENT_API_URL = 'http://127.0.0.1:8000'
+\.venv\Scripts\python.exe -m app.tray_agent --request-extra-time
+```
+
+Nhập mã ghép đôi ở prompt ẩn. Cửa sổ tray lab hiện nút **Xin thêm 15 phút**. Bấm một lần; sau khi API trả xác nhận, portal → hồ sơ trẻ → **Yêu cầu thêm giờ** sẽ liệt kê số phút, thời gian và ID/fingerprint của thiết bị gửi. Mã thiết bị chỉ được giữ trong bộ nhớ của tray process, không lưu/in ra. Mỗi lần enroll bằng mã sẽ tạo một thiết bị lab mới.
+
+Request được lưu như event `unlock_request` đã xác thực thiết bị trong event store; nó chỉ tạo yêu cầu để phụ huynh xem, không đồng ý hoặc cộng thêm giờ tự động. Chủ dự án xác nhận portal hiển thị yêu cầu 15 phút trên đúng thiết bị Windows agent `0.1.0-lab`, event ID 1; TASK-061 Done theo phạm vi gửi/lưu/hiển thị. Chi tiết: `decisions/TASK-061-extra-time-request.md`, `evidence/TASK-061-extra-time-request.md`.
+
+## TASK-062 — Báo chặn nhầm
+
+Để thử an toàn, trước hết dừng API cũ bằng `Ctrl+C` trong cửa sổ PowerShell đang chạy API rồi khởi động lại trong chính cửa sổ đó (để giữ nguyên biến môi trường bí mật). Sau đó mở trang phụ huynh `/parent/dashboard`, chọn **Ghép thiết bị lab**, xác nhận consent và lấy mã mới. Trong PowerShell thường ở `G:\open`, chạy:
+
+```powershell
+Set-Location G:\open
+$env:OPENGUARD_LAB_AGENT_API_URL = 'http://127.0.0.1:8000'
+\.venv\Scripts\python.exe -m app.tray_agent --report-false-block --demo-blocked-domain
+```
+
+Nhập mã ghép đôi khi được hỏi (ký tự không hiển thị). Khi thông báo thử `blocked-demo.example` hiện, bấm chính thông báo hoặc biểu tượng OpenGuard Kids ở khay để mở cửa sổ agent; bấm **Báo chặn nhầm website này**. Sau khi tray báo đã gửi, về trang phụ huynh → hồ sơ trẻ → **Báo chặn nhầm**, tải lại và kiểm tra miền `blocked-demo.example`, trạng thái chờ xem lại, cùng thiết bị gửi. Mỗi mã ghép tạo một device lab mới. API lưu riêng một báo cáo, mã hóa miền và giới hạn nội dung ở miền đăng ký chuẩn; không lưu URL đầy đủ và không tự thay đổi policy.
+
+Chủ dự án đã xác nhận portal hiện `blocked-demo.example`, trạng thái **Chờ xem lại** và đúng thiết bị sau khi gửi; TASK-062 Done. Báo cáo không tự cập nhật policy. Chi tiết: `decisions/TASK-062-false-block-report.md`, `evidence/TASK-062-false-block-report.md`.
+
+## TASK-063 — Duyệt/từ chối yêu cầu và phản hồi thiết bị
+
+Khởi động lại API trong PowerShell đang giữ các biến môi trường khóa để nạp bảng `request_decisions` và endpoint phản hồi:
+
+```powershell
+Set-Location G:\open
+\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Trong portal `/parent/dashboard`, bấm **Ghép thiết bị lab**, xác nhận consent và lấy mã. Trong PowerShell thường thứ hai:
+
+```powershell
+Set-Location G:\open
+$env:OPENGUARD_LAB_AGENT_API_URL = 'http://127.0.0.1:8000'
+\.venv\Scripts\python.exe -m app.tray_agent --request-extra-time --report-false-block --demo-blocked-domain
+```
+
+Nhập pairing code ẩn. Trong cửa sổ agent bấm **Xin thêm 15 phút**; khi thông báo `blocked-demo.example` xuất hiện, mở cửa sổ agent và bấm **Báo chặn nhầm website này**. Để thử đủ bốn quyết định: gửi thêm một yêu cầu xin giờ bằng nút tương ứng; ở portal duyệt một yêu cầu giờ và từ chối yêu cầu còn lại. Với báo chặn nhầm, dùng hai lần ghép thiết bị riêng (mỗi lần lấy pairing code mới) để tạo hai báo cáo; duyệt một và từ chối báo cáo kia. Có thể đóng tray đầu tiên sau khi đã nhận phản hồi trước khi ghép lần hai.
+
+Trong portal, **Yêu cầu thêm giờ** và **Báo chặn nhầm** đều hiện trạng thái sau khi lưu. Tray lab đang mở sẽ poll phản hồi và hiện notification/label; thiết bị ACK sau khi Windows nhận notification. Tray làm mới access/refresh token trong bộ nhớ mỗi 10 phút để duy trì nhận phản hồi trong phiên chạy dài. Duyệt xin giờ xếp command `add_time_15m` cho thiết bị trong một giờ; đây là hàng đợi lệnh, chưa chứng minh bộ đếm/quota Windows đã áp dụng lệnh. Duyệt báo chặn nhầm chỉ xác nhận sẽ xem lại, không sửa allow-list hay policy. Chủ dự án xác nhận đủ bốn phản hồi trên tray và trạng thái còn sau tải lại portal; TASK-063 Done theo phạm vi này. Chi tiết: `decisions/TASK-063-request-review.md`, `evidence/TASK-063-request-review.md`.
+
+## TASK-064 — Thống kê thời lượng
+
+Trong hồ sơ của trẻ ở `/parent/dashboard`, chọn **Thời lượng**. Trang hiển thị biểu đồ 7 ngày gần nhất và 8 tuần gần nhất, nhóm theo giờ Việt Nam. Chỉ event `app_stop` có `duration_sec` được cộng để tránh tính lặp; nếu chưa có event dạng này, trang sẽ báo chưa có dữ liệu. Đây là tổng thời lượng sự kiện nhận từ agent, không phải timer demo hay hạn mức policy.
+
+Chủ dự án chạy verifier ngày 2026-12-05: tổng theo ngày/tuần, rollover UTC+7, lọc event và cách ly child đều PASS. Portal lab cũng đã hiển thị đúng trạng thái rỗng. TASK-064 Done; số liệu thật sẽ xuất hiện khi agent gửi các event `app_stop` có thời lượng. Chi tiết: `decisions/TASK-064-usage-reports.md`, `evidence/TASK-064-usage-reports.md`.
+
+Để kiểm tra phép tổng hợp bằng dữ liệu giả trong database tạm (không đọc/ghi database portal), chạy:
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe .\scripts\verify_task064_usage_reports.py
+```
+
+Verifier đối chiếu ngày/tuần qua ranh giới Chủ nhật–thứ Hai theo UTC+7, bỏ qua duration của event không phải `app_stop`, xác nhận cách ly dữ liệu giữa hai hồ sơ và trạng thái hồ sơ rỗng. Verifier đã PASS và kết quả được ghi vào `evidence/TASK-064-usage-reports.md`.
+
+## TASK-065 — Xếp hạng ứng dụng
+
+Trong hồ sơ trẻ ở `/parent/dashboard`, mở **Top ứng dụng**. Báo cáo xếp tối đa 10 ứng dụng theo tổng thời lượng lớn hơn 0 của event `app_stop` trong cùng cửa sổ tám tuần của TASK-064. Session lặp được cộng lại; khi tổng bằng nhau, tên app là thứ tự phụ ổn định. Chỉ parent sở hữu hồ sơ được xem; trang không cache nội dung giải mã. Không có event phù hợp thì hiển thị trạng thái rỗng.
+
+Chạy verifier với database tạm, không thay đổi database portal:
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe .\scripts\verify_task065_top_apps.py
+```
+
+Chủ dự án chạy verifier ngày 2026-12-05: 13 ứng dụng hợp lệ, top 10 đúng, gộp session và tie-break PASS; event ngoài phạm vi, child khác và hồ sơ rỗng xử lý đúng. TASK-065 Done theo tiêu chí ranking. Portal vẫn cần agent gửi event `app_stop` thật để hiện dữ liệu thực. Chi tiết: `decisions/TASK-065-top-apps.md`, `evidence/TASK-065-top-apps.md`.
+
+## TASK-066 — Xếp hạng tên miền
+
+Trong hồ sơ trẻ ở `/parent/dashboard`, mở **Top tên miền**. Báo cáo xếp tối đa 10 miền theo số event `domain_query` trong cùng cửa sổ tám tuần của TASK-064/065. `blocked_domain` không gộp vào lượt sử dụng; số liệu này không phải thời lượng duyệt web. Miền lặp được gộp, số lượt giảm dần, tie-break theo tên miền. Chỉ parent sở hữu hồ sơ được xem; trang không cache nội dung giải mã. Không có event phù hợp thì hiển thị trạng thái rỗng.
+
+Chạy verifier bằng database tạm, không sửa database portal:
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe .\scripts\verify_task066_top_domains.py
+```
+
+Chủ dự án chạy verifier ngày 2026-12-05: 13 miền `.example` an toàn, top 10 và tie-break chính xác; event bị chặn, ngoài khoảng, child khác và hồ sơ rỗng được xử lý đúng. TASK-066 Done theo tiêu chí ranking; portal cần agent gửi `domain_query` thật để hiện dữ liệu thực. Chi tiết: `decisions/TASK-066-top-domains.md`, `evidence/TASK-066-top-domains.md`.
+
+## TASK-067 — Thống kê lần chặn
+
+Trong hồ sơ trẻ ở `/parent/dashboard`, mở **Lần chặn & yêu cầu**. Báo cáo trong tám tuần hiển thị số event `blocked_app`/`blocked_domain`, 100 lần chặn mới nhất, và các yêu cầu xin thêm giờ/báo chặn nhầm với trạng thái phụ huynh. Số liệu chỉ phản ánh event server đã nhận, không khẳng định thiết bị thực thi lệnh chặn. Chủ dự án đã xác minh thống kê với bộ event/yêu cầu có tổng biết trước; TASK-067 Done. Chi tiết: `decisions/TASK-067-block-request-report.md`, `evidence/TASK-067-block-request-report.md`.
+Verifier chạy trên database tạm, không sửa database portal:
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe .\scripts\verify_task067_block_request_report.py
+```
+
+Chủ dự án xác nhận ngày 2026-12-05: 2 app blocks, 3 domain blocks, 4 yêu cầu đúng trạng thái; scope child, kỳ báo cáo và trạng thái rỗng đều PASS. TASK-067 Done. Chi tiết: `decisions/TASK-067-block-request-report.md`, `evidence/TASK-067-block-request-report.md`.
+
+## TASK-068 — Báo cáo dành cho trẻ
+
+Trong `/parent/dashboard`, **Xem trước báo cáo trẻ** mở trang trong phiên phụ huynh; **Chuyển giao cho trẻ** khởi tạo phiên child-view riêng theo TASK-070. Trang “Hôm nay em đã dùng gì?” hiển thị thời lượng ứng dụng hôm nay, top ứng dụng/miền, lần chặn và yêu cầu bằng ngôn ngữ đơn giản. Nó dùng cùng hàm tổng hợp, hồ sơ trẻ, múi giờ UTC+7 và kỳ tám tuần như các trang phụ huynh; tên miền là lượt truy vấn, không phải thời lượng. Trang chỉ đọc và không cache. Dự án chưa có tài khoản trẻ riêng nên child-view là bàn giao có giám sát, chưa xác thực người đang cầm trình duyệt.
+
+Verifier `scripts/verify_task068_child_report.py` PASS ngày 2026-12-05 trên dữ liệu tổng hợp: thời lượng, top app/miền, lần chặn, trạng thái yêu cầu, cửa sổ tám tuần và quyền sở hữu hồ sơ khớp với các bộ tổng hợp phụ huynh; database tạm tự xóa. TASK-068 Done theo tiêu chí báo cáo. Kết quả không xác nhận agent trên lab đã gửi dữ liệu thật hoặc thay cho kiểm tra giao diện thủ công. Thiết kế: `decisions/TASK-068-child-report.md`; biên bản: `evidence/TASK-068-child-report.md`.
+
+## TASK-069 — Nhật ký thay đổi
+
+Trong `/parent/dashboard`, mở hồ sơ trẻ rồi chọn **Nhật ký thay đổi**. Route `/parent/children/{child_id}/audit` hiển thị tối đa 100 mục gần nhất cho hồ sơ và thiết bị của trẻ. Hạn mức, lịch, luật ứng dụng/miền và quyết định yêu cầu được ghi cùng giao dịch với thay đổi. Mỗi bản ghi có actor/ID, thời điểm UTC (hiển thị UTC+7), IP và before/after; IP và snapshots được mã hóa khi lưu. Chỉ phụ huynh sở hữu hồ sơ được xem; trang không cache. Log ghi nhận thay đổi phía máy chủ, không chứng minh agent đã thực thi policy.
+
+Verifier `scripts/verify_task069_audit_log.py` PASS ngày 2026-12-05 trên database tổng hợp tạm: bốn loại policy, hai quyết định, actor/time/IP, before/after mã hóa, trang audit và quyền sở hữu; database tạm tự xóa. TASK-069 Done theo tiêu chí phần mềm. Verifier gọi handler trực tiếp do FastAPI TestClient cần package `httpx2` chưa có; chưa kiểm tra thủ công trên trình duyệt/lab. Thiết kế: `decisions/TASK-069-audit-log.md`; biên bản: `evidence/TASK-069-audit-log.md`.
+
+## TASK-070 — Minh bạch hai chiều
+
+Trong `/parent/dashboard`, parent bấm **Chuyển giao cho trẻ** ở đúng hồ sơ. Trình duyệt chuyển đến `/child-view/report` bằng phiên read-only 30 phút; URL không chứa `child_id`, child-view không có quyền sửa policy hoặc xem full audit. **Nhật ký luật** chỉ hiện thay đổi quota/lịch/app/domain trước/sau của hồ sơ đang gắn session. Khi bàn giao, cookie parent bị xóa trong browser này; thoát hoặc hết phiên yêu cầu parent đăng nhập lại. Chưa có tài khoản/PIN định danh riêng cho trẻ; đây là handoff có giám sát.
+
+TASK-070 Done sau khi chủ dự án xác nhận đối chiếu báo cáo/nhật ký, giới hạn hồ sơ, bàn giao cookie và thoát phiên trên trình duyệt. Thiết kế: `decisions/TASK-070-child-view.md`; biên bản: `evidence/TASK-070-child-view.md`.
+
+## TASK-071 — Tự xóa sau 90 ngày
+
+API và Windows Service chạy dọn lịch sử tương ứng lúc khởi động rồi mỗi 24 giờ. Phạm vi xóa và dữ liệu cần giữ được chốt tại `decisions/TASK-071-retention.md`. Job giữ policy hiện tại, profile/account/device và clock high-water mark; event cũ hơn 90 ngày bị từ chối khi upload để không phục hồi dữ liệu đã dọn. Đây là xóa bản ghi logic SQLite, không phải cam kết forensic secure erase. Verifier, gồm kiểm tra tombstone TASK-072, PASS ngày 2026-12-05; TASK-071 Done. Biên bản: `evidence/TASK-071-retention.md`.
+
+## TASK-072 — Xóa dữ liệu theo yêu cầu
+
+Dashboard phụ huynh có nút xóa từng hồ sơ với xác nhận hai bước. Máy chủ xóa policy, lịch sử, yêu cầu, audit và dữ liệu ghép đôi của hồ sơ; thu hồi thiết bị ngay. Nếu agent offline, server giữ tombstone tối thiểu và mã định danh thiết bị dạng SHA-256 để chỉ cho token cũ lấy trạng thái xóa/ACK; không cho phép API thông thường. Khi agent kết nối lại, `app.policy_lab_agent` xóa event outbox, cache policy và quota của đúng child rồi ACK. Sau ACK cuối, server xóa hồ sơ/thiết bị; receipt hoàn tất được dọn sau 90 ngày theo TASK-071. Agent không bao giờ kết nối lại thì cache trên máy đó phải được xóa thủ công; dashboard báo số thiết bị còn chờ.
+
+Thiết kế và phạm vi: `decisions/TASK-072-data-deletion.md`. Synthetic verifier và kiểm tra luồng trên lab đều PASS ngày 2026-12-05; TASK-072 Done. Biên bản: `evidence/TASK-072-data-deletion.md`.
+
+## TASK-073 — Dữ liệu và quyền riêng tư
+
+`PRIVACY.md` liệt kê fields trong server models, local SQLite stores, browser demo storage, credentials, audit và logs cùng mục đích, vị trí/bảo vệ, thời hạn lưu và nhóm được xem. Server, ProgramData và lab-agent schema đã đối chiếu read-only ngày 2026-12-05 bằng `scripts/inspect_task073_schema.py`; công cụ chỉ in tên bảng/cột. TASK-073 Done. Tài liệu nêu rõ các lưu trữ chưa có lịch tự xóa và giới hạn của xóa SQLite/WAL.
+
+## TASK-074 — Bộ miền kiểm thử an toàn
+
+`catalogs/task074_safe_domain_corpus.json` là fixture riêng, chỉ gồm hostname `.example` dành riêng; nó không được cài thành policy hoặc gửi truy vấn DNS. Quyết định đếm: 50 ca BLOCK và 20 ca EDUCATION/ALLOW, giữ đủ 60 mục theo sáu nhóm phụ lục rồi thêm 10 ca BLOCK_CONTROL tổng hợp. Chạy kiểm tra offline trong PowerShell thường:
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe .\scripts\verify_task074_safe_domains.py
+```
+
+TASK-074 Done: chủ dự án chạy verifier ngày 2026-12-06; số lượng, phân nhóm, expected action và subdomain đều PASS. Biên bản: `evidence/TASK-074-safe-domain-corpus.md`. Chi tiết cách đếm và giới hạn: `decisions/TASK-074-safe-domain-corpus.md`.
+
+## TASK-075 — Nghiệm thu bộ lọc
+
+Verifier chạy 50 ca BLOCK và 20 miền giáo dục qua DNS proxy cùng mock upstream trên loopback; không truy vấn DNS Internet, không đổi DNS Windows. Nó đo ngưỡng chặn 95%, yêu cầu 0/20 education false positive, kiểm tra ngoại lệ an toàn và 8 CNAME SafeSearch. Kết quả từng miền được ghi vào `evidence/TASK-075-domain-results.json`.
+
+```powershell
+Set-Location G:\open
+.\.venv\Scripts\python.exe .\scripts\verify_task075_filter_acceptance.py
+```
+
+TASK-075 Done ngày 2026-12-06: block 50/50 (100%), education false positives 0/20, chuyển tiếp education 20/20, boundary/ngoại lệ an toàn PASS và SafeSearch CNAME 8/8 PASS. Báo cáo từng miền: `evidence/TASK-075-domain-results.json`; biên bản: `evidence/TASK-075-filter-acceptance.md`. Các nhóm category trong fixture không ghi đè semantics LIMIT của TASK-053. Giới hạn: đây không phải thử nghiệm website thật, DNS adapter Windows hoặc giao thức DoH.
+
+## TASK-076 — Đánh giá DoH
+
+TASK-074/075 có năm fixture `doh-endpoint-01.example` đến `doh-endpoint-05.example`; cả năm bị DNS proxy UDP từ chối trong acceptance mock. Chủ dự án chọn phạm vi A: nghiệm thu fixture tổng hợp và ghi rõ chưa kiểm tra endpoint/giao thức DoH thật. TASK-076 Done trong phạm vi này; không chứng minh phát hiện/chặn HTTPS/QUIC DoH. Xem `decisions/TASK-076-doh-evaluation.md` và `evidence/TASK-076-doh-evaluation.md`.
+
+## TASK-077 — Nghiệm thu thời gian D1
+
+Đã gom bằng chứng TASK-043–048 vào ma trận tổng hợp và lập runbook đề xuất. TASK-077 còn In Progress: live-hour 60 phút của TASK-045 và lab clock rollback TASK-048 chưa hoàn thành; nội dung kịch bản D1 gốc cũng chưa có trong workspace. TASK-047 chỉ có logic/UI demo, không khóa Windows thật. Xem `decisions/TASK-077-time-demo-acceptance.md` và `evidence/TASK-077-time-demo-acceptance.md`.
+
+## TASK-078 — Nghiệm thu luồng tích hợp
+
+Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Nhiều thành phần hiện chỉ có verifier trong tiến trình; TASK-078 yêu cầu lượt end-to-end trên Windows 10 và 11, ngưỡng 60 giây/5 giây, chống trùng và kiểm tra child đối chứng. TASK-078 còn In Progress; chưa có lượt tổng hợp hai OS. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
+
+## TASK-079 — Nghiệm thu bảo mật
+
+TASK-079 Done ngày 2026-12-06: bộ tổng hợp đạt 16/16 PASS trên Windows 11 build 26300, Python 3.14.10. Các ca tự động dùng dữ liệu giả/database tạm và TLS loopback; không thao tác ACL/service hay dùng dữ liệu gia đình. ACL được đối chiếu với biên bản TASK-030 ngày 2026-12-03; schema/privacy với TASK-073 ngày 2026-12-05. Chi tiết: `evidence/TASK-079-security-verification.json`, `evidence/TASK-079-security-acceptance.md`; quyết định: `decisions/TASK-079-security-acceptance.md`.
+
+## TASK-080 — Ngân sách nhóm ứng dụng
+
+Đã thêm hai nhóm cố định cho luật ứng dụng: Học tập (mặc định không giới hạn) và Trò chơi (mặc định 45 phút/ngày), dropdown gán nhóm trên portal, cùng SQLite counters độc lập theo ngày. Chỉ app rule được allow và gán nhóm được cộng; app blocked/unknown không được tính. Verifier TASK-080, retention TASK-071 và deletion TASK-072 PASS ngày 2026-12-06 trên database tạm. TASK-049 Done sau bài lab Notepad thật. TASK-080 còn In Progress: portal reload chưa xác nhận; phụ thuộc TASK-045/077 còn chờ phép đo một giờ. Không có Windows process enforcement. Xem `decisions/TASK-080-application-group-budgets.md` và `evidence/TASK-080-application-group-budgets.md`.
+
+## TASK-081 — Nhiệm vụ và thưởng giờ
+
+Phụ huynh có trang **Nhiệm vụ và thưởng giờ** từ dashboard để giao nhiệm vụ thử (1–120 phút), xem trạng thái và duyệt/từ chối khi trẻ báo hoàn thành. Agent lab có thể báo hoàn thành qua `--submit-task TASK_ID` sau khi ghép đôi hoặc dùng credential lab đã cấp; agent đọc quyết định duyệt và ghi grant một lần vào SQLite local. Quota logic cộng đúng số phút thưởng; chưa nối với bộ đo/khóa Windows thật. Verifier `scripts/verify_task081_reward_tasks.py` PASS ngày 2026-12-06; TASK-081 vẫn In Progress đến khi chạy luồng browser/agent lab và nghiệm thu quy tắc. Xem `decisions/TASK-081-reward-tasks.md` và `evidence/TASK-081-reward-tasks.md`.
+
+## TASK-082 — TOTP cho phụ huynh
+
+Sau khi đăng nhập, mở **Tài khoản → Cài đặt xác thực 2 bước** (`/auth/totp`). Nhập mật khẩu để tạo khóa Base32, thêm khóa vào ứng dụng xác thực TOTP (6 số, 30 giây), rồi nhập mã hiện tại để bật. Phiên cũ bị thu hồi; lần đăng nhập sau nhập mật khẩu và mã. Tắt TOTP cần mật khẩu cùng mã mới. Tài khoản chưa bật TOTP tiếp tục dùng mật khẩu như trước. Hiện chưa có mã khôi phục, vì vậy chỉ bật trên tài khoản lab khi đã giữ bản sao cấu hình ứng dụng xác thực. Verifier `scripts/verify_task082_totp.py` PASS với tài khoản giả ngày 2026-12-06; xem `decisions/TASK-082-totp.md` và `evidence/TASK-082-totp-verification.md`.
 
 ## Chạy service sau TASK-030/031 (Administrator)
 

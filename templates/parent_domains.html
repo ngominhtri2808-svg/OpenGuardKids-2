@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Danh sách tên miền — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--bg:#f0f7ff}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,900px);margin:auto}.bar{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:850;color:var(--ink);text-decoration:none}.brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.account{color:#4f46e5;text-decoration:none;font-weight:750}
+    main{padding:28px 0 48px}.back{display:inline-flex;align-items:center;min-height:40px;color:#4f46e5;font-weight:750;text-decoration:none;margin-bottom:14px}.hero{position:relative;overflow:hidden;padding:20px 24px;margin-bottom:16px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"🌐";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:38px}.hero h1{font-size:29px;line-height:1.15;margin:0;letter-spacing:-.04em}.hero .muted{color:var(--muted);margin:6px 50px 0}.card{background:rgba(255,255,255,.96);border:1px solid #dbe7f5;border-radius:22px;padding:20px;margin:14px 0;box-shadow:0 14px 36px #6366f10d}.card h2{font-size:18px;margin:0 0 8px}
+    .note{margin:0 0 16px;border-radius:15px;background:#f3f7ff;border:1px solid #dce7fa;color:#455b85;padding:12px 14px;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.domain-panel{padding:14px;border:1.5px solid #e1e8f3;border-radius:16px;background:#fbfdff}.domain-panel.blocked{border-top:4px solid #ef4444}.domain-panel.allowed{border-top:4px solid #22c55e}label{display:block;font-weight:850;margin-bottom:7px}.help{color:var(--muted);font-size:13px;margin:0 0 8px}textarea,input{display:block;width:100%;border:1.5px solid #d4deec;border-radius:12px;padding:11px 12px;font:14px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);background:#fff}textarea{min-height:210px;resize:vertical}input{font:inherit}input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #c7d2fe;outline-offset:3px}button{min-height:46px;border:0;border-radius:13px;padding:10px 16px;font:inherit;font-weight:850;cursor:pointer}.primary{background:linear-gradient(135deg,#6366f1,#818cf8);color:white;box-shadow:0 10px 20px #6366f126}.secondary{background:#eef2ff;color:#4f46e5}.primary:disabled{opacity:.65;cursor:wait}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}#save-status,#preview-status{min-height:24px;margin:12px 0 0;color:#08784b;font-weight:650}.error{color:#b42318!important}.version{color:var(--muted);font-size:13px;margin:14px 0 0}.preview-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.foot{font-size:13px;color:var(--muted);margin:14px 0 0}
+    @media(max-width:650px){.bar{height:64px}.brand{font-size:17px}main{width:min(100% - 24px,900px);padding-top:18px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hero .muted{margin-right:0}.grid{grid-template-columns:1fr}.card{padding:15px;border-radius:18px}.preview-row{grid-template-columns:1fr}.preview-row button{width:100%}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a>
+    <section class="hero"><h1>Danh sách tên miền</h1><p class="muted">Thiết lập website được chặn hoặc cho phép cho {{ child_name }}.</p></section>
+    <section class="card">
+      <p class="note">Nhập mỗi dòng một miền gốc chuẩn hóa, ví dụ <code>blocked.example</code>. Không nhập URL, đường dẫn, wildcard hoặc `www.`. Luật áp dụng cho miền gốc và các tên miền con. Luật cụ thể hơn được ưu tiên; nếu độ cụ thể bằng nhau, cho phép thắng chặn. Ngoại lệ an toàn đã cấu hình được xét trước các luật này.</p>
+      <form id="domains-form" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/domains">
+        <div class="grid">
+          <div class="domain-panel blocked"><label for="blocked">Danh sách chặn</label><p class="help">Mỗi dòng một miền; tối đa 5.000 miền.</p><textarea id="blocked" spellcheck="false">{{ blocked_domains|join('\n') }}</textarea></div>
+          <div class="domain-panel allowed"><label for="allowed">Danh sách cho phép</label><p class="help">Dùng làm ngoại lệ; tối đa 1.000 miền.</p><textarea id="allowed" spellcheck="false">{{ allowed_domains|join('\n') }}</textarea></div>
+        </div>
+        <p class="version">{% if policy_version %}Version policy hiện tại: {{ policy_version }}{% else %}Chưa có policy miền.{% endif %}</p>
+        <div class="actions"><button class="primary" id="save" type="submit">Lưu danh sách miền</button></div>
+        <p id="save-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Kiểm tra luật đã lưu</h2>
+      <p class="help">Nhập tên máy chủ để xem kết quả policy hiện đã lưu. Kiểm tra này không gửi DNS query và không thay đổi cấu hình.</p>
+      <div class="preview-row"><label for="hostname">Tên máy chủ<input id="hostname" type="text" maxlength="253" placeholder="sub.blocked.example"></label><button class="secondary" id="preview" type="button">Xem kết quả</button></div>
+      <p id="preview-status" role="status" aria-live="polite"></p>
+    </section>
+    <p class="foot">Policy được mã hóa/ký và đồng bộ tới agent lab. Trang xem trước chỉ đánh giá luật đã lưu; DNS proxy/Windows chưa được nối tự động với policy từ xa nên việc lưu chưa chặn lưu lượng mạng thật.</p>
+  </main>
+  <script>
+    (()=>{
+      const form=document.getElementById("domains-form"),save=document.getElementById("save"),saveStatus=document.getElementById("save-status"),previewStatus=document.getElementById("preview-status");
+      const domainsFrom=id=>document.getElementById(id).value.split(/[\r\n]+/).map(value=>value.trim().toLowerCase().replace(/\.$/,"")).filter(Boolean);
+      const formatDetail=detail=>Array.isArray(detail)?detail.map(issue=>`${Array.isArray(issue.loc)?issue.loc.slice(1).join("."):"danh sách"}: ${issue.msg||"giá trị không hợp lệ"}`).join("; "):typeof detail==="string"?detail:"Dữ liệu không hợp lệ.";
+      form.addEventListener("submit",async event=>{
+        event.preventDefault();save.disabled=true;saveStatus.className="";saveStatus.textContent="Đang lưu danh sách tên miền…";
+        const blocked_domains=domainsFrom("blocked"),allowed_domains=domainsFrom("allowed");
+        const duplicate=list=>new Set(list).size!==list.length;
+        if(duplicate(blocked_domains)||duplicate(allowed_domains)){saveStatus.className="error";saveStatus.textContent="Không lưu được: có miền bị lặp trong cùng một danh sách.";save.disabled=false;return}
+        const conflicts=new Set(blocked_domains.filter(domain=>allowed_domains.includes(domain)));
+        if(conflicts.size){saveStatus.className="error";saveStatus.textContent=`Không lưu được: miền có cả trong danh sách chặn và cho phép: ${[...conflicts].join(", ")}.`;save.disabled=false;return}
+        try{
+          const response=await fetch(form.dataset.url,{method:"PUT",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":form.dataset.csrf},body:JSON.stringify({blocked_domains,allowed_domains})});
+          const body=await response.json();if(!response.ok)throw new Error(formatDetail(body.detail));
+          saveStatus.textContent=`Đã lưu danh sách miền ở policy version ${body.policy_version}. Tải lại để xác nhận.`;
+        }catch(error){saveStatus.className="error";saveStatus.textContent=`Không lưu được: ${error.message}`}
+        finally{save.disabled=false}
+      });
+      document.getElementById("preview").addEventListener("click",async()=>{
+        const hostname=document.getElementById("hostname").value.trim();previewStatus.className="";previewStatus.textContent="Đang đánh giá policy đã lưu…";
+        try{
+          const response=await fetch(`${form.dataset.url}/preview?hostname=${encodeURIComponent(hostname)}`,{credentials:"same-origin",cache:"no-store"});
+          const body=await response.json();if(!response.ok)throw new Error(formatDetail(body.detail));
+          previewStatus.textContent=`${body.hostname}: ${body.action} (${body.reason}${body.matched_domain?`; luật: ${body.matched_domain}`:""})`;
+        }catch(error){previewStatus.className="error";previewStatus.textContent=`Không xem trước được: ${error.message}`}
+      });
+    })();
+  </script>
+</body>
+</html>

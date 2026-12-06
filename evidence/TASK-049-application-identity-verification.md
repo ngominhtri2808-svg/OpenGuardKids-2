@@ -34,7 +34,14 @@ Matching process name with different SHA-256 is rejected as unknown: PASS
 TASK-049 application identity verification: PASS (synthetic files; no real app launched)
 ```
 
-## Bài lab theo checklist còn chờ
+## Bài lab theo checklist
 
-Checklist yêu cầu sao chép `notepad.exe` trong môi trường lab, đổi tên bản sao thành `game.exe`, rồi xác nhận nhận diện theo hash vẫn đúng. Chưa chạy phép thử này; không đổi tên hay chạy file hệ thống gốc. Verifier giả lập không thay thế bằng chứng lab cho tiêu chí đó.
+Ngày 2026-12-06, Codex chạy `scripts/verify_task049_real_notepad_lab.py` trên Windows với Python trong virtualenv. Script sao chép `%WINDIR%\System32\notepad.exe` thật vào thư mục tạm dưới tên `game.exe`, so sánh SHA-256 với file gốc, gọi bộ nhận diện với rule `notepad.exe`, rồi dọn bản sao. Không chạy hoặc đổi tên file gốc.
+
+```text
+Real Notepad copy renamed to game.exe retains its SHA-256 identity: PASS
+TASK-049 Windows copy verification: PASS (original unchanged; copy removed)
+```
+
+Kết luận: TASK-049 Done theo tiêu chí nhận diện bản sao đổi tên. Bài này không chứng minh bộ lọc hoặc kết thúc tiến trình Windows.
 

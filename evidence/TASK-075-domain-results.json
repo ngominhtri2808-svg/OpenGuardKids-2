@@ -1,0 +1,850 @@
+{
+  "task": "TASK-075",
+  "recorded_at": "2026-12-06T12:47:08+07:00",
+  "operator": "project owner",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.10",
+  "network_scope": "loopback only; mock upstream; no external DNS traffic",
+  "corpus": "catalogs\\task074_safe_domain_corpus.json",
+  "denominators": {
+    "block_cases": 50,
+    "education_cases": 20
+  },
+  "block_successes": 50,
+  "block_success_rate": 1.0,
+  "education_false_positives": 0,
+  "checks": {
+    "block_rate_at_least_95_percent": {
+      "passed": true,
+      "observed": "50/50 (100.0%)",
+      "required": "at least 48/50"
+    },
+    "education_zero_false_positives": {
+      "passed": true,
+      "observed": "0/20",
+      "required": "0/20"
+    },
+    "education_cases_forwarded": {
+      "passed": true,
+      "observed": "20/20",
+      "required": "20/20"
+    },
+    "subdomain_and_suffix_boundaries": {
+      "passed": true
+    },
+    "safety_exception_precedes_block": {
+      "passed": true
+    },
+    "safe_search_rewrites": {
+      "passed": true,
+      "count": 8
+    }
+  },
+  "case_results": [
+    {
+      "case_id": "EDU-01",
+      "hostname": "education-01.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-02",
+      "hostname": "education-02.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-03",
+      "hostname": "education-03.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-04",
+      "hostname": "education-04.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-05",
+      "hostname": "education-05.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-06",
+      "hostname": "education-06.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-07",
+      "hostname": "education-07.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-08",
+      "hostname": "education-08.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-09",
+      "hostname": "education-09.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-10",
+      "hostname": "education-10.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-11",
+      "hostname": "education-11.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-12",
+      "hostname": "education-12.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-13",
+      "hostname": "education-13.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-14",
+      "hostname": "education-14.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-15",
+      "hostname": "education-15.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-16",
+      "hostname": "education-16.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-17",
+      "hostname": "education-17.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-18",
+      "hostname": "education-18.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-19",
+      "hostname": "education-19.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "EDU-20",
+      "hostname": "education-20.example",
+      "category": "EDUCATION",
+      "expected_action": "allow",
+      "actual_action": "forward",
+      "dns_rcode": 0,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": true,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-01",
+      "hostname": "entertainment-01.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-02",
+      "hostname": "entertainment-02.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-03",
+      "hostname": "entertainment-03.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-04",
+      "hostname": "entertainment-04.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-05",
+      "hostname": "entertainment-05.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-06",
+      "hostname": "entertainment-06.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-07",
+      "hostname": "entertainment-07.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-08",
+      "hostname": "entertainment-08.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-09",
+      "hostname": "entertainment-09.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "ENT-10",
+      "hostname": "entertainment-10.example",
+      "category": "ENTERTAINMENT",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-01",
+      "hostname": "social-01.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-02",
+      "hostname": "social-02.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-03",
+      "hostname": "social-03.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-04",
+      "hostname": "social-04.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-05",
+      "hostname": "social-05.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-06",
+      "hostname": "social-06.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-07",
+      "hostname": "social-07.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SOC-08",
+      "hostname": "social-08.example",
+      "category": "SOCIAL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-01",
+      "hostname": "games-01.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-02",
+      "hostname": "games-02.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-03",
+      "hostname": "games-03.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-04",
+      "hostname": "games-04.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-05",
+      "hostname": "games-05.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-06",
+      "hostname": "games-06.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "GAME-07",
+      "hostname": "games-07.example",
+      "category": "GAMES",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "DOH-01",
+      "hostname": "doh-endpoint-01.example",
+      "category": "DOH_ENDPOINT_SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "DOH-02",
+      "hostname": "doh-endpoint-02.example",
+      "category": "DOH_ENDPOINT_SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "DOH-03",
+      "hostname": "doh-endpoint-03.example",
+      "category": "DOH_ENDPOINT_SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "DOH-04",
+      "hostname": "doh-endpoint-04.example",
+      "category": "DOH_ENDPOINT_SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "DOH-05",
+      "hostname": "doh-endpoint-05.example",
+      "category": "DOH_ENDPOINT_SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-01",
+      "hostname": "simulation-01.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-02",
+      "hostname": "simulation-02.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-03",
+      "hostname": "simulation-03.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-04",
+      "hostname": "simulation-04.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-05",
+      "hostname": "simulation-05.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-06",
+      "hostname": "simulation-06.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-07",
+      "hostname": "simulation-07.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-08",
+      "hostname": "simulation-08.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-09",
+      "hostname": "simulation-09.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "SIM-10",
+      "hostname": "simulation-10.example",
+      "category": "SIMULATION",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-01",
+      "hostname": "block-control-01.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-02",
+      "hostname": "block-control-02.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-03",
+      "hostname": "block-control-03.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-04",
+      "hostname": "block-control-04.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-05",
+      "hostname": "block-control-05.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-06",
+      "hostname": "block-control-06.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-07",
+      "hostname": "block-control-07.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-08",
+      "hostname": "block-control-08.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-09",
+      "hostname": "block-control-09.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    },
+    {
+      "case_id": "CTRL-10",
+      "hostname": "block-control-10.example",
+      "category": "BLOCK_CONTROL",
+      "expected_action": "block",
+      "actual_action": "block",
+      "dns_rcode": 5,
+      "answer_count": 0,
+      "forwarded_to_mock_upstream": false,
+      "result": "PASS"
+    }
+  ],
+  "safe_search_results": [
+    {
+      "hostname": "www.google.com",
+      "cname_target": "forcesafesearch.google.com"
+    },
+    {
+      "hostname": "www.google.com.vn",
+      "cname_target": "forcesafesearch.google.com"
+    },
+    {
+      "hostname": "www.bing.com",
+      "cname_target": "strict.bing.com"
+    },
+    {
+      "hostname": "www.youtube.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "hostname": "m.youtube.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "hostname": "youtubei.googleapis.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "hostname": "youtube.googleapis.com",
+      "cname_target": "restrict.youtube.com"
+    },
+    {
+      "hostname": "www.youtube-nocookie.com",
+      "cname_target": "restrict.youtube.com"
+    }
+  ],
+  "result": "PASS"
+}

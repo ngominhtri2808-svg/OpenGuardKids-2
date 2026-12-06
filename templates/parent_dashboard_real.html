@@ -4,29 +4,107 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Gia đình — OpenGuard Kids</title>
   <style>
-    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#e5e9f0;--blue:#315be8;--bg:#f5f7fb}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-    header{background:#fff;border-bottom:1px solid var(--line)}.bar,main{width:min(100% - 32px,820px);margin:auto}.bar{height:64px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:19px;font-weight:750;color:var(--ink);text-decoration:none}
-    main{margin:30px auto}.hint{color:var(--muted);margin:7px 0 22px}h1{font-size:30px;letter-spacing:-.03em;margin:0}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;margin:12px 0;box-shadow:0 3px 12px #1b2a4610}.child{display:flex;justify-content:space-between;gap:14px;align-items:center}.name{font-weight:700}.sub{color:var(--muted);font-size:14px}.actions{display:flex;gap:8px;flex-wrap:wrap}.link,.pair-button{display:inline-block;background:var(--blue);color:white;border:0;border-radius:10px;padding:10px 14px;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}.pair-button{background:#edf1ff;color:#2645b4}.pair-status{flex-basis:100%;font-size:14px;color:#08784b;overflow-wrap:anywhere}.pair-status.error{color:#9b2c22}.empty{background:#fff6e6;border-color:#f5d9a6;color:#684400}.foot{font-size:13px;color:var(--muted);margin-top:24px}
-    @media(max-width:520px){.child{align-items:flex-start;flex-direction:column}.actions,.link,.pair-button{width:100%;text-align:center}main{margin-top:20px}.card{padding:17px}}
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f7;--blue:#6366f1;--blue-dark:#4f46e5;--bg:#f0f7ff;--surface:#fff;--soft:#eef2ff;--green:#22c55e;--orange:#f59e0b}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    a{color:inherit}button,input{font:inherit}.shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:236px;background:#fff;border-right:1px solid var(--line);padding:22px 18px;z-index:10}.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-size:18px;font-weight:850;letter-spacing:-.03em}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--blue);color:#fff;box-shadow:0 8px 18px #315be829}.nav{display:grid;gap:5px;margin-top:28px}.nav a{display:flex;align-items:center;gap:10px;min-height:43px;padding:9px 12px;border-radius:11px;color:#536178;text-decoration:none;font-weight:700}.nav a.active{background:#edf1ff;color:#2649af}.nav-icon{width:22px;text-align:center}.sidebar-foot{position:absolute;left:18px;right:18px;bottom:20px}.account-link{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;text-decoration:none;font-weight:750}.avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#edf1ff;color:#2649af;font-weight:850}
+    .workspace{margin-left:236px;min-width:0}.topbar{height:72px;background:rgba(255,255,255,.94);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 34px}.topbar-title{font-size:14px;color:var(--muted)}.topbar-actions{display:flex;align-items:center;gap:8px}.status-pill{border:1px solid #dfe7f2;border-radius:999px;padding:7px 10px;color:#64748b;font-size:12px;font-weight:750;background:#fff}.main{max-width:1180px;margin:0 auto;padding:30px 34px 48px}.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}.page-heading h1{font-size:31px;line-height:1.15;margin:0;letter-spacing:-.04em}.hint{color:var(--muted);margin:7px 0 0}.summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}.summary-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 7px 20px #17203308}.summary-label{color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}.summary-value{margin-top:6px;font-size:26px;font-weight:850;letter-spacing:-.03em}.summary-note{margin-top:3px;color:var(--muted);font-size:13px}
+    .card{background:white;border:1px solid var(--line);border-radius:17px;padding:20px;margin:14px 0;box-shadow:0 7px 20px #17203308}.pending-delete{background:#fff8e8;border-color:#efdaa6;color:#694a13}.child{display:grid;grid-template-columns:minmax(180px,220px) minmax(0,1fr);gap:22px}.child-profile{display:flex;align-items:flex-start;gap:12px}.child-avatar{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:15px;background:#edf1ff;color:#315be8;font-weight:850}.name{font-weight:850;font-size:17px}.sub{color:var(--muted);font-size:13px}.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.action-group{grid-column:1/-1}.action-label{display:block;color:var(--muted);font-size:11px;font-weight:850;text-transform:uppercase;letter-spacing:.06em;margin:4px 0 7px}.link,.pair-button,.child-view-button,.delete-button{min-height:43px;display:flex;align-items:center;justify-content:center;border-radius:11px;padding:9px 10px;text-decoration:none;font-weight:800;text-align:center;cursor:pointer}.link{background:#edf1ff;color:#2649af;border:1px solid #dee6ff}.pair-button{background:#315be8;color:#fff;border:1px solid #315be8}.child-view-form{display:grid}.child-view-button{width:100%;background:#fff7df;color:#744b00;border:1px solid #efd99a}.delete-button{width:100%;background:#fff0f0;color:#9b1c1c;border:1px solid #eab2b2}.child-view-status,.delete-status,.pair-status{grid-column:1/-1;font-size:13px;color:var(--green);overflow-wrap:anywhere}.delete-status{color:#9b1c1c}.pair-status.error{color:#9b2c22}.empty{background:#fff8e8;border-style:dashed;border-color:#eddda9;color:#684400}.foot{color:var(--muted);font-size:12px;margin:18px 2px 0}.mobile-menu{display:none}
+    @media(max-width:980px){.sidebar{width:78px;padding:18px 12px}.brand{justify-content:center}.brand-name,.nav-label,.sidebar-foot span,.status-pill{display:none}.nav a{justify-content:center;padding:9px}.workspace{margin-left:78px}.summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.child{grid-template-columns:1fr}.actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:680px){.sidebar{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px 16px}.sidebar .brand{justify-content:flex-start}.brand-name{display:inline}.nav{display:none}.sidebar-foot{display:none}.workspace{margin-left:0}.topbar{height:58px;padding:0 16px}.topbar-title{display:none}.main{padding:20px 16px 36px}.page-heading{align-items:flex-start}.page-heading h1{font-size:27px}.summary-grid{grid-template-columns:1fr 1fr}.summary-card:first-child{grid-column:1/-1}.child{gap:16px}.actions{grid-template-columns:1fr}.action-group{grid-column:auto}.link,.pair-button,.child-view-button,.delete-button{width:100%}.child-view-form{width:100%}.card{padding:16px;border-radius:15px}}
+    body{background:linear-gradient(135deg,#f0f7ff 0%,#f8fbff 58%,#eef4ff 100%)}
+    .sidebar{border-right-color:#dbe7f5}.brand-mark{border-radius:14px;background:linear-gradient(135deg,#6366f1,#818cf8);box-shadow:0 10px 22px #6366f133}.nav a{border-radius:13px}.nav a.active{background:#eef2ff;color:#4f46e5}.account-link{border-radius:14px}.topbar{background:rgba(255,255,255,.88);backdrop-filter:blur(12px)}.status-pill{border-radius:12px;background:#fff;border-color:#dbe7f5}
+    .main{padding-top:26px}.page-heading{position:relative;min-height:118px;padding:22px 24px;border:1px solid #dbe7f5;border-radius:24px;background:linear-gradient(135deg,#ffffff 0%,#f7faff 100%);overflow:hidden}.page-heading::after{content:"🛡️";position:absolute;right:28px;bottom:-24px;font-size:92px;filter:drop-shadow(0 12px 18px #6366f122);transform:rotate(-4deg)}.page-heading h1{font-size:34px}.hint{max-width:520px}
+    .summary-card{border-radius:20px;border-color:#dbe7f5;box-shadow:0 12px 28px #6366f10d}.summary-card:nth-child(2){background:linear-gradient(145deg,#fff,#f0f9ff)}.summary-card:nth-child(3){background:linear-gradient(145deg,#fff,#fefce8)}
+    .card{border-radius:22px;border-color:#dbe7f5;box-shadow:0 12px 28px #6366f10d}.child-avatar{border-radius:16px;background:linear-gradient(135deg,#eef2ff,#dbeafe);color:#4f46e5}.name{font-size:18px}.action-label{color:#4f46e5}.link{border-radius:13px;border-color:#dbe4fa;background:#f4f7ff;min-height:46px}.pair-button{border-radius:13px;background:linear-gradient(135deg,#6366f1,#818cf8);border:0;box-shadow:0 8px 16px #6366f126;min-height:46px}.child-view-button{border-radius:13px;min-height:46px}.delete-button{border-radius:13px;min-height:46px}.pending-delete,.empty{border-radius:20px}
   </style>
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a href="/auth/login">Tài khoản</a></div></header>
-  <main>
-    <h1>Gia đình của bạn</h1><p class="hint">Danh sách hồ sơ trẻ thuộc tài khoản phụ huynh đang đăng nhập.</p>
-    {% if children %}
-      {% for child in children %}
-      <article class="card child"><div><div class="name">{{ child.name }}</div><div class="sub">{{ child.device_count }} thiết bị được ghép đôi</div></div><div class="actions"><a class="link" href="/parent/children/{{ child.id }}/quota">Hạn mức</a><button class="pair-button" type="button" data-child-id="{{ child.id }}">Ghép thiết bị lab</button><span class="pair-status" role="status" aria-live="polite"></span></div></article>
-      {% endfor %}
-    {% else %}
-      <article class="card empty"><strong>Chưa có hồ sơ trẻ trong tài khoản này.</strong><div>Đây là dữ liệu thật trong database lab; tạo hồ sơ thử bằng lệnh trong README, rồi tải lại trang.</div></article>
-    {% endif %}
-    <p class="foot">Bản lab: không giám sát thiết bị. Chính sách chỉ áp dụng khi agent được ghép nối và đang đồng bộ.</p>
-  </main>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/parent/dashboard"><span class="brand-mark" aria-hidden="true">O</span><span class="brand-name">OpenGuard Kids</span></a>
+      <nav class="nav" aria-label="Điều hướng phụ huynh">
+        <a class="active" href="/parent/dashboard"><span class="nav-icon">⌂</span><span class="nav-label">Tổng quan</span></a>
+        {% if children %}{% set first_child = children[0] %}
+        <a href="/parent/children/{{ first_child.id }}/usage"><span class="nav-icon">◷</span><span class="nav-label">Thời lượng</span></a>
+        <a href="/parent/children/{{ first_child.id }}/schedule"><span class="nav-icon">▦</span><span class="nav-label">Lịch sử dụng</span></a>
+        <a href="/parent/children/{{ first_child.id }}/quota"><span class="nav-icon">◈</span><span class="nav-label">Hạn mức</span></a>
+        <a href="/parent/children/{{ first_child.id }}/requests"><span class="nav-icon">◎</span><span class="nav-label">Yêu cầu</span></a>
+        {% endif %}
+      </nav>
+      <div class="sidebar-foot"><a class="account-link" href="/auth/login"><span class="avatar">PH</span><span>Tài khoản</span></a></div>
+    </aside>
+    <section class="workspace">
+      <header class="topbar"><div class="topbar-title">Cổng quản lý gia đình</div><div class="topbar-actions"><span class="status-pill">Môi trường lab</span></div></header>
+      <main class="main">
+        <div class="page-heading"><div><h1>Xin chào, bạn nhỏ! 👋</h1><p class="hint">Cùng người lớn xem hồ sơ, thời gian và các quy tắc an toàn của bạn.</p></div></div>
+        <section class="summary-grid" aria-label="Tóm tắt gia đình">
+          <article class="summary-card"><div class="summary-label">Hồ sơ của em</div><div class="summary-value">{{ children|length }}</div><div class="summary-note">Hồ sơ đang được quản lý</div></article>
+          <article class="summary-card"><div class="summary-label">Thiết bị an toàn</div><div class="summary-value">{% set ns = namespace(total=0) %}{% for child in children %}{% set ns.total = ns.total + child.device_count %}{% endfor %}{{ ns.total }}</div><div class="summary-note">Máy đã ghép với gia đình</div></article>
+          <article class="summary-card"><div class="summary-label">Sẵn sàng</div><div class="summary-value">{% if children %}Đang bảo vệ{% else %}Chưa bắt đầu{% endif %}</div><div class="summary-note">Cùng người lớn khám phá an toàn</div></article>
+        </section>
+        {% for deletion in pending_deletions %}<article class="card pending-delete"><strong>Đã xóa dữ liệu trên máy chủ.</strong><div>Đang chờ {{ deletion.pending_devices }} thiết bị kết nối lại để xóa bộ đệm cục bộ; không thể khôi phục chính sách hoặc sự kiện cũ.</div></article>{% endfor %}
+        {% if children %}
+          {% for child in children %}
+          <article class="card child">
+            <div class="child-profile"><div class="child-avatar" aria-hidden="true">{{ child.name[:1]|upper }}</div><div><div class="name">{{ child.name }}</div><div class="sub">{{ child.device_count }} thiết bị được ghép đôi</div></div></div>
+            <div class="actions">
+              <div class="action-group"><span class="action-label">Xem &amp; trao đổi</span></div>
+              <a class="link" href="/parent/children/{{ child.id }}/child-report">Báo cáo của trẻ</a>
+              <form class="child-view-form" method="post" action="/parent/children/{{ child.id }}/child-view"><button class="child-view-button" type="button">Chuyển giao cho trẻ</button><span class="child-view-status" role="status" aria-live="polite"></span></form>
+              <a class="link" href="/parent/children/{{ child.id }}/audit">Nhật ký thay đổi</a>
+              <div class="action-group"><span class="action-label">Thiết lập</span></div>
+              <a class="link" href="/parent/children/{{ child.id }}/quota">Hạn mức</a>
+              <a class="link" href="/parent/children/{{ child.id }}/schedule">Lịch tuần</a>
+              <a class="link" href="/parent/children/{{ child.id }}/applications">Ứng dụng</a>
+              <a class="link" href="/parent/children/{{ child.id }}/domains">Tên miền</a>
+              <a class="link" href="/parent/children/{{ child.id }}/reward-tasks/page">Nhiệm vụ &amp; thưởng</a>
+              <button class="pair-button" type="button" data-child-id="{{ child.id }}">Ghép thiết bị lab</button>
+              <span class="pair-status" role="status" aria-live="polite"></span>
+              <div class="action-group"><span class="action-label">Báo cáo &amp; yêu cầu</span></div>
+              <a class="link" href="/parent/children/{{ child.id }}/usage">Thời lượng</a>
+              <a class="link" href="/parent/children/{{ child.id }}/usage/apps">Top ứng dụng</a>
+              <a class="link" href="/parent/children/{{ child.id }}/usage/domains">Top tên miền</a>
+              <a class="link" href="/parent/children/{{ child.id }}/reports/blocks">Chặn &amp; yêu cầu</a>
+              <a class="link" href="/parent/children/{{ child.id }}/requests">Yêu cầu thêm giờ</a>
+              <a class="link" href="/parent/children/{{ child.id }}/false-block-reports">Báo chặn nhầm</a>
+              <div class="action-group"><span class="action-label">Dữ liệu</span></div>
+              <button class="delete-button" type="button" data-delete-url="/parent/children/{{ child.id }}/delete-data" data-child-name="{{ child.name|e }}">Xóa toàn bộ dữ liệu hồ sơ</button>
+              <span class="delete-status" role="status" aria-live="polite"></span>
+            </div>
+          </article>
+          {% endfor %}
+        {% else %}
+          <article class="card empty"><strong>Chưa có hồ sơ trẻ trong tài khoản này.</strong><div>Tạo hồ sơ thử bằng lệnh trong README, rồi tải lại trang.</div></article>
+        {% endif %}
+        <p class="foot">Bản lab: không giám sát thiết bị. Chính sách chỉ áp dụng khi agent được ghép nối và đang đồng bộ.</p>
+      </main>
+    </section>
+  </div>
   <script>
     (() => {
       const csrf={{ csrf_token|tojson }};
+      document.querySelectorAll(".delete-button").forEach(button=>button.addEventListener("click",async()=>{
+        const status=button.parentElement.querySelector(".delete-status");
+        if(!window.confirm(`Thao tác này xóa dữ liệu server của hồ sơ ${button.dataset.childName} và yêu cầu xóa cache trên các thiết bị. Không thể hoàn tác. Tiếp tục?`))return;
+        const confirmation=window.prompt("Để xác nhận, nhập chính xác XOA:");
+        if(confirmation!=="XOA"){status.textContent="Chưa xác nhận; không có dữ liệu nào bị xóa.";return;}
+        button.disabled=true;status.textContent="Đang gửi yêu cầu xóa…";
+        try{
+          const response=await fetch(button.dataset.deleteUrl,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({confirmation})});
+          const result=await response.json();if(!response.ok)throw new Error(result.detail||`HTTP ${response.status}`);
+          window.location.reload();
+        }catch(error){status.textContent=`Không xóa được: ${error.message}`;button.disabled=false;}
+      }));
+      document.querySelectorAll(".child-view-button").forEach(button=>button.addEventListener("click",async()=>{
+        const form=button.closest("form");const status=form.querySelector(".child-view-status");
+        button.disabled=true;status.textContent="Đang chuyển sang chế độ trẻ…";
+        try {
+          const response=await fetch(form.action,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"X-CSRF-Token":csrf}});
+          if(!response.ok)throw new Error(`HTTP ${response.status}`);
+          window.location.assign(response.url);
+        } catch(error) {status.textContent=`Không mở được chế độ trẻ: ${error.message}`;button.disabled=false;}
+      }));
       document.querySelectorAll(".pair-button").forEach(button=>button.addEventListener("click",async()=>{
         const status=button.parentElement.querySelector(".pair-status");
         button.disabled=true;status.className="pair-status";status.textContent="Đang tải nội dung đồng ý ghép đôi…";

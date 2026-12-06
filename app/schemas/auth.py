@@ -11,6 +11,7 @@ class ParentLoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=256)
     csrf_token: str = Field(min_length=32, max_length=128)
+    totp_code: str | None = Field(default=None, min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
 
 
 class ParentLoginResponse(BaseModel):

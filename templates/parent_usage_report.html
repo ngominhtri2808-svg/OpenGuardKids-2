@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Thời lượng sử dụng — OpenGuard Kids</title>
+  <style>
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--bg:#f0f7ff}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,900px);margin:auto}.bar{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:850;color:var(--ink);text-decoration:none}.brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.account{color:#4f46e5;text-decoration:none;font-weight:750}
+    main{padding:28px 0 48px}.back-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.back-row a{color:#4f46e5;text-decoration:none;font-weight:750}.switches{display:flex;gap:8px}.switches a{padding:7px 10px;border:1px solid #dbe7f5;border-radius:10px;background:#fff;font-size:13px}.hero{position:relative;overflow:hidden;padding:20px 24px;margin-bottom:16px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"◷";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:44px;color:#818cf8}.hero h1{font-size:29px;line-height:1.15;margin:0;letter-spacing:-.04em}.hint,.muted{color:var(--muted)}.hero .hint{margin:6px 50px 0;font-size:14px}.card{background:rgba(255,255,255,.96);border:1px solid #dbe7f5;border-radius:22px;padding:20px;margin:16px 0;box-shadow:0 14px 36px #6366f10d}h2{font-size:19px;margin:0 0 3px}.period{font-size:13px;color:var(--muted);margin:0 0 16px}.bars{display:grid;gap:11px}.barrow{display:grid;grid-template-columns:105px minmax(80px,1fr) 100px;gap:12px;align-items:center}.label,.value{font-size:13px}.value{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}.track{height:12px;border-radius:99px;background:#eef2f7;overflow:hidden}.fill{height:100%;width:var(--width);min-width:0;background:linear-gradient(90deg,#6366f1,#38bdf8);border-radius:99px}.empty{background:#fff8e8;border-color:#f2dba7}.summary{display:flex;justify-content:flex-end;margin-top:16px;padding-top:13px;border-top:1px solid #edf1f7;font-weight:850}.foot{font-size:12px;color:var(--muted);margin-top:18px}
+    @media(max-width:560px){.bar{height:64px}.brand{font-size:17px}.account{font-size:13px}main{width:min(100% - 24px,900px);padding-top:18px}.back-row{align-items:flex-start}.switches{display:grid}.switches a{padding:5px 8px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hero .hint{margin-right:0}.card{padding:16px;border-radius:18px}.barrow{grid-template-columns:72px minmax(50px,1fr) 78px;gap:8px}.label,.value{font-size:12px}}
+  </style>
+</head>
+<body>
+  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
+  <main>
+    <div class="back-row"><a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a><div class="switches"><a href="/parent/children/{{ child_id }}/usage/apps">Top ứng dụng</a><a href="/parent/children/{{ child_id }}/usage/domains">Top tên miền</a></div></div>
+    <section class="hero"><h1>Thời lượng sử dụng</h1><p class="hint"><strong>{{ child_name }}</strong> · {{ report_timezone }} · Phiên ứng dụng đã kết thúc.</p></section>
+    {% if not has_usage %}
+    <article class="card empty"><strong>Chưa có dữ liệu thời lượng.</strong><div>Báo cáo sẽ có số liệu khi thiết bị gửi sự kiện kết thúc ứng dụng kèm thời lượng. Đây không phải timer demo trên tray.</div></article>
+    {% endif %}
+    <section class="card" aria-labelledby="daily-heading">
+      <h2 id="daily-heading">Theo ngày</h2><p class="period">7 ngày gần nhất, tính đến hôm nay</p>
+      <div class="bars" role="list" aria-label="Biểu đồ thời lượng theo ngày">
+        {% for item in daily %}<div class="barrow" role="listitem"><span class="label">{{ item.label }}</span><div class="track" role="img" aria-label="{{ item.label }}: {{ item.duration }}"><div class="fill" style="--width:{{ item.width_percent }}%"></div></div><span class="value">{{ item.duration }}</span></div>{% endfor %}
+      </div>
+      <div class="summary">Tổng 7 ngày: {{ daily_total }}</div>
+    </section>
+    <section class="card" aria-labelledby="weekly-heading">
+      <h2 id="weekly-heading">Theo tuần</h2><p class="period">8 tuần gần nhất · tuần bắt đầu từ thứ Hai</p>
+      <div class="bars" role="list" aria-label="Biểu đồ thời lượng theo tuần">
+        {% for item in weekly %}<div class="barrow" role="listitem"><span class="label">{{ item.label }}</span><div class="track" role="img" aria-label="Tuần từ {{ item.week_start }}: {{ item.duration }}"><div class="fill" style="--width:{{ item.width_percent }}%"></div></div><span class="value">{{ item.duration }}</span></div>{% endfor %}
+      </div>
+      <div class="summary">Tổng 8 tuần: {{ weekly_total }}</div>
+    </section>
+    <p class="foot">Báo cáo dùng dữ liệu phiên ứng dụng đã kết thúc nhận từ thiết bị; không tự suy ra thời gian duyệt web. Mốc ngày/tuần dùng giờ Việt Nam.</p>
+  </main>
+</body>
+</html>

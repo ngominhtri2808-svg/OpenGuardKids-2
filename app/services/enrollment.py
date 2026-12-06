@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -134,6 +135,15 @@ def enroll_device(
     tokens = issue_device_tokens(session, device.id, signing_key, now=current)
 
     encrypted_ip = data_cipher.encrypt_text(client_ip, purpose="audit_records.ip")
+    encrypted_after = data_cipher.encrypt_text(
+        json.dumps(
+            {"fingerprint": dict(fingerprint)},
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ),
+        purpose="audit_records.after",
+    )
     session.add(
         AuditRecord(
             actor_type="device",
@@ -146,8 +156,8 @@ def enroll_device(
             ip_nonce=encrypted_ip.nonce,
             before_ciphertext=None,
             before_nonce=None,
-            after_ciphertext=None,
-            after_nonce=None,
+            after_ciphertext=encrypted_after.ciphertext,
+            after_nonce=encrypted_after.nonce,
             value_key_id=encrypted_ip.key_id,
             created_at=current,
         )

@@ -1,90 +1,134 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f0f7ff">
   <title>Hạn mức sử dụng — OpenGuard Kids (demo)</title>
   <style>
-    :root { color-scheme:light; --ink:#172033; --muted:#667085; --line:#e5e9f0; --blue:#315be8; --bg:#f5f7fb; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-    header { background:#fff; border-bottom:1px solid var(--line); }
-    .topbar,main { width:min(100% - 32px,760px); margin:auto; }
-    .topbar { min-height:64px; display:flex; align-items:center; justify-content:space-between; gap:14px; }
-    .brand { font-size:19px; font-weight:750; text-decoration:none; color:var(--ink); }
-    .demo { color:#7a4800; background:#fff3d8; border:1px solid #f4d28e; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:700; }
-    main { margin-top:28px; margin-bottom:40px; }
-    .back { display:inline-block; color:var(--blue); font-weight:650; text-decoration:none; margin-bottom:16px; }
-    h1 { font-size:clamp(25px,5vw,32px); line-height:1.2; margin:0; letter-spacing:-.03em; }
-    .muted { color:var(--muted); margin:7px 0 20px; }
-    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 3px 12px #1b2a4610; }
-    .fields { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-    label { display:block; font-weight:700; }
-    .hint { display:block; font-size:13px; font-weight:450; color:var(--muted); margin:3px 0 8px; }
-    input { width:100%; min-height:50px; border:1px solid #cbd3e1; border-radius:11px; padding:10px 12px; font:inherit; color:var(--ink); }
-    input:focus-visible,button:focus-visible,a:focus-visible { outline:3px solid #9db0ff; outline-offset:2px; }
-    .unit { color:var(--muted); font-size:13px; margin:5px 0 0; }
-    .notice { margin:18px 0 0; border-radius:12px; background:#fff6e6; border:1px solid #f5d9a6; color:#684400; padding:12px 14px; font-size:14px; }
-    .buttons { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
-    button { min-height:48px; border:0; border-radius:11px; padding:10px 17px; font:inherit; font-weight:700; cursor:pointer; }
-    .save { color:#fff; background:var(--blue); }
-    .reset { color:var(--ink); background:#eef1f6; }
-    #save-status { min-height:24px; margin:12px 0 0; color:#08784b; font-weight:650; }
-    footer { text-align:center; color:var(--muted); font-size:12px; margin:20px 8px 0; }
-    @media(max-width:560px) { .topbar { min-height:58px; } main { margin-top:18px; } .card { padding:17px; } .fields { grid-template-columns:1fr; gap:13px; } .buttons { display:grid; grid-template-columns:1fr; } button { width:100%; } }
+    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dbe7f5;--primary:#6366f1;--bg:#f0f7ff;--surface:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+    .topbar,main,footer{width:min(calc(100% - 32px),760px);margin:auto}
+    .topbar{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+    .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:18px;font-weight:850;text-decoration:none}
+    .brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}
+    .demo{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid #f3dfa5;border-radius:999px;background:#fff8e6;color:#805500;font-size:12px;font-weight:850}
+    .demo::before{content:"";width:8px;height:8px;border-radius:50%;background:#f59e0b}
+    main{padding:25px 0 30px}
+    .back{display:inline-flex;align-items:center;min-height:40px;margin-bottom:14px;color:#4f46e5;font-weight:800;text-decoration:none}
+    .hero{position:relative;overflow:hidden;padding:22px 24px;margin-bottom:15px;border:1px solid var(--line);border-radius:23px;background:linear-gradient(135deg,#fff,#f7faff)}
+    .hero::after{content:"⏰";position:absolute;right:26px;top:50%;transform:translateY(-50%);font-size:46px;opacity:.8}
+    .eyebrow{margin:0 0 4px;color:#4f46e5;font-size:12px;font-weight:850;letter-spacing:.08em}
+    h1{margin:0;font-size:clamp(27px,5vw,34px);line-height:1.15;letter-spacing:-.04em}
+    .hero-copy{margin:7px 55px 0 0;color:var(--muted)}
+    .notice{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;margin:0 0 16px;border:1px solid #dce7fa;border-radius:15px;background:#f3f7ff;color:#455b85;font-size:13px}
+    .notice-icon{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:#e0e7ff;color:#4f46e5;font-weight:900}
+    .card{padding:21px;margin:14px 0;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 12px 28px #6366f10d}
+    .card-head{margin-bottom:17px}
+    h2{margin:0;font-size:19px;letter-spacing:-.02em}
+    .section-copy{margin:5px 0 0;color:var(--muted);font-size:13px}
+    .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    label{display:grid;gap:6px;color:#344054;font-size:13px;font-weight:850}
+    .hint,.unit{color:var(--muted);font-size:12px;font-weight:500}
+    .hint{margin-top:-2px}
+    input{width:100%;min-height:48px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:var(--ink);font:inherit}
+    input:focus{outline:3px solid #6366f126;border-color:#6366f1}
+    .unit{margin:6px 0 0}
+    .buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+    button{min-height:46px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);box-shadow:0 7px 15px #6366f121;color:#fff;font:inherit;font-weight:850;cursor:pointer}
+    .reset{border:1px solid #dbe3ee;background:#fff;box-shadow:none;color:#475569}
+    #save-status{min-height:23px;margin:12px 0 0;color:#16803c;font-size:13px;font-weight:750}
+    #save-status.error{color:#b42318}
+    footer{padding:4px 0 28px;color:var(--muted);text-align:center;font-size:12px}
+    @media(max-width:600px){
+      .topbar,main,footer{width:min(calc(100% - 24px),760px)}
+      .topbar{min-height:62px}.brand{font-size:16px}
+      main{padding-top:18px}
+      .hero{padding:19px;border-radius:20px}
+      .hero::after{display:none}
+      .hero-copy{margin-right:0}
+      .card{padding:17px;border-radius:17px}
+      .fields{grid-template-columns:1fr;gap:13px}
+      .buttons{display:grid;grid-template-columns:1fr}
+      button{width:100%}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
   </style>
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-  <header><div class="topbar"><a class="brand" href="/">OpenGuard Kids</a><span class="demo">CHẾ ĐỘ DEMO · DỮ LIỆU GIẢ</span></div></header>
+  <header><div class="topbar"><a class="brand" href="/">OpenGuard Kids</a><span class="demo">DEMO · DỮ LIỆU GIẢ</span></div></header>
   <main>
     <a class="back" href="/">← Quay lại bảng điều khiển</a>
-    <h1>Hạn mức sử dụng</h1>
-    <p class="muted">Thiết lập thời lượng tối đa mỗi ngày cho {{ child_name }}.</p>
-    <section class="card" aria-label="Thiết lập hạn mức demo">
+    <section class="hero">
+      <p class="eyebrow">THÓI QUEN SỬ DỤNG AN TOÀN</p>
+      <h1>Hạn mức sử dụng</h1>
+      <p class="hero-copy">Đặt thời lượng tối đa mỗi ngày cho <strong>{{ child_name }}</strong>.</p>
+    </section>
+    <section class="card" aria-labelledby="quota-heading">
+      <div class="card-head"><h2 id="quota-heading">Thời gian mỗi ngày</h2><p class="section-copy">Nhập số phút cho ngày thường và cuối tuần.</p></div>
       <form id="quota-form">
         <div class="fields">
-          <div><label for="weekday">Ngày thường</label><span class="hint">Thứ Hai đến thứ Sáu</span><input id="weekday" name="weekday_minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" required><p class="unit">phút mỗi ngày (0–1440)</p></div>
-          <div><label for="weekend">Cuối tuần</label><span class="hint">Thứ Bảy và Chủ nhật</span><input id="weekend" name="weekend_minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" required><p class="unit">phút mỗi ngày (0–1440)</p></div>
+          <div>
+            <label for="weekday">Ngày thường</label>
+            <span class="hint">Thứ Hai đến thứ Sáu</span>
+            <input id="weekday" name="weekday_minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" required>
+            <p class="unit">phút mỗi ngày · từ 0 đến 1440</p>
+          </div>
+          <div>
+            <label for="weekend">Cuối tuần</label>
+            <span class="hint">Thứ Bảy và Chủ nhật</span>
+            <input id="weekend" name="weekend_minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" required>
+            <p class="unit">phút mỗi ngày · từ 0 đến 1440</p>
+          </div>
         </div>
-        <p class="notice"><strong>Lưu ý:</strong> Đây là bản xem trước. Nút lưu chỉ giữ giá trị trong trình duyệt này; chưa gửi policy tới máy chủ và chưa cập nhật thiết bị.</p>
+        <p class="notice"><span class="notice-icon" aria-hidden="true">i</span><span><strong>Chỉ là bản xem thử.</strong> Giá trị được lưu trong trình duyệt này; không gửi chính sách lên máy chủ hoặc thiết bị.</span></p>
         <div class="buttons"><button class="save" type="submit">Lưu bản demo</button><button class="reset" id="reset" type="button">Khôi phục giá trị mẫu</button></div>
         <p id="save-status" role="status" aria-live="polite"></p>
       </form>
     </section>
-    <footer>Prototype TASK-057 · {{ child_name }} · Không có thay đổi nào được áp dụng lên thiết bị thật.</footer>
   </main>
+  <footer>Prototype TASK-057 · {{ child_name }} · Không có thay đổi nào được áp dụng lên thiết bị thật.</footer>
   <script>
     (() => {
-      const key = "openguard-task057-quota-demo-v1";
-      const form = document.getElementById("quota-form");
-      const weekday = document.getElementById("weekday");
-      const weekend = document.getElementById("weekend");
-      const status = document.getElementById("save-status");
-      const defaults = { weekday_minutes: 180, weekend_minutes: 240 };
-      const show = (values) => {
-        weekday.value = values.weekday_minutes;
-        weekend.value = values.weekend_minutes;
+      const key="openguard-task057-quota-demo-v1";
+      const form=document.getElementById("quota-form");
+      const weekday=document.getElementById("weekday");
+      const weekend=document.getElementById("weekend");
+      const status=document.getElementById("save-status");
+      const defaults={weekday_minutes:180,weekend_minutes:240};
+      const show=values=>{
+        weekday.value=values.weekday_minutes;
+        weekend.value=values.weekend_minutes;
       };
-      try {
-        const saved = JSON.parse(localStorage.getItem(key) || "null");
-        show(saved && Number.isInteger(saved.weekday_minutes) && Number.isInteger(saved.weekend_minutes) ? saved : defaults);
-      } catch (_) { show(defaults); }
-      form.addEventListener("submit", (event) => {
+      const setStatus=(text,error=false)=>{
+        status.textContent=text;
+        status.classList.toggle("error",error);
+      };
+
+      try{
+        const saved=JSON.parse(localStorage.getItem(key)||"null");
+        show(saved&&Number.isInteger(saved.weekday_minutes)&&Number.isInteger(saved.weekend_minutes)?saved:defaults);
+      }catch(_error){show(defaults);}
+
+      form.addEventListener("submit",event=>{
         event.preventDefault();
-        if (!form.reportValidity()) return;
-        const values = { weekday_minutes: Number(weekday.value), weekend_minutes: Number(weekend.value) };
-        try {
-          localStorage.setItem(key, JSON.stringify(values));
-          status.textContent = "Đã lưu trong trình duyệt này (demo). Chưa đồng bộ tới máy chủ hoặc thiết bị.";
-        } catch (_) {
-          status.textContent = "Trình duyệt không cho lưu dữ liệu cục bộ; giá trị chưa được lưu.";
+        if(!form.reportValidity())return;
+        const values={weekday_minutes:Number(weekday.value),weekend_minutes:Number(weekend.value)};
+        try{
+          localStorage.setItem(key,JSON.stringify(values));
+          setStatus("Đã lưu trong trình duyệt này (demo). Chưa đồng bộ tới máy chủ hoặc thiết bị.");
+        }catch(_error){
+          setStatus("Trình duyệt không cho lưu dữ liệu cục bộ; giá trị chưa được lưu.",true);
         }
       });
-      document.getElementById("reset").addEventListener("click", () => {
-        try { localStorage.removeItem(key); } catch (_) { /* demo state may be unavailable */ }
+
+      document.getElementById("reset").addEventListener("click",()=>{
+        try{localStorage.removeItem(key);}
+        catch(_error){setStatus("Không thể xóa giá trị đã lưu trong trình duyệt.",true);return;}
         show(defaults);
-        status.textContent = "Đã khôi phục giá trị mẫu trong biểu mẫu.";
+        setStatus("Đã khôi phục giá trị mẫu trong biểu mẫu.");
       });
     })();
   </script>

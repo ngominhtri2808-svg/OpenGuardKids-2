@@ -93,7 +93,9 @@ class IPRateLimitMiddleware:
             or path.startswith("/auth/")
             or path.startswith("/commands/")
             or path == "/events"
-            or path in {"/enroll", "/enroll/codes", "/heartbeat", "/policy"}
+            or path == "/reports/false-block"
+            or path.startswith("/requests/")
+            or path in {"/enroll", "/enroll/codes", "/heartbeat", "/policy", "/device/refresh"}
         )
         limit = self.auth_limit if is_auth else self.general_limit
         bucket = f"{ip_address}\x1f{'auth' if is_auth else 'general'}"
