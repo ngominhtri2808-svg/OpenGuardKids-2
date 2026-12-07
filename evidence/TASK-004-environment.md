@@ -24,7 +24,7 @@ Lệnh tái lập: `.\\.venv\\Scripts\\python.exe .\\scripts\\check_environment.
 
 - API khởi động trên Windows 11 và `GET /health` trả HTTP 200; xem `step-01-api-health.md`.
 - Các thư viện cần cho bước đầu import được trong `.venv`.
-- Windows 10 x64 chưa được kiểm tra. Chạy lệnh tái lập ở trên trên máy Windows 10 và lưu đầu ra bổ sung tại đây trước khi đóng TASK-004.
+- Ngày 08/12/2026, chủ dự án đã kiểm `scripts/check_environment.py` trong VM Windows 11 build 26300, Python 3.14.10: `Environment check: PASS`. Theo điều chỉnh phạm vi bản cá nhân trong `decisions/TASK-001-scope.md`, TASK-004 được đóng cho Windows 11. Windows 10 x64 chưa được kiểm tra và không được tuyên bố là tương thích.
 - Phiên bản thư viện được ghi tại thời điểm cài. Khi tái lập môi trường, dùng `python -m pip freeze` để tạo lockfile có phiên bản chính xác.
 
 

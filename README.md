@@ -2,6 +2,8 @@
 
 Bản thử nghiệm để học kiến trúc; chưa phải sản phẩm dùng để quản lý thiết bị thật. Có API, service Windows, giao diện khay và kho cục bộ minh họa; chưa giám sát hoạt động máy tính hay thực thi chính sách.
 
+Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài liệu nguồn yêu cầu thêm Windows 10 x64, nhưng chủ dự án đã loại hệ điều hành đó khỏi cổng hoàn thành bản cá nhân ngày 08/12/2026. Dự án chưa có bằng chứng tương thích Windows 10.
+
 ## Yêu cầu
 
 - CPython 3.11 trở lên trên Windows (bản cài từ python.org hoặc Microsoft Store). Tránh Python MSYS2/MinGW cho virtualenv này vì một số phụ thuộc cần wheel ABI Windows chuẩn.
@@ -63,7 +65,7 @@ Mở `http://127.0.0.1:8000/auth/login` trên chính máy tính để thử đă
 .\.venv\Scripts\python.exe .\scripts\check_environment.py
 ```
 
-Chạy lệnh này trên từng máy lab Windows 10/11 để ghi lại phiên bản hệ điều hành, Python, SQLite và trạng thái các thư viện.
+Chạy lệnh này trên máy lab Windows 11 để ghi lại phiên bản hệ điều hành, Python, SQLite và trạng thái các thư viện. Nếu sau này kiểm tương thích Windows 10, chạy lại và lưu bằng chứng riêng.
 
 ## Xác minh SQLite/WAL cho TASK-007
 
@@ -411,7 +413,7 @@ Xác minh logic bằng dữ liệu tổng hợp trong database tạm (script kh�
 
 Chạy .\.venv\Scripts\python.exe .\scripts\verify_task032_pairing_code.py
 
-Dashboard phụ huynh thật có nút **Ghép thiết bị lab**: tải consent versioned, yêu cầu xác nhận rõ ràng, gửi session + CSRF, rồi chỉ hiển thị mã 8 ký tự dùng một lần trong 10 phút. `app.policy_lab_agent --enroll` nhận mã bằng prompt ẩn và gọi `POST /enroll`; credential chỉ ở bộ nhớ trong lần chạy lab. Chủ dự án đã xác minh luồng portal → API → agent cùng máy qua loopback và chạy `scripts/verify_task032_http_csrf.py`: yêu cầu thiếu session nhận HTTP 401, thiếu CSRF trên phiên hợp lệ nhận HTTP 403. TASK-032 Done; bài ghép VM và tích hợp hai hệ điều hành nằm ở TASK-078.
+Dashboard phụ huynh thật có nút **Ghép thiết bị lab**: tải consent versioned, yêu cầu xác nhận rõ ràng, gửi session + CSRF, rồi chỉ hiển thị mã 8 ký tự dùng một lần trong 10 phút. `app.policy_lab_agent --enroll` nhận mã bằng prompt ẩn và gọi `POST /enroll`; credential chỉ ở bộ nhớ trong lần chạy lab. Chủ dự án đã xác minh luồng portal → API → agent cùng máy qua loopback và chạy `scripts/verify_task032_http_csrf.py`: yêu cầu thiếu session nhận HTTP 401, thiếu CSRF trên phiên hợp lệ nhận HTTP 403. TASK-032 Done; bài ghép VM và tích hợp Windows 11 của bản cá nhân nằm ở TASK-078.
 
 ## TASK-033 — Đăng ký agent
 
@@ -1019,7 +1021,7 @@ TASK-074/075 có năm fixture `doh-endpoint-01.example` đến `doh-endpoint-05.
 
 ## TASK-078 — Nghiệm thu luồng tích hợp
 
-Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Nhiều thành phần hiện chỉ có verifier trong tiến trình; TASK-078 yêu cầu lượt end-to-end trên Windows 10 và 11, ngưỡng 60 giây/5 giây, chống trùng và kiểm tra child đối chứng. TASK-078 còn In Progress; hiện có VM Windows 11, chưa có Windows 10. Bước đầu là nối VM với API host qua HTTPS: tạo certificate bằng `scripts/create_task078_lab_certificate.py`, chép phần công khai vào VM và kiểm `scripts/verify_task078_https_link.py`; chi tiết trong runbook. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
+Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Bản cá nhân được chủ dự án giới hạn nghiệm thu trên Windows 11 x64 ngày 08/12/2026; tài liệu gốc yêu cầu thêm Windows 10 nhưng dự án hiện không tuyên bố tương thích hệ điều hành đó. TASK-078 còn In Progress vì các luồng lệnh, thực thi luật offline, outbox và ca tổng hợp vẫn thiếu bằng chứng. VM Windows 11 đã ghép qua HTTPS, nhận policy và giữ cache khi ngắt mạng; sau khi nối lại đã nhận policy mới trong 15,26 giây. Ngưỡng nghiệm thu còn lại gồm 60 giây/5 giây, chống trùng và kiểm tra child đối chứng. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
 
 ## TASK-079 — Nghiệm thu bảo mật
 

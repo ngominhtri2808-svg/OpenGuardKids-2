@@ -176,17 +176,17 @@ Phụ thuộc: TASK-002. Người thực hiện: Người dùng (quyết định
 
 ### TASK-004 — Môi trường phát triển
 
-Mã yêu cầu: A01 | Nguồn: tr.1,3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: A01 | Nguồn: tr.1,3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành trong phạm vi bản cá nhân Windows 11; chưa chứng minh Windows 10).
 
 Thực hiện: Chuẩn bị Python 3.11+, FastAPI, Uvicorn, SQLite, SQLAlchemy, pywin32, psutil trên máy thử Windows 10 và 11 x64 (kiến trúc 64 bit).
 
 Lý do: Đáp ứng A01 và bảo đảm danh sách phiên bản và hướng dẫn cài có thể kiểm chứng độc lập. Đầu ra: Danh sách phiên bản và hướng dẫn cài.
 
-Kiểm thử: `scripts/check_environment.py` đạt trên Windows 11 Pro 10.0.26200; API `/health` trả HTTP 200. Chạy cùng script trên Windows 10 x64 và lưu kết quả để hoàn tất tương thích hai hệ điều hành.
+Kiểm thử: `scripts/check_environment.py` đạt trên Windows 11 Pro 10.0.26200 và VM Windows 11 build 26300; API `/health` trả HTTP 200. Windows 10 không thuộc cổng Done của bản cá nhân theo quyết định điều chỉnh phạm vi ngày 08/12/2026; chưa có bằng chứng tương thích Windows 10.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-001. Người thực hiện: Người dùng (chủ dự án; mô phỏng M1/M2/M3) | Bằng chứng: `evidence/TASK-004-environment.md`, `evidence/step-01-api-health.md`, `scripts/check_environment.py` | Ngày rà soát: 02/12/2026. Còn chờ chạy trên Windows 10 x64.
+Phụ thuộc: TASK-001. Người thực hiện: Người dùng (chủ dự án; mô phỏng M1/M2/M3) | Bằng chứng: `evidence/TASK-004-environment.md`, `evidence/step-01-api-health.md`, `scripts/check_environment.py`, `decisions/TASK-001-scope.md` | Ngày nghiệm thu phạm vi Windows 11: 08/12/2026.
 
 ### TASK-005 — Thiết kế thành phần
 
@@ -1226,7 +1226,7 @@ Phụ thuộc: TASK-043, TASK-044, TASK-045, TASK-046, TASK-047, TASK-048. Ngư�
 
 Mã yêu cầu: T05 | Nguồn: tr.2–7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: In Progress (đang thực hiện).
 
-Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, ghép đôi qua HTTPS, tải policy và giữ cache version 25 khi ngắt mạng VM đã được xác minh; sau nối mạng nhận version 26 trong 15,26 giây. Chưa có lượt tổng hợp đầy đủ trên Windows 10/11, kiểm thực thi luật offline và outbox/chống trùng; xem `decisions/TASK-078-integration-acceptance.md` và biên bản.
+Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, ghép đôi qua HTTPS, tải policy và giữ cache version 25 khi ngắt mạng VM đã được xác minh; sau nối mạng nhận version 26 trong 15,26 giây. Bản cá nhân chỉ nghiệm thu Windows 11 theo quyết định ngày 08/12/2026; chưa có lượt tổng hợp đầy đủ, kiểm thực thi luật offline và outbox/chống trùng; xem `decisions/TASK-078-integration-acceptance.md` và biên bản.
 
 Lý do: Đáp ứng T05 và bảo đảm biên bản tích hợp hai hệ điều hành có thể kiểm chứng độc lập. Đầu ra: Biên bản tích hợp hai hệ điều hành.
 
@@ -1234,7 +1234,7 @@ Kiểm thử: Đạt mốc 60 giây và dưới 5 giây, không trùng dữ li�
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-032, TASK-033, TASK-037, TASK-038, TASK-039, TASK-040, TASK-041, TASK-063, TASK-072, TASK-029. Người thực hiện: Codex (ma trận/runbook); Chủ dự án (lab Windows 10/11) | Bằng chứng: `decisions/TASK-078-integration-acceptance.md`, `evidence/TASK-078-integration-acceptance.md` | Ngày nghiệm thu: Chờ hai môi trường.
+Phụ thuộc: TASK-032, TASK-033, TASK-037, TASK-038, TASK-039, TASK-040, TASK-041, TASK-063, TASK-072, TASK-029. Người thực hiện: Codex (ma trận/runbook); Chủ dự án (lab Windows 11) | Bằng chứng: `decisions/TASK-078-integration-acceptance.md`, `evidence/TASK-078-integration-acceptance.md` | Ngày nghiệm thu: Chờ hoàn tất các ca Windows 11.
 
 ### TASK-079 — Nghiệm thu bảo mật
 
@@ -1662,7 +1662,7 @@ Lịch 7 tuần và phân công là đề xuất, không phải cam kết thời
 
 ☐ Tất cả yêu cầu bắt buộc đã đạt, không còn lỗi chặn nghiệm thu; mục tùy chọn chưa làm được ghi rõ.
 
-☐ Bộ thử Windows 10/11 và bằng chứng có thể tái hiện; không dùng trẻ thật hay máy không được phép.
+☐ Bộ thử Windows 11 và bằng chứng có thể tái hiện cho bản cá nhân; tài liệu nguồn gốc yêu cầu thêm Windows 10, chưa được chứng minh; không dùng trẻ thật hay máy không được phép.
 
 ☐ Đủ các mốc quota, lịch 5 giây, sai số 30 giây/giờ, cảnh báo 10/5/1, ân hạn 60 giây, lùi đồng hồ 3 giờ.
 

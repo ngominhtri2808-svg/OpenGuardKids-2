@@ -23,3 +23,7 @@ Theo xác nhận của người dùng ngày 02/12/2026, giữ mô hình 3 ngư�
 ## Kết quả rà soát
 
 Người dùng đã xác nhận giữ dự án ở quy mô 3 người và là người quyết định cuối cùng, đồng thời tự thực hiện ba vai trò mô phỏng để học. Phạm vi nền tảng, thời lượng và bàn giao theo nguồn được giữ nguyên. TASK-001 hoàn thành cho kế hoạch học hiện tại; nếu sau này có nhóm thật, thay vai trò M1/M2/M3 bằng phân công thực tế mà không cần đổi phạm vi.
+
+## Điều chỉnh phạm vi bản cá nhân ngày 08/12/2026
+
+Chủ dự án quyết định nghiệm thu và hoàn thiện **bản cá nhân trên Windows 11 x64**. Windows 10 được loại khỏi phạm vi hoàn thành hiện tại, không còn là điều kiện Done của TASK-004 hoặc TASK-078. Các dòng “Windows 10/11” ở phần trích yêu cầu nguồn vẫn được giữ để đối chiếu; bản cá nhân không được mô tả là đã chứng minh tương thích Windows 10. Nếu dùng kết quả cho đồ án theo nguyên văn nguồn, cần bổ sung lượt Windows 10 và ghi thành một đợt nghiệm thu riêng.
