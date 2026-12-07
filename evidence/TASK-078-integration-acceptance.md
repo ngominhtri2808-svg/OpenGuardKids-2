@@ -4,6 +4,7 @@
 - Người lập ma trận: Codex.
 - Người kiểm tra lab: Chờ chủ dự án.
 - Môi trường: VM Windows 11 đã được chủ dự án tạo và chạy Python 3.14.10/kiểm tra môi trường PASS trong lượt lab trước; chủ dự án xác nhận ngày 08/12/2026 chưa có VM Windows 10.
+- Quyết định của chủ dự án ngày 08/12/2026: tiếp tục hoàn thiện lượt Windows 11 trước, dành lượt Windows 10 cho giai đoạn sau; giữ nguyên điều kiện nghiệm thu hai hệ điều hành.
 - Mạng Hyper-V Default Switch ngày 08/12/2026: IPv4 máy chính `172.24.80.1`; IPv4 VM Windows 11 `172.24.94.104`, subnet mask `255.255.240.0`, gateway `172.24.80.1`. Đây là IP riêng của lab và có thể thay đổi khi Hyper-V tạo lại mạng.
 
 ## Ma trận trạng thái hiện tại

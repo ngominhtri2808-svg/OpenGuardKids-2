@@ -1,6 +1,6 @@
 # Quyết định TASK-078 — Nghiệm thu luồng tích hợp
 
-- Trạng thái: Ma trận nghiệm thu và runbook đã lập; chưa chạy bài tích hợp tổng hợp.
+- Trạng thái: Ma trận nghiệm thu và runbook đã lập; lượt Windows 11 đang thực hiện, Windows 10 được xếp chạy sau theo quyết định của chủ dự án ngày 08/12/2026.
 - Phạm vi nguồn: ghép đôi, thay policy, lệnh/ACK, ngoại tuyến và khôi phục mạng, yêu cầu phụ huynh, xóa dữ liệu; nghiệm thu trên Windows 10 và Windows 11.
 - Người quyết định cuối cùng: Chủ dự án.
 
@@ -22,7 +22,7 @@ Verifier database tạm/ASGI trong cùng tiến trình là bằng chứng logic 
 
 ## Kế hoạch chạy
 
-Chạy toàn bộ các ca trên một môi trường Windows 11 và một Windows 10 riêng; dùng parent/child/device thử. Lưu OS build, Python, phiên bản code, thời gian bắt đầu/kết thúc, policy version, mã tương quan, HTTP/WebSocket status, ACK, hàng outbox trước/sau, và xác nhận child đối chứng còn nguyên. Không lưu token/code/mật khẩu vào ảnh hoặc biên bản.
+Hoàn tất lượt Windows 11 trước, sau đó chạy lại các ca trên một môi trường Windows 10 riêng; dùng parent/child/device thử. Việc hoãn Windows 10 không hạ tiêu chí Done của TASK-078. Lưu OS build, Python, phiên bản code, thời gian bắt đầu/kết thúc, policy version, mã tương quan, HTTP/WebSocket status, ACK, hàng outbox trước/sau, và xác nhận child đối chứng còn nguyên. Không lưu token/code/mật khẩu vào ảnh hoặc biên bản.
 
 ### Chuẩn bị kết nối VM Windows 11 (08/12/2026)
 
@@ -37,6 +37,8 @@ Máy chính giữ API/database/khóa ký; VM chạy client. VM phải dùng HTTP
 Sau khi agent VM nhận policy ban đầu, `scripts/inspect_task078_policy_cache.py --expect-version <N>` đọc cache chỉ đọc trong một tiến trình riêng. Để đo INT-02, chạy `scripts/wait_task078_policy_version.py --after-version <N> --expect-weekend <GIÁ_TRỊ_MỚI>` trong VM ngay trước khi bấm Lưu trên portal. Bộ đo dùng `time.monotonic()`, bắt đầu **trước** thao tác Lưu, nên số giây in ra là cận trên của độ trễ đồng bộ; dưới 60 giây là đạt mốc. Nếu người thao tác chờ quá lâu trước khi bấm Lưu, chạy lại với một thay đổi policy mới và ghi rõ lần thử.
 
 Runner policy hiện chỉ tải/kiểm chữ ký/cache policy và xử lý tombstone xóa. Nó chưa là consumer WebSocket/heartbeat/outbox đầy đủ và tray vẫn hiển thị timer demo. Vì vậy không được đánh dấu INT-03/04 hay toàn TASK-078 PASS chỉ từ việc enroll và tải policy. Các nối chức năng này là việc triển khai tiếp theo trước nghiệm thu tích hợp. Windows 10 VM cũng chưa có.
+
+Lượt Windows 11 đã kiểm thực tế ngắt riêng card mạng VM, giữ cache version 25 khi máy chủ lên version 26, rồi tải version 26 trong 15,26 giây sau khi bắt đầu theo dõi trước lúc nối mạng. Đây là phần policy của INT-04; còn phải xác minh thực thi luật offline và outbox không trùng. Tiếp tục các phần còn thiếu của Windows 11 trước khi dựng VM Windows 10.
 
 Thứ tự khuyến nghị: INT-01 → INT-02 → INT-03 → INT-04 → INT-05 → INT-06 → INT-07. INT-06 chạy cuối vì xóa child thử. INT-04 dùng mất mạng client/lab có thể hoàn nguyên; không tắt Internet của máy làm việc chính nếu nó đang phục vụ việc khác.
 
