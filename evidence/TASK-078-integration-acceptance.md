@@ -4,14 +4,14 @@
 - Người lập ma trận: Codex.
 - Người kiểm tra lab: Chờ chủ dự án.
 - Môi trường: VM Windows 11 đã được chủ dự án tạo và chạy Python 3.14.10/kiểm tra môi trường PASS trong lượt lab trước; chủ dự án xác nhận ngày 08/12/2026 chưa có VM Windows 10.
-- Mạng Hyper-V Default Switch ngày 08/12/2026: IPv4 máy chính `172.24.80.1`; IPv4 VM Windows 11 `172.24.94.104`, subnet mask `255.255.240.0`, gateway `172.24.80.1`. Đây là IP riêng của lab và có thể thay đổi khi Hyper-V tạo lại mạng. Chưa xác minh HTTPS hoặc enrollment qua cặp IP này.
+- Mạng Hyper-V Default Switch ngày 08/12/2026: IPv4 máy chính `172.24.80.1`; IPv4 VM Windows 11 `172.24.94.104`, subnet mask `255.255.240.0`, gateway `172.24.80.1`. Đây là IP riêng của lab và có thể thay đổi khi Hyper-V tạo lại mạng.
 
 ## Ma trận trạng thái hiện tại
 
 | Ca | Trạng thái hồ sơ hiện tại | Còn cần cho TASK-078 |
 | --- | --- | --- |
-| INT-01 Ghép đôi/enrollment | TASK-032 Done: consent, session/CSRF và agent lab cùng máy qua HTTP loopback PASS; TASK-033 logic PASS | Xác minh ghép VM qua mạng và luồng tích hợp trên Win10/Win11 |
-| INT-02 Policy | TASK-037 verifier PASS; TASK-057 có xác nhận policy version cập nhật ngoài lab | Ghi một lượt tương quan end-to-end và cache/restart trên mỗi OS |
+| INT-01 Ghép đôi/enrollment | VM Windows 11 đã nhận code từ portal, enroll qua HTTPS và nhận policy đúng child; TASK-032/033 logic PASS | Kiểm replay code, tray/status scope và lặp lại trên Windows 10 |
+| INT-02 Policy | VM Windows 11 đã tải và xác minh policy version 23; TASK-037 verifier PASS | Đổi policy mới, đo dưới 60 giây, kiểm cache/restart và lặp lại trên Windows 10 |
 | INT-03 Lệnh | TASK-038 verifier logic PASS | Ghi thời gian thực từ lệnh tới nhận/ACK trên socket/client; không coi command queued là timer đã áp dụng |
 | INT-04 Offline/recovery | TASK-039/040/041 verifier mô phỏng PASS | Thử ngắt/kết nối mạng ở lab; kiểm version, outbox và chống trùng |
 | INT-05 Yêu cầu | TASK-063 lab đã xác nhận 4 trạng thái, tray và portal reload; biên bản hiện Done | Ghi lại/tái lập request/decision/ACK trong lượt tích hợp trên Win10/Win11 |
@@ -24,4 +24,6 @@ Không chạy thao tác xóa trên child hiện có của gia đình. Tạo hồ
 
 ## Kết quả thực tế
 
-Chưa chạy toàn bộ bài tích hợp TASK-078. Ngày 08/12/2026 đã tạo chứng chỉ HTTPS cho `172.24.80.1`, xác minh bằng OpenSSL `-verify_ip` PASS, khởi chạy API HTTPS trên giao diện Hyper-V port 8443 và chạy `scripts/verify_task078_https_link.py` trên máy chính: TLSv1.3, certificate/hostname PASS, `/health` HTTP 200 PASS. Sau khi bật Guest Service Interface và chép certificate công khai, chủ dự án chạy cùng verifier **trong VM Windows 11**: TLSv1.3 certificate/hostname PASS, `/health` HTTP 200 PASS, Windows 11 build 26300, Python 3.14.10. Đây là mốc kết nối an toàn, chưa phải INT-01 enrollment hoặc INT-02 policy. Máy chính vẫn trả `/health` HTTP 200 trên loopback port 8000; public policy trust file được xuất lại và trùng hash với file đã có. Chưa có kết quả INT-01…07 đầy đủ hoặc Windows 10. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.
+Chưa chạy toàn bộ bài tích hợp TASK-078. Ngày 08/12/2026 đã tạo chứng chỉ HTTPS cho `172.24.80.1`, xác minh bằng OpenSSL `-verify_ip` PASS, khởi chạy API HTTPS trên giao diện Hyper-V port 8443 và chạy `scripts/verify_task078_https_link.py` trên máy chính: TLSv1.3, certificate/hostname PASS, `/health` HTTP 200 PASS. Sau khi bật Guest Service Interface và chép certificate công khai, chủ dự án chạy cùng verifier **trong VM Windows 11**: TLSv1.3 certificate/hostname PASS, `/health` HTTP 200 PASS, Windows 11 build 26300, Python 3.14.10. Máy chính vẫn trả `/health` HTTP 200 trên loopback port 8000; public policy trust file được xuất lại và trùng hash với file đã có. Chưa có kết quả INT-01…07 đầy đủ hoặc Windows 10. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.
+
+Sau đó chủ dự án chép public policy trust file vào VM, đặt HTTPS API URL, CA file và trust file, rồi chạy `app.policy_lab_agent --enroll` trong VM. Agent báo `Device enrolled`, polling mỗi 5 giây, `Applied policy version 23` với hạn mức 90/200 phút và `Policy version 23 is current; signature verified.` Không lưu mã ghép đôi hoặc credential. Đây là bằng chứng INT-01 ghép qua mạng và INT-02 tải policy ban đầu trên Windows 11; chưa kiểm replay code, thay policy/độ trễ, cache sau restart, tray liên kết, Windows 10 hoặc các ca INT-03…07.
