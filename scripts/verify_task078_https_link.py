@@ -43,7 +43,7 @@ def main() -> None:
             raise RuntimeError(f"API health check failed (HTTP {response.status})")
     print("Authenticated HTTPS /health (HTTP 200): PASS")
     print(f"Client OS: {platform.platform()}; Python: {platform.python_version()}")
-    print("TASK-078 VM-to-API HTTPS link: PASS (no enrollment or policy change)")
+    print("TASK-078 HTTPS link: PASS (no enrollment or policy change)")
 
 
 if __name__ == "__main__":

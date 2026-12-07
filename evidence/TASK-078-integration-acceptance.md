@@ -4,6 +4,7 @@
 - Người lập ma trận: Codex.
 - Người kiểm tra lab: Chờ chủ dự án.
 - Môi trường: VM Windows 11 đã được chủ dự án tạo và chạy Python 3.14.10/kiểm tra môi trường PASS trong lượt lab trước; chủ dự án xác nhận ngày 08/12/2026 chưa có VM Windows 10.
+- Mạng Hyper-V Default Switch ngày 08/12/2026: IPv4 máy chính `172.24.80.1`; IPv4 VM Windows 11 `172.24.94.104`, subnet mask `255.255.240.0`, gateway `172.24.80.1`. Đây là IP riêng của lab và có thể thay đổi khi Hyper-V tạo lại mạng. Chưa xác minh HTTPS hoặc enrollment qua cặp IP này.
 
 ## Ma trận trạng thái hiện tại
 
@@ -23,4 +24,4 @@ Không chạy thao tác xóa trên child hiện có của gia đình. Tạo hồ
 
 ## Kết quả thực tế
 
-Chưa chạy bài tích hợp TASK-078. Ngày 08/12/2026 đã chuẩn bị HTTPS certificate generator, client CA verification và kiểm tra VM-to-API `/health`; chưa chạy bài kết nối VM và chưa có kết quả INT-01…07 trên hai OS. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.
+Chưa chạy bài tích hợp TASK-078. Ngày 08/12/2026 đã tạo chứng chỉ HTTPS cho `172.24.80.1`, xác minh bằng OpenSSL `-verify_ip` PASS, khởi chạy API HTTPS trên giao diện Hyper-V port 8443 và chạy `scripts/verify_task078_https_link.py` **trên máy chính**: TLSv1.3, certificate/hostname PASS, `/health` HTTP 200 PASS (Windows 11 build 26300, Python 3.14.10). Chưa chạy bài kết nối từ VM và chưa có kết quả INT-01…07 trên hai OS. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.
