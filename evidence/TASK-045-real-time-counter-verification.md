@@ -35,6 +35,12 @@ RuntimeError: Live one-hour counter error exceeded 30 seconds: 973.1
 
 **Kết quả: FAIL; TASK-045 vẫn In Progress.** Ảnh người dùng cung cấp cho thấy kết quả console, nhưng chưa có số cuối của stopwatch độc lập hoặc ghi chép thời điểm khóa/mở khóa và mức tương tác thực tế trong hai pha dùng máy. Vì vậy chưa thể quy lỗi cho bộ đếm hay thao tác lab. Nếu VM không nhận input liên tục trong các pha 0–15 và 30–60, bộ đếm sẽ dừng sau 5 phút idle; script hiện chỉ in tổng cuối, chưa cho biết pha nào mất thời gian. Cần chẩn đoán tín hiệu khóa/idle trong VM trước khi chạy lại bài 60 phút. Không dùng kết quả này để đánh dấu Done.
 
+## Lượt đo lại ngày 07/12/2026
+
+Chủ dự án chạy lại `--live-hour` trên VM. Console báo `Counter active time: 1195.9 seconds`, `Absolute error: 1804.1 seconds` và `RuntimeError: Live one-hour counter error exceeded 30 seconds: 1804.1`. **FAIL lần hai; TASK-045 vẫn In Progress.** Chưa có số cuối stopwatch hoặc quan sát từng pha, nên chưa kết luận nguyên nhân. Phép lấy mẫu riêng sau lượt đầu báo `workstation_locked: False`, `idle_seconds: 0.109` tại thời điểm đang thao tác; mẫu tức thời đó không giải thích được cả giờ trước.
+
+Đã bổ sung `--probe-seconds 60` để in tín hiệu khóa/idle và thời gian được tính mỗi 10 giây khi di chuột trong VM. Lệnh này chỉ để chẩn đoán, không thay thế nghiệm thu 60 phút. Bài `--live-hour` cũng in tổng theo từng pha sau khi hoàn tất để thấy pha nào hụt thời gian. Chưa chạy probe trên VM của chủ dự án.
+
 ## Giới hạn
 
 Bộ đếm chưa được nối với Windows Service hoặc bộ khóa thực; script phải chạy trong phiên Windows người dùng để đọc input age và input desktop. Không ghi nội dung phím gõ hay dữ liệu cá nhân.

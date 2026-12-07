@@ -125,17 +125,25 @@ def verify_live_hour() -> None:
     start = time.monotonic()
     next_sample = start
     next_phase_report = 15 * 60
+    phase_names = ("0-15", "15-20", "20-30", "30-60")
+    phase_totals = {name: 0.0 for name in phase_names}
+    phase_locked_samples = {name: 0 for name in phase_names}
+    phase_idle_samples = {name: 0 for name in phase_names}
     while True:
         now = time.monotonic()
         elapsed = now - start
         if elapsed >= 3600:
             break
         signals = source.sample()
-        counter.sample(
+        sample = counter.sample(
             monotonic_now=now,
             workstation_locked=bool(signals["workstation_locked"]),
             idle_seconds=float(signals["idle_seconds"]),
         )
+        phase = phase_names[0 if elapsed < 900 else 1 if elapsed < 1200 else 2 if elapsed < 1800 else 3]
+        phase_totals[phase] += float(sample["counted_delta_seconds"])
+        phase_locked_samples[phase] += int(bool(signals["workstation_locked"]))
+        phase_idle_samples[phase] += int(float(signals["idle_seconds"]) > IDLE_TIMEOUT_SECONDS)
         if elapsed >= next_phase_report:
             if next_phase_report == 15 * 60:
                 print("Mốc 15 phút: hãy khóa máy trong 5 phút.")
@@ -157,8 +165,56 @@ def verify_live_hour() -> None:
     print(f"Expected active time: {independently_expected_active} seconds")
     print(f"Counter active time: {measured:.1f} seconds")
     print(f"Absolute error: {error:.1f} seconds")
+    for phase in phase_names:
+        print(
+            f"Phase {phase} min: counted={phase_totals[phase]:.1f}s; "
+            f"locked_samples={phase_locked_samples[phase]}; "
+            f"long_idle_samples={phase_idle_samples[phase]}"
+        )
     require(error <= 30, f"Live one-hour counter error exceeded 30 seconds: {error:.1f}")
     print("TASK-045 live one-hour verification: PASS")
+
+
+def verify_activity_probe(seconds: int) -> None:
+    if sys.platform != "win32":
+        raise RuntimeError("--probe-seconds requires an interactive Windows session")
+    from app.windows_activity import WindowsActivitySource
+
+    print(f"Kiểm tra tín hiệu Windows trong {seconds} giây. Di chuột trong VM mỗi 5–10 giây.")
+    print("Giữ VM mở khóa; lệnh này không phải bài nghiệm thu 60 phút.")
+    source = WindowsActivitySource()
+    counter = UsageCounter()
+    start = time.monotonic()
+    next_sample = start
+    next_report = start
+    locked_samples = 0
+    long_idle_samples = 0
+    while True:
+        now = time.monotonic()
+        if now - start >= seconds:
+            break
+        signals = source.sample()
+        sample = counter.sample(
+            monotonic_now=now,
+            workstation_locked=bool(signals["workstation_locked"]),
+            idle_seconds=float(signals["idle_seconds"]),
+        )
+        locked_samples += int(bool(signals["workstation_locked"]))
+        long_idle_samples += int(float(signals["idle_seconds"]) > IDLE_TIMEOUT_SECONDS)
+        if now >= next_report:
+            print(
+                f"t={now - start:.0f}s locked={signals['workstation_locked']} "
+                f"idle={float(signals['idle_seconds']):.1f}s "
+                f"counted={float(sample['total_active_seconds']):.1f}s",
+                flush=True,
+            )
+            next_report = now + 10
+        next_sample += USAGE_SAMPLE_INTERVAL_SECONDS
+        time.sleep(min(max(0.0, next_sample - time.monotonic()), max(0.0, seconds - (time.monotonic() - start))))
+    print(
+        f"Probe complete: counted={counter.total_active_seconds:.1f}s; "
+        f"locked_samples={locked_samples}; long_idle_samples={long_idle_samples}"
+    )
 
 
 def main() -> None:
@@ -168,7 +224,18 @@ def main() -> None:
         action="store_true",
         help="run the one-hour Windows lab check with locked and idle intervals",
     )
+    parser.add_argument(
+        "--probe-seconds",
+        type=int,
+        metavar="N",
+        help="print Windows lock/idle signals for N seconds without running the one-hour acceptance test",
+    )
     args = parser.parse_args()
+    if args.probe_seconds is not None:
+        if args.live_hour or not 1 <= args.probe_seconds <= 300:
+            parser.error("--probe-seconds requires 1..300 and cannot be combined with --live-hour")
+        verify_activity_probe(args.probe_seconds)
+        return
     if args.live_hour:
         verify_live_hour()
     else:

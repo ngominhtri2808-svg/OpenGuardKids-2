@@ -26,6 +26,7 @@ Ngày ghi: 06/12/2026. Dùng file này để tiếp tục lab và ghi kết qu�
 - VM đã `git pull` tới commit `2245ebe`. Mã mới tự chuẩn bị DLL runtime và đường dẫn import cho service khi `install`/`update`. Hai bước đó đã được áp dụng thủ công trước khi pull ở VM hiện tại.
 - Service/tray hiện chỉ cho thấy vòng đời và timer demo. Chưa nối bộ đếm sử dụng, chặn tiến trình hay DNS Windows thành cơ chế thực thi trên máy trẻ.
 - Ngày 07/12/2026, bài `TASK-045 --live-hour` đầu tiên trên VM **FAIL**: 2026,9 giây được tính so với 3000 giây dự kiến, sai số 973,1 giây. Chưa rõ VM nhận được bao nhiêu thao tác trong các pha dùng máy và chưa có số stopwatch cuối. Trước khi chạy lại 60 phút, chẩn đoán tín hiệu idle/khóa; xem `evidence/TASK-045-real-time-counter-verification.md`.
+- Lượt `--live-hour` thứ hai ngày 07/12/2026 cũng **FAIL**: 1195,9 giây, sai số 1804,1 giây. Không chạy lại 60 phút ngay. Sau khi `git pull` bản có `--probe-seconds`, dùng probe 60 giây để kiểm tra tín hiệu idle/khóa và thời gian tính được khi di chuột trong VM.
 
 ## 3. Mở lại lab sau checkpoint hoặc sau khi tắt VM
 
@@ -105,6 +106,14 @@ Lệnh riêng cho bài đo 1 giờ, chạy trong **PowerShell thường của VM
 Set-Location "$env:USERPROFILE\OpenGuardKids"
 .\.venv\Scripts\python.exe .\scripts\verify_task045_usage_counter.py --live-hour
 ```
+
+Lệnh chẩn đoán nhanh trước khi đo lại, chạy trong **PowerShell thường của VM** sau khi cập nhật mã, rồi di chuột trong VM mỗi 5–10 giây:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\verify_task045_usage_counter.py --probe-seconds 60
+```
+
+Probe in `locked`, `idle`, `counted` mỗi 10 giây và tổng cuối. Đây không phải bài nghiệm thu 60 phút. Nếu VM mở khóa và được thao tác đều, `locked=False`, `idle` thường dưới 10 giây và `counted` tăng gần 60 giây. Nếu không như vậy, xử lý tín hiệu VM trước khi đo một giờ nữa.
 
 **Còn chờ tray dưới tài khoản trẻ:** `OpenGuardLab` đã đăng nhập và PASS phép thử không ghi được database; mã nguồn hiện nằm trong profile `ngomi`. Không nới ACL của kho ProgramData để chữa lỗi truy cập mã nguồn. Trước khi thử tray dưới tài khoản trẻ, cần cách cài đặt chung mà tài khoản Standard user đọc/chạy được; sau đó chạy `scripts/verify_task030_acl.ps1` dưới tài khoản trẻ và giữ nguyên giới hạn ghi database/token.
 
