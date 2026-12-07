@@ -3,7 +3,7 @@
 - Trạng thái: In Progress — runbook đã lập; chưa có lần chạy tổng hợp Windows 10/11.
 - Người lập ma trận: Codex.
 - Người kiểm tra lab: Chờ chủ dự án.
-- Môi trường: Windows 11 có bằng chứng thành phần; chưa có bằng chứng Windows 10 trong workspace.
+- Môi trường: VM Windows 11 đã được chủ dự án tạo và chạy Python 3.14.10/kiểm tra môi trường PASS trong lượt lab trước; chủ dự án xác nhận ngày 08/12/2026 chưa có VM Windows 10.
 
 ## Ma trận trạng thái hiện tại
 
@@ -23,4 +23,4 @@ Không chạy thao tác xóa trên child hiện có của gia đình. Tạo hồ
 
 ## Kết quả thực tế
 
-Chưa chạy bài tích hợp TASK-078. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.
+Chưa chạy bài tích hợp TASK-078. Ngày 08/12/2026 đã chuẩn bị HTTPS certificate generator, client CA verification và kiểm tra VM-to-API `/health`; chưa chạy bài kết nối VM và chưa có kết quả INT-01…07 trên hai OS. Runbook và tiêu chí chi tiết tại `decisions/TASK-078-integration-acceptance.md`. Ghi ngày, Windows build/Python, từng kết quả, độ trễ đo, lỗi và lần kiểm tra lại sau khi chủ dự án chạy lab.

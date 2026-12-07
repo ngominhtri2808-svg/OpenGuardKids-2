@@ -1019,7 +1019,7 @@ TASK-074/075 có năm fixture `doh-endpoint-01.example` đến `doh-endpoint-05.
 
 ## TASK-078 — Nghiệm thu luồng tích hợp
 
-Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Nhiều thành phần hiện chỉ có verifier trong tiến trình; TASK-078 yêu cầu lượt end-to-end trên Windows 10 và 11, ngưỡng 60 giây/5 giây, chống trùng và kiểm tra child đối chứng. TASK-078 còn In Progress; chưa có lượt tổng hợp hai OS. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
+Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Nhiều thành phần hiện chỉ có verifier trong tiến trình; TASK-078 yêu cầu lượt end-to-end trên Windows 10 và 11, ngưỡng 60 giây/5 giây, chống trùng và kiểm tra child đối chứng. TASK-078 còn In Progress; hiện có VM Windows 11, chưa có Windows 10. Bước đầu là nối VM với API host qua HTTPS: tạo certificate bằng `scripts/create_task078_lab_certificate.py`, chép phần công khai vào VM và kiểm `scripts/verify_task078_https_link.py`; chi tiết trong runbook. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
 
 ## TASK-079 — Nghiệm thu bảo mật
 

@@ -10,6 +10,7 @@ import base64
 import getpass
 import json
 import os
+import ssl
 import sys
 import time
 import argparse
@@ -37,6 +38,16 @@ def _required_environment(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing required environment variable: {name}")
     return value
+
+
+def _open_api(request: Request, *, timeout: float = 10):
+    """Open a lab API request with normal TLS and optional specific lab trust."""
+    if urlsplit(request.full_url).scheme != "https":
+        return urlopen(request, timeout=timeout)
+    ca_file = os.environ.get("OPENGUARD_LAB_AGENT_CA_FILE", "").strip()
+    context = ssl.create_default_context(cafile=ca_file or None)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return urlopen(request, timeout=timeout, context=context)
 
 
 def _trust_file() -> Path:
@@ -84,7 +95,7 @@ def _fetcher(base_url: str, token: str):
             method="GET",
         )
         try:
-            with urlopen(request, timeout=10) as response:
+            with _open_api(request) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             if exc.code == 304:
@@ -100,7 +111,7 @@ def _pending_deletion(base_url: str, token: str) -> dict[str, str] | None:
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         method="GET",
     )
-    with urlopen(request, timeout=10) as response:
+    with _open_api(request) as response:
         result = json.loads(response.read().decode("utf-8"))
     if not isinstance(result, dict) or result.get("wipe_required") is not True:
         return None
@@ -117,7 +128,7 @@ def _sync_reward_tasks(base_url: str, token: str, child_id: str, store: LocalSta
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         method="GET",
     )
-    with urlopen(request, timeout=10) as response:
+    with _open_api(request) as response:
         rows = json.loads(response.read().decode("utf-8"))
     if not isinstance(rows, list):
         raise ValueError("Reward-task response is invalid")
@@ -143,7 +154,7 @@ def _submit_reward_task(base_url: str, token: str, task_id: str) -> None:
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urlopen(request, timeout=10) as response:
+    with _open_api(request) as response:
         result = json.loads(response.read().decode("utf-8"))
     if not isinstance(result, dict) or result.get("status") != "submitted":
         raise ValueError("Reward task submission response is invalid")
@@ -157,7 +168,7 @@ def _acknowledge_deletion(base_url: str, token: str, deletion_id: str) -> None:
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         method="POST",
     )
-    with urlopen(request, timeout=10) as _response:
+    with _open_api(request) as _response:
         return
 
 
@@ -174,7 +185,7 @@ def _enroll(base_url: str) -> tuple[str, str, str]:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=10) as response:
+        with _open_api(request) as response:
             enrolled = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         try:

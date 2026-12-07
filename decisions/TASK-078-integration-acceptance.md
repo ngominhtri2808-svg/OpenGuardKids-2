@@ -24,6 +24,18 @@ Verifier database tạm/ASGI trong cùng tiến trình là bằng chứng logic 
 
 Chạy toàn bộ các ca trên một môi trường Windows 11 và một Windows 10 riêng; dùng parent/child/device thử. Lưu OS build, Python, phiên bản code, thời gian bắt đầu/kết thúc, policy version, mã tương quan, HTTP/WebSocket status, ACK, hàng outbox trước/sau, và xác nhận child đối chứng còn nguyên. Không lưu token/code/mật khẩu vào ảnh hoặc biên bản.
 
+### Chuẩn bị kết nối VM Windows 11 (08/12/2026)
+
+Máy chính giữ API/database/khóa ký; VM chạy client. VM phải dùng HTTPS với chứng chỉ có SAN là IP máy chính trên mạng Hyper-V. Không dùng `http://<IP>` và không tắt kiểm tra chứng chỉ. `scripts/create_task078_lab_certificate.py` tạo cặp PEM 7 ngày trong `.local-certs/task078`; chỉ chép `server-cert.pem` sang VM, giữ `server-key.pem` ở máy chính. `app.policy_lab_agent` nhận `OPENGUARD_LAB_AGENT_CA_FILE` và vẫn xác minh hostname/IP cùng chuỗi tin cậy. `scripts/verify_task078_https_link.py` xác minh TLS, chứng chỉ, hostname và `/health` trước khi tạo mã ghép đôi.
+
+1. Trên máy chính, xác định IP `vEthernet (Default Switch)` bằng `Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias 'vEthernet (Default Switch)'`. Trong VM, chạy `ipconfig` để lấy IPv4 của VM. Ghi cả hai IP vào biên bản, không dùng IP Wi-Fi nếu VM dùng Default Switch.
+2. Trên máy chính, dừng API loopback cũ, nạp **chính các khóa lab cũ** rồi tạo certificate bằng `python scripts/create_task078_lab_certificate.py --host-ip <HOST_VM_SWITCH_IP>`. Chạy `python scripts/run_https.py --cert .local-certs/task078/server-cert.pem --key .local-certs/task078/server-key.pem --host <HOST_VM_SWITCH_IP> --port 8443`. Không tạo lại khóa dữ liệu hoặc khóa ký policy.
+3. Chỉ mở Windows Firewall TCP 8443 cho IP của VM thử. Chép **certificate công khai** và policy public trust file sang VM; không chép private key, SQLite server hoặc token. Có thể dùng Hyper-V Guest Service Interface/`Copy-VMFile` hoặc chia sẻ file được kiểm soát.
+4. Trong VM, cập nhật mã từ GitHub và chạy `python scripts/verify_task078_https_link.py --api-url https://<HOST_VM_SWITCH_IP>:8443 --cert <PATH_TO_SERVER_CERT_PEM>`. Phải có hai dòng PASS trước khi thử enrollment. Đặt `OPENGUARD_LAB_AGENT_API_URL` đúng HTTPS URL và `OPENGUARD_LAB_AGENT_CA_FILE` đúng certificate đã chép. Policy trust file là khóa Ed25519 công khai riêng, đặt bằng `OPENGUARD_LAB_AGENT_TRUST_FILE` nếu không dùng đường dẫn mặc định.
+5. Trên máy chính, mở portal qua HTTPS cùng API và tạo code cho **hồ sơ lab mới**. Trong VM, chạy `python -m app.policy_lab_agent --enroll`; nhập mã ẩn. Ghi device/child scope và policy version mà không ghi code/token. Sau đó mới chạy từng ca INT-02…07, dùng đồng hồ độc lập cho mốc thời gian.
+
+Runner policy hiện chỉ tải/kiểm chữ ký/cache policy và xử lý tombstone xóa. Nó chưa là consumer WebSocket/heartbeat/outbox đầy đủ và tray vẫn hiển thị timer demo. Vì vậy không được đánh dấu INT-03/04 hay toàn TASK-078 PASS chỉ từ việc enroll và tải policy. Các nối chức năng này là việc triển khai tiếp theo trước nghiệm thu tích hợp. Windows 10 VM cũng chưa có.
+
 Thứ tự khuyến nghị: INT-01 → INT-02 → INT-03 → INT-04 → INT-05 → INT-06 → INT-07. INT-06 chạy cuối vì xóa child thử. INT-04 dùng mất mạng client/lab có thể hoàn nguyên; không tắt Internet của máy làm việc chính nếu nó đang phục vụ việc khác.
 
 ## Điều kiện Done
