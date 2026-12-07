@@ -27,6 +27,7 @@ Ngày ghi: 06/12/2026. Dùng file này để tiếp tục lab và ghi kết qu�
 - Service/tray hiện chỉ cho thấy vòng đời và timer demo. Chưa nối bộ đếm sử dụng, chặn tiến trình hay DNS Windows thành cơ chế thực thi trên máy trẻ.
 - Ngày 07/12/2026, bài `TASK-045 --live-hour` đầu tiên trên VM **FAIL**: 2026,9 giây được tính so với 3000 giây dự kiến, sai số 973,1 giây. Chưa rõ VM nhận được bao nhiêu thao tác trong các pha dùng máy và chưa có số stopwatch cuối. Trước khi chạy lại 60 phút, chẩn đoán tín hiệu idle/khóa; xem `evidence/TASK-045-real-time-counter-verification.md`.
 - Lượt `--live-hour` thứ hai ngày 07/12/2026 cũng **FAIL**: 1195,9 giây, sai số 1804,1 giây. Không chạy lại 60 phút ngay. Sau khi `git pull` bản có `--probe-seconds`, dùng probe 60 giây để kiểm tra tín hiệu idle/khóa và thời gian tính được khi di chuột trong VM.
+- Probe `--probe-seconds 60` trên VM ngày 07/12/2026 **PASS** khi di chuột: 59,0/60 giây được tính, 0 mẫu khóa, 0 mẫu idle dài. Chưa biết pha nào hụt trong các lượt 60 phút; bản script mới sẽ in tổng từng pha cho lần thử sau. TASK-045 vẫn In Progress.
 
 ## 3. Mở lại lab sau checkpoint hoặc sau khi tắt VM
 

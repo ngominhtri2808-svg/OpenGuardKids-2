@@ -39,7 +39,11 @@ RuntimeError: Live one-hour counter error exceeded 30 seconds: 973.1
 
 Chủ dự án chạy lại `--live-hour` trên VM. Console báo `Counter active time: 1195.9 seconds`, `Absolute error: 1804.1 seconds` và `RuntimeError: Live one-hour counter error exceeded 30 seconds: 1804.1`. **FAIL lần hai; TASK-045 vẫn In Progress.** Chưa có số cuối stopwatch hoặc quan sát từng pha, nên chưa kết luận nguyên nhân. Phép lấy mẫu riêng sau lượt đầu báo `workstation_locked: False`, `idle_seconds: 0.109` tại thời điểm đang thao tác; mẫu tức thời đó không giải thích được cả giờ trước.
 
-Đã bổ sung `--probe-seconds 60` để in tín hiệu khóa/idle và thời gian được tính mỗi 10 giây khi di chuột trong VM. Lệnh này chỉ để chẩn đoán, không thay thế nghiệm thu 60 phút. Bài `--live-hour` cũng in tổng theo từng pha sau khi hoàn tất để thấy pha nào hụt thời gian. Chưa chạy probe trên VM của chủ dự án.
+Đã bổ sung `--probe-seconds 60` để in tín hiệu khóa/idle và thời gian được tính mỗi 10 giây khi di chuột trong VM. Lệnh này chỉ để chẩn đoán, không thay thế nghiệm thu 60 phút. Bài `--live-hour` cũng in tổng theo từng pha sau khi hoàn tất để thấy pha nào hụt thời gian.
+
+## Probe 60 giây trên VM ngày 07/12/2026
+
+Chủ dự án cập nhật mã và chạy `--probe-seconds 60`, di chuột trong VM. Các mẫu `t=0,10,20,30,41,51` đều báo `locked=False`; `idle` nằm trong khoảng 0,0–5,5 giây. Tổng cuối: `counted=59.0s`, `locked_samples=0`, `long_idle_samples=0`. **PASS cho tín hiệu hoạt động trong VM ở trạng thái mở khóa và đang thao tác.** Probe không kiểm trạng thái khóa/idle >5 phút và không xác định pha nào của hai lượt 60 phút trước bị thiếu. Chưa đánh dấu TASK-045 Done.
 
 ## Giới hạn
 
