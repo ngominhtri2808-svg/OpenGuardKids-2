@@ -11,7 +11,7 @@
 | Ca | Trạng thái hồ sơ hiện tại | Còn cần cho TASK-078 |
 | --- | --- | --- |
 | INT-01 Ghép đôi/enrollment | VM Windows 11 đã nhận code từ portal, enroll qua HTTPS và nhận policy đúng child; TASK-032/033 logic PASS | Kiểm replay code, tray/status scope và lặp lại trên Windows 10 |
-| INT-02 Policy | VM Windows 11 đã tải version 23, sau đó áp dụng version 24 với 100/300 phút và xác minh chữ ký; cache SQLite đọc lại đúng version/hạn mức | Đo lại bằng đồng hồ độc lập, kiểm cache sau restart và lặp lại trên Windows 10 |
+| INT-02 Policy | VM Windows 11 đã tải version 23, áp dụng version 24 (100/300) và version 25 (cuối tuần 301); bộ đo riêng thấy version 25 sau 23,17 giây tính từ trước lúc bấm Lưu, PASS mốc 60 giây; cache SQLite đọc đúng version 24 trước đó | Kiểm cache sau restart và lặp lại trên Windows 10 |
 | INT-03 Lệnh | TASK-038 verifier logic PASS | Ghi thời gian thực từ lệnh tới nhận/ACK trên socket/client; không coi command queued là timer đã áp dụng |
 | INT-04 Offline/recovery | TASK-039/040/041 verifier mô phỏng PASS | Thử ngắt/kết nối mạng ở lab; kiểm version, outbox và chống trùng |
 | INT-05 Yêu cầu | TASK-063 lab đã xác nhận 4 trạng thái, tray và portal reload; biên bản hiện Done | Ghi lại/tái lập request/decision/ACK trong lượt tích hợp trên Win10/Win11 |
@@ -31,3 +31,5 @@ Sau đó chủ dự án chép public policy trust file vào VM, đặt HTTPS API
 Chủ dự án tiếp tục thay policy trên portal; agent VM báo `Applied policy version 24; weekday=100 min, weekend=300 min`, sau đó `Policy version 24 is current; signature verified.` Chủ dự án ước lượng thời gian khoảng 1 giây. Ảnh xác nhận version/nội dung/chữ ký, nhưng chưa có số đo từ đồng hồ độc lập; không dùng ước lượng này để chốt ngưỡng 60 giây của INT-02. Giá trị thực tế 100/300 khác ví dụ 91 phút được đề xuất trong hướng dẫn.
 
 Trong VM, chủ dự án chạy `scripts/inspect_task078_policy_cache.py --expect-version 24` qua một tiến trình riêng trong lúc agent vẫn chạy. Kết quả: `Cached policy version: 24`, `Weekday minutes: 100; weekend minutes: 300`, `TASK-078 local policy cache read: PASS (read-only)`. Đây là bằng chứng cache SQLite đang bền và đọc đồng thời được; chưa kiểm khởi động lại agent với cùng credential.
+
+Chủ dự án chạy `scripts/wait_task078_policy_version.py --after-version 24 --expect-weekend 301` trong VM, rồi đổi policy trên portal máy chính. Bộ đo dùng `time.monotonic()` trong tiến trình riêng, bắt đầu trước thao tác Lưu và báo `New cached policy version: 25; weekend minutes: 301`, `Elapsed from monitor start: 23.17 seconds (includes time before Save)`, `TASK-078 policy update within 60 seconds: PASS`. Vì đồng hồ bắt đầu trước khi bấm Lưu, 23,17 giây là cận trên của độ trễ lần này. Chưa kiểm khởi động lại agent hoặc Windows 10.
