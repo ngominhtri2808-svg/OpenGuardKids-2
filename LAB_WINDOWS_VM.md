@@ -25,6 +25,7 @@ Ngày ghi: 06/12/2026. Dùng file này để tiếp tục lab và ghi kết qu�
 - Service `OpenGuardKidsLearningService` đã cài dưới `LocalSystem`, startup `Manual`, từng được xác nhận `STATE: 4 RUNNING`. Tray đã chuyển từ “Service chưa kết nối” sang **“Service cục bộ đang chạy · demo”**.
 - VM đã `git pull` tới commit `2245ebe`. Mã mới tự chuẩn bị DLL runtime và đường dẫn import cho service khi `install`/`update`. Hai bước đó đã được áp dụng thủ công trước khi pull ở VM hiện tại.
 - Service/tray hiện chỉ cho thấy vòng đời và timer demo. Chưa nối bộ đếm sử dụng, chặn tiến trình hay DNS Windows thành cơ chế thực thi trên máy trẻ.
+- Ngày 07/12/2026, bài `TASK-045 --live-hour` đầu tiên trên VM **FAIL**: 2026,9 giây được tính so với 3000 giây dự kiến, sai số 973,1 giây. Chưa rõ VM nhận được bao nhiêu thao tác trong các pha dùng máy và chưa có số stopwatch cuối. Trước khi chạy lại 60 phút, chẩn đoán tín hiệu idle/khóa; xem `evidence/TASK-045-real-time-counter-verification.md`.
 
 ## 3. Mở lại lab sau checkpoint hoặc sau khi tắt VM
 

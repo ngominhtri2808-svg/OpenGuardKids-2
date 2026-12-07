@@ -22,9 +22,18 @@ Set-Location G:\open
 
 Chạy trong PowerShell thường, không cần quyền Administrator. Khi script nhắc, bật đồng hồ độc lập và làm theo các mốc: phút 0–15 dùng máy; phút 15–20 khóa máy; phút 20–30 mở máy rồi để yên; phút 30–60 dùng máy. Kết quả mục tiêu khoảng 3000 giây active trong 3600 giây, sai số không quá 30 giây.
 
-## Kết quả
+## Kết quả ngày 07/12/2026 trên VM Windows 11
 
-Chờ chủ dự án chạy cả verifier mô phỏng và bài lab Windows; ghi console output, thời lượng đồng hồ độc lập và trạng thái session thực tế tại đây. Không đánh dấu Done chỉ dựa trên mô phỏng.
+Chủ dự án chạy `--live-hour` trong PowerShell thường của VM `OpenGuardKids-Lab`, đường dẫn mã `C:\Users\ngomi\OpenGuardKids`. Verifier mô phỏng đầu lượt PASS. Script đi qua đủ mốc 15/20/30 phút và kết thúc cửa sổ đo 3600 giây. Kết quả live:
+
+```text
+Expected active time: 3000 seconds
+Counter active time: 2026.9 seconds
+Absolute error: 973.1 seconds
+RuntimeError: Live one-hour counter error exceeded 30 seconds: 973.1
+```
+
+**Kết quả: FAIL; TASK-045 vẫn In Progress.** Ảnh người dùng cung cấp cho thấy kết quả console, nhưng chưa có số cuối của stopwatch độc lập hoặc ghi chép thời điểm khóa/mở khóa và mức tương tác thực tế trong hai pha dùng máy. Vì vậy chưa thể quy lỗi cho bộ đếm hay thao tác lab. Nếu VM không nhận input liên tục trong các pha 0–15 và 30–60, bộ đếm sẽ dừng sau 5 phút idle; script hiện chỉ in tổng cuối, chưa cho biết pha nào mất thời gian. Cần chẩn đoán tín hiệu khóa/idle trong VM trước khi chạy lại bài 60 phút. Không dùng kết quả này để đánh dấu Done.
 
 ## Giới hạn
 
