@@ -411,7 +411,7 @@ Xác minh logic bằng dữ liệu tổng hợp trong database tạm (script kh�
 
 Chạy .\.venv\Scripts\python.exe .\scripts\verify_task032_pairing_code.py
 
-Dashboard phụ huynh thật hiện có nút **Ghép thiết bị lab**: tải consent versioned, yêu cầu xác nhận rõ ràng, gửi session + CSRF, rồi chỉ hiển thị mã 8 ký tự dùng một lần trong 10 phút. `app.policy_lab_agent --enroll` nhận mã bằng prompt ẩn và gọi `POST /enroll`; credential chỉ ở bộ nhớ trong lần chạy lab. Luồng giao diện/API này chưa được chủ dự án xác minh qua HTTP. TASK-032 vẫn In Progress đến khi xác minh tạo code và enrollment end-to-end.
+Dashboard phụ huynh thật có nút **Ghép thiết bị lab**: tải consent versioned, yêu cầu xác nhận rõ ràng, gửi session + CSRF, rồi chỉ hiển thị mã 8 ký tự dùng một lần trong 10 phút. `app.policy_lab_agent --enroll` nhận mã bằng prompt ẩn và gọi `POST /enroll`; credential chỉ ở bộ nhớ trong lần chạy lab. Chủ dự án đã xác minh luồng portal → API → agent cùng máy qua loopback và chạy `scripts/verify_task032_http_csrf.py`: yêu cầu thiếu session nhận HTTP 401, thiếu CSRF trên phiên hợp lệ nhận HTTP 403. TASK-032 Done; bài ghép VM và tích hợp hai hệ điều hành nằm ở TASK-078.
 
 ## TASK-033 — Đăng ký agent
 

@@ -574,17 +574,17 @@ Phụ thuộc: TASK-030, TASK-009. Người thực hiện: Người dùng (vai t
 
 ### TASK-032 — Mã ghép đôi
 
-Mã yêu cầu: E01 | Nguồn: tr.4 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: E01 | Nguồn: tr.4 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
 Thực hiện: Backend cung cấp consent statement versioned và endpoint tạo mã; yêu cầu session phụ huynh + CSRF, child thuộc parent, xác nhận consent; mã ngẫu nhiên 8 ký tự hạn 10 phút, lưu digest và bằng chứng đồng ý có timestamp/version/hash. Dashboard phụ huynh thật có nút ghép thiết bị lab, hiển thị consent trước xác nhận; agent lab có thể nhập mã ẩn và gọi enrollment.
 
 Lý do: Đáp ứng E01 và bảo đảm luồng tạo mã và ghi nhận đồng ý có thể kiểm chứng độc lập. Đầu ra: Luồng tạo mã và ghi nhận đồng ý.
 
-Kiểm thử: `scripts/verify_task032_pairing_code.py` đã PASS: mã đúng 8 ký tự, hạn 10 phút, từ chối mã hết hạn/đã dùng, bắt buộc consent, evidence và ownership scope. Dashboard/runner đã được nối với route consent/code/enrollment; chờ chủ dự án kiểm tra HTTP/session/CSRF và ghép agent end-to-end.
+Kiểm thử: `scripts/verify_task032_pairing_code.py` PASS logic mã, hạn dùng, consent và ownership. Chủ dự án đã xác minh consent trên dashboard, hủy không tạo mã, xác nhận tạo mã và agent lab cùng máy enroll qua HTTP rồi nhận policy đã ký. `scripts/verify_task032_http_csrf.py` PASS: thiếu session HTTP 401, đăng nhập lab HTTP 200, thiếu CSRF HTTP 403; không tạo mã khi kiểm tra từ chối.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-023, TASK-019. Người thực hiện: Codex (nối UI/runner); Chủ dự án (lab HTTP) | Bằng chứng: `app/services/pairing_codes.py`, `app/routes/pairing.py`, `app/routes/parent_policies.py`, `app/policy_lab_agent.py`, `templates/parent_dashboard_real.html`, `scripts/verify_task032_pairing_code.py`, `decisions/TASK-032-pairing-codes.md`, `evidence/TASK-032-pairing-code-verification.md` | Ngày nghiệm thu: Chờ xác minh lab HTTP.
+Phụ thuộc: TASK-023, TASK-019. Người thực hiện: Codex (nối UI/runner); Chủ dự án (lab HTTP) | Bằng chứng: `app/services/pairing_codes.py`, `app/routes/pairing.py`, `app/routes/parent_policies.py`, `app/policy_lab_agent.py`, `templates/parent_dashboard_real.html`, `scripts/verify_task032_pairing_code.py`, `scripts/verify_task032_http_csrf.py`, `decisions/TASK-032-pairing-codes.md`, `evidence/TASK-032-pairing-code-verification.md` | Ngày nghiệm thu: 2026-12-08.
 
 ### TASK-033 — Đăng ký agent
 

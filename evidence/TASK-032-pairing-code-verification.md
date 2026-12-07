@@ -3,7 +3,7 @@
 - Ngày: 2026-12-03
 - Người kiểm tra: Chủ dự án
 - Cách chạy: Windows PowerShell; database tổng hợp trong thư mục tạm
-- Trạng thái: Logic nghiệp vụ PASS; luồng portal/API/agent lab loopback PASS ngày 07/12/2026; còn xác minh từ chối CSRF thiếu trên phiên phụ huynh trước khi chốt Done.
+- Trạng thái: Done. Logic nghiệp vụ, luồng portal/API/agent lab loopback và kiểm tra session/CSRF qua HTTP đều PASS.
 
 ## Kết quả
 
@@ -23,8 +23,13 @@ Chủ dự án chạy `scripts/verify_task032_pairing_code.py`; verifier báo:
 - `app.policy_lab_agent --enroll` báo `Device enrolled. Credentials remain in memory and will not be printed or saved.`, bắt đầu polling mỗi 5 giây, kiểm khóa công khai `openguard-lab-ed25519-v1` và báo `Applied policy version 23` đúng hồ sơ trẻ thử nghiệm. Điều này xác nhận mã đã được tiêu thụ thành công qua route enrollment và agent nhận policy đã ký. Không ghi device/child ID đầy đủ vào biên bản này.
 - Gửi `POST /enroll/codes` qua HTTP loopback **không có session cookie** bằng client riêng: HTTP 401. Không có mã mới được trả về.
 
-## Còn chờ
+## Kiểm tra session và CSRF qua HTTP ngày 08/12/2026
 
-Một lần POST từ phiên phụ huynh **có cookie nhưng thiếu `X-CSRF-Token`** phải nhận HTTP 403. Chưa có bằng chứng thực nghiệm cho ca này, nên TASK-032 vẫn In Progress. Luồng vừa xác minh dùng portal/agent cùng máy chính; không tuyên bố đã ghép VM qua mạng, việc đó thuộc nghiệm thu tích hợp TASK-078.
+Chủ dự án chạy `scripts/verify_task032_http_csrf.py` trên máy chính với API loopback đang mở. Kết quả:
 
-Đã chuẩn bị `scripts/verify_task032_http_csrf.py` để kiểm tra HTTP 401/403 qua một phiên lab riêng trên loopback. Script dùng mã trẻ không tồn tại, không tạo mã ghép đôi và không in mật khẩu, token hay mã xác thực. Chờ chủ dự án chạy script khi API đang mở và gửi các dòng PASS để chốt biên bản.
+- `Missing parent session rejected (HTTP 401): PASS`
+- `Separate lab parent session created (HTTP 200): PASS`
+- `Authenticated pairing request without CSRF rejected (HTTP 403): PASS`
+- `TASK-032 live HTTP session/CSRF verification: PASS (no pairing code created)`
+
+Script dùng phiên thử riêng và child ID không tồn tại; không in mật khẩu, token hoặc mã ghép đôi. TASK-032 được nghiệm thu trên máy chính Windows 11 qua loopback. Ghép VM qua mạng và nghiệm thu tích hợp hai hệ điều hành vẫn thuộc TASK-078.

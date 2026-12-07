@@ -9,7 +9,7 @@
 
 | Ca | Trạng thái hồ sơ hiện tại | Còn cần cho TASK-078 |
 | --- | --- | --- |
-| INT-01 Ghép đôi/enrollment | Logic TASK-032/033 PASS; TASK-032 vẫn In Progress | Xác minh consent, CSRF, HTTP và agent enrollment cùng luồng trên Win10/Win11 |
+| INT-01 Ghép đôi/enrollment | TASK-032 Done: consent, session/CSRF và agent lab cùng máy qua HTTP loopback PASS; TASK-033 logic PASS | Xác minh ghép VM qua mạng và luồng tích hợp trên Win10/Win11 |
 | INT-02 Policy | TASK-037 verifier PASS; TASK-057 có xác nhận policy version cập nhật ngoài lab | Ghi một lượt tương quan end-to-end và cache/restart trên mỗi OS |
 | INT-03 Lệnh | TASK-038 verifier logic PASS | Ghi thời gian thực từ lệnh tới nhận/ACK trên socket/client; không coi command queued là timer đã áp dụng |
 | INT-04 Offline/recovery | TASK-039/040/041 verifier mô phỏng PASS | Thử ngắt/kết nối mạng ở lab; kiểm version, outbox và chống trùng |
