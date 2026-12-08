@@ -87,7 +87,9 @@ def run_command_channel(
                 uri,
                 additional_headers={"Authorization": f"Bearer {token}"},
                 ssl=context,
-                proxy=False,
+                # `None` explicitly disables environment proxy discovery in
+                # websockets 16/17; `False` is not a valid proxy value there.
+                proxy=None,
                 open_timeout=10,
                 ping_interval=20,
                 ping_timeout=20,
