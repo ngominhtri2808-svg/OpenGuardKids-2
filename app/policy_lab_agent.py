@@ -15,7 +15,8 @@ import sys
 import time
 import argparse
 import threading
-from uuid import uuid4
+import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -164,12 +165,12 @@ def _submit_reward_task(base_url: str, token: str, task_id: str) -> None:
     print("Task completion reported to parent; waiting for their decision.")
 
 
-def _request_extra_time(
-    base_url: str, token: str, device_id: str, child_id: str
-) -> None:
-    """Submit one idempotent 15-minute child request for the parent portal."""
+def _queue_extra_time_request(
+    store: LocalStateStore, device_id: str, child_id: str
+) -> str:
+    """Persist one 15-minute child request before attempting network delivery."""
     event = {
-        "ts": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+        "ts": datetime.now(timezone.utc).isoformat(),
         "device_id": device_id,
         "child_id": child_id,
         "type": "unlock_request",
@@ -177,12 +178,24 @@ def _request_extra_time(
         "duration_sec": 900,
         "policy_id": None,
     }
+    return store.enqueue_event(event)
+
+
+def _sync_pending_events(base_url: str, token: str, store: LocalStateStore) -> int:
+    """Upload a stable local batch; remove it only after a complete server ACK."""
+    rows = store.pending_events(limit=100)
+    if not rows:
+        return 0
+    event_ids = [str(row["event_id"]) for row in rows]
+    events = [row["payload"] for row in rows]
+    # The exact same queued rows produce the exact same key and request body on retry.
+    digest = hashlib.sha256("\n".join(event_ids).encode("ascii")).hexdigest()
     request = Request(
         f"{base_url}/events",
-        data=json.dumps({"events": [event]}).encode("utf-8"),
+        data=json.dumps({"events": events}, separators=(",", ":")).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {token}",
-            "Idempotency-Key": f"ogk-lab-extra-{uuid4().hex}",
+            "Idempotency-Key": f"ogk-lab-outbox:{digest}",
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
@@ -190,11 +203,22 @@ def _request_extra_time(
     )
     with _open_api(request) as response:
         if response.status != 202:
-            raise RuntimeError(f"Extra-time request returned HTTP {response.status}")
+            raise RuntimeError(f"Event batch returned HTTP {response.status}")
         result = json.loads(response.read().decode("utf-8"))
-    if not isinstance(result, dict) or result.get("accepted", 0) + result.get("duplicates", 0) != 1:
-        raise ValueError("Server did not confirm the extra-time request")
-    print("15-minute request submitted; approve or reject it in the parent portal.")
+    if (
+        not isinstance(result, dict)
+        or isinstance(result.get("accepted"), bool)
+        or not isinstance(result.get("accepted"), int)
+        or isinstance(result.get("duplicates"), bool)
+        or not isinstance(result.get("duplicates"), int)
+        or result["accepted"] + result["duplicates"] != len(event_ids)
+        or result.get("rejected") != []
+    ):
+        raise ValueError("Server did not confirm every queued event")
+    removed = store.remove_events(event_ids)
+    if removed != len(event_ids):
+        raise RuntimeError("Server acknowledged the batch but the local outbox changed concurrently")
+    return removed
 
 
 def _acknowledge_deletion(base_url: str, token: str, deletion_id: str) -> None:
@@ -360,12 +384,19 @@ def main() -> None:
     if args.submit_task:
         _submit_reward_task(base_url, token, args.submit_task)
     if args.request_extra_time:
-        _request_extra_time(base_url, token, device_id, child_id)
+        queued_id = _queue_extra_time_request(store, device_id, child_id)
+        print(f"15-minute request queued locally ({queued_id}); waiting for server delivery.")
     fetch_policy = _fetcher(base_url, token)
     print("Lab agent is polling signed policy every 5 seconds. Ctrl+C stops it.")
     print(f"Device: {device_id}; child: {child_id}; trust key: {key_id}")
     while True:
         before = store.latest_remote_policy()
+        try:
+            sent = _sync_pending_events(base_url, token, store)
+            if sent:
+                print(f"Uploaded and acknowledged {sent} queued event(s); outbox cleared for those events.")
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError, RuntimeError) as exc:
+            print(f"Event outbox sync deferred ({type(exc).__name__}); queued events remain for retry.")
         try:
             deletion = _pending_deletion(base_url, token)
             if deletion is not None:
