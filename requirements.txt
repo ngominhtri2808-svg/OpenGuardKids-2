@@ -6,3 +6,4 @@ cryptography
 passlib[argon2]
 pywin32
 psutil
+websockets>=16,<18

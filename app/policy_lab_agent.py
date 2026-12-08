@@ -14,6 +14,8 @@ import ssl
 import sys
 import time
 import argparse
+import threading
+from uuid import uuid4
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -27,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey  
 
 from app.local_store import LocalStateStore  # noqa: E402
 from app.policy_sync import synchronize_policy_once  # noqa: E402
+from app.command_client import run_command_channel  # noqa: E402
 
 
 POLL_SECONDS = 5
@@ -161,6 +164,39 @@ def _submit_reward_task(base_url: str, token: str, task_id: str) -> None:
     print("Task completion reported to parent; waiting for their decision.")
 
 
+def _request_extra_time(
+    base_url: str, token: str, device_id: str, child_id: str
+) -> None:
+    """Submit one idempotent 15-minute child request for the parent portal."""
+    event = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
+        "device_id": device_id,
+        "child_id": child_id,
+        "type": "unlock_request",
+        "subject": "extra_time",
+        "duration_sec": 900,
+        "policy_id": None,
+    }
+    request = Request(
+        f"{base_url}/events",
+        data=json.dumps({"events": [event]}).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Idempotency-Key": f"ogk-lab-extra-{uuid4().hex}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    with _open_api(request) as response:
+        if response.status != 202:
+            raise RuntimeError(f"Extra-time request returned HTTP {response.status}")
+        result = json.loads(response.read().decode("utf-8"))
+    if not isinstance(result, dict) or result.get("accepted", 0) + result.get("duplicates", 0) != 1:
+        raise ValueError("Server did not confirm the extra-time request")
+    print("15-minute request submitted; approve or reject it in the parent portal.")
+
+
 def _acknowledge_deletion(base_url: str, token: str, deletion_id: str) -> None:
     request = Request(
         f"{base_url}/device/deletions/{deletion_id}/ack",
@@ -274,7 +310,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Lab agent to verify signed policy synchronization.")
     parser.add_argument("--enroll", action="store_true", help="Enroll with a one-time parent pairing code, then poll")
     parser.add_argument("--submit-task", metavar="TASK_ID", help="Report one assigned lab task complete, then poll")
+    parser.add_argument(
+        "--commands",
+        action="store_true",
+        help="Also connect to the authenticated command WebSocket (lab cache only; no Windows lock action)",
+    )
+    parser.add_argument(
+        "--request-extra-time",
+        action="store_true",
+        help="Submit one 15-minute request for this enrolled device",
+    )
     args = parser.parse_args()
+    if args.request_extra_time and not args.commands:
+        parser.error("--request-extra-time requires --commands so the response can be received")
     base_url = _required_environment("OPENGUARD_LAB_AGENT_API_URL").rstrip("/")
     parsed = urlsplit(base_url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -293,8 +341,26 @@ def main() -> None:
     key_id, public_key = _load_trust()
     trusted_keys = {key_id: public_key}
     store = LocalStateStore(_local_store_path())
+    if args.commands:
+        command_stop = threading.Event()
+        command_thread = threading.Thread(
+            target=run_command_channel,
+            kwargs={
+                "base_url": base_url,
+                "token": token,
+                "child_id": child_id,
+                "store": store,
+                "stop_event": command_stop,
+                "ca_file": os.environ.get("OPENGUARD_LAB_AGENT_CA_FILE"),
+            },
+            name="OpenGuardLabCommandChannel",
+            daemon=True,
+        )
+        command_thread.start()
     if args.submit_task:
         _submit_reward_task(base_url, token, args.submit_task)
+    if args.request_extra_time:
+        _request_extra_time(base_url, token, device_id, child_id)
     fetch_policy = _fetcher(base_url, token)
     print("Lab agent is polling signed policy every 5 seconds. Ctrl+C stops it.")
     print(f"Device: {device_id}; child: {child_id}; trust key: {key_id}")

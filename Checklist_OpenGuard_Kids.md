@@ -1226,9 +1226,9 @@ Phụ thuộc: TASK-043, TASK-044, TASK-045, TASK-046, TASK-047, TASK-048. Ngư�
 
 Mã yêu cầu: T05 | Nguồn: tr.2–7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: In Progress (đang thực hiện).
 
-Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, ghép đôi qua HTTPS, tải policy và giữ cache version 25 khi ngắt mạng VM đã được xác minh; sau nối mạng nhận version 26 trong 15,26 giây. Bản cá nhân chỉ nghiệm thu Windows 11 theo quyết định ngày 08/12/2026; chưa có lượt tổng hợp đầy đủ, kiểm thực thi luật offline và outbox/chống trùng; xem `decisions/TASK-078-integration-acceptance.md` và biên bản.
+Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, ghép đôi qua HTTPS, tải policy và giữ cache version 25 khi ngắt mạng VM đã được xác minh; sau nối mạng nhận version 26 trong 15,26 giây. Đã thêm WebSocket command consumer và yêu cầu thêm giờ vào lab agent; lệnh cộng giờ chỉ ghi quota cache lab, chưa nối tray timer. Bản cá nhân chỉ nghiệm thu Windows 11 theo quyết định ngày 08/12/2026; chưa có lượt tổng hợp đầy đủ, kiểm thực thi luật offline và outbox/chống trùng; xem `decisions/TASK-078-integration-acceptance.md` và biên bản.
 
-Lý do: Đáp ứng T05 và bảo đảm biên bản tích hợp hai hệ điều hành có thể kiểm chứng độc lập. Đầu ra: Biên bản tích hợp hai hệ điều hành.
+Lý do: Đáp ứng T05 và bảo đảm biên bản tích hợp trên Windows 11 x64 có thể kiểm chứng độc lập theo phạm vi bản cá nhân đã chốt. Đầu ra: Biên bản tích hợp Windows 11.
 
 Kiểm thử: Đạt mốc 60 giây và dưới 5 giây, không trùng dữ liệu, không mất minh bạch, không ảnh hưởng trẻ khác.
 
