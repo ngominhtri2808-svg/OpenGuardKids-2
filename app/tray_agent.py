@@ -6,6 +6,7 @@ import json
 import getpass
 import os
 import queue
+import ssl
 import sys
 import threading
 import time
@@ -31,6 +32,16 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "OpenGuardKidsTray"
 
 
+def _open_tray_api(request: urllib.request.Request, *, timeout: float = 10):
+    """Open the lab API with normal TLS verification and optional lab CA trust."""
+    if urlsplit(request.full_url).scheme != "https":
+        return urllib.request.urlopen(request, timeout=timeout)
+    ca_file = os.environ.get("OPENGUARD_LAB_AGENT_CA_FILE", "").strip()
+    context = ssl.create_default_context(cafile=ca_file or None)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return urllib.request.urlopen(request, timeout=timeout, context=context)
+
+
 def enroll_for_extra_time_requests(base_url: str) -> tuple[str, str, str, str]:
     """Enroll this visible lab client; keep its device bearer only in memory."""
     base_url = base_url.rstrip("/")
@@ -51,12 +62,15 @@ def enroll_for_extra_time_requests(base_url: str) -> tuple[str, str, str, str]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with _open_tray_api(request, timeout=10) as response:
             enrolled = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"Ghép thiết bị thất bại (HTTP {exc.code})") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError("Không kết nối được API để ghép thiết bị") from exc
+    except urllib.error.URLError as exc:
+        reason = getattr(exc, "reason", exc)
+        raise RuntimeError(f"Không kết nối được API để ghép thiết bị ({reason})") from exc
+    except (TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Không kết nối được API để ghép thiết bị ({exc})") from exc
     values = (
         enrolled.get("access_token"),
         enrolled.get("refresh_token"),
