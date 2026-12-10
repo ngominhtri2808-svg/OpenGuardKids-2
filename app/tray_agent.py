@@ -259,7 +259,7 @@ class TrayApplication:
                     },
                     method="POST",
                 )
-                with urllib.request.urlopen(request, timeout=5) as response:
+                with _open_tray_api(request, timeout=5) as response:
                     result = json.loads(response.read().decode("utf-8"))
                 if result.get("accepted", 0) + result.get("duplicates", 0) != 1:
                     raise ValueError("API không xác nhận đã lưu yêu cầu")
@@ -267,7 +267,7 @@ class TrayApplication:
             except urllib.error.HTTPError as exc:
                 self._request_result_queue.put((False, f"API từ chối yêu cầu (HTTP {exc.code}); có thể thử lại."))
             except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-                self._request_result_queue.put((False, "Chưa nhận được xác nhận từ API; bấm thử lại để gửi cùng yêu cầu."))
+                self._request_result_queue.put((False, f"Chưa nhận được xác nhận từ API ({exc}); có thể thử lại."))
 
         threading.Thread(target=submit, name="OpenGuardExtraTimeRequest", daemon=True).start()
 
@@ -423,15 +423,15 @@ class TrayApplication:
                     },
                     method="POST",
                 )
-                with urllib.request.urlopen(request, timeout=5) as response:
+                with _open_tray_api(request, timeout=5) as response:
                     result = json.loads(response.read().decode("utf-8"))
                 if not isinstance(result.get("report_id"), str) or result.get("status") != "pending":
                     raise ValueError("API không xác nhận đã lưu báo cáo")
                 self._false_block_result_queue.put((True, f"Đã gửi báo cáo miền {domain} tới phụ huynh."))
             except urllib.error.HTTPError as exc:
                 self._false_block_result_queue.put((False, f"API từ chối báo cáo (HTTP {exc.code}); có thể thử lại."))
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
-                self._false_block_result_queue.put((False, "Chưa nhận được xác nhận từ API; bấm thử lại để gửi."))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+                self._false_block_result_queue.put((False, f"Chưa nhận được xác nhận từ API ({exc}); có thể thử lại."))
 
         threading.Thread(target=submit, name="OpenGuardFalseBlockReport", daemon=True).start()
 
@@ -449,7 +449,7 @@ class TrayApplication:
                         "Accept": "application/json",
                     },
                 )
-                with urllib.request.urlopen(request, timeout=4) as response:
+                with _open_tray_api(request, timeout=4) as response:
                     result = json.loads(response.read().decode("utf-8"))
                 responses = result.get("responses", []) if isinstance(result, dict) else []
                 self._parent_response_queue.put(
@@ -474,7 +474,7 @@ class TrayApplication:
                     },
                     method="POST",
                 )
-                with urllib.request.urlopen(request, timeout=5) as response:
+                with _open_tray_api(request, timeout=5) as response:
                     result = json.loads(response.read().decode("utf-8"))
                 access_token = result.get("access_token")
                 refresh_token = result.get("refresh_token")
@@ -494,7 +494,7 @@ class TrayApplication:
                     headers={"Authorization": f"Bearer {self._request_access_token}"},
                     method="POST",
                 )
-                with urllib.request.urlopen(request, timeout=4):
+                with _open_tray_api(request, timeout=4):
                     pass
             except (urllib.error.URLError, TimeoutError, OSError, ValueError):
                 # The unacknowledged response will be returned on the next poll.
