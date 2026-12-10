@@ -46,7 +46,13 @@
 
 - Tray enrollment trước đó không nạp `OPENGUARD_LAB_AGENT_CA_FILE`, dù verifier và lab agent đã xác minh được cùng HTTPS API. Đã cập nhật tray để dùng CA cấu hình với xác minh TLS bình thường và TLS tối thiểu 1.2; lỗi URL/TLS hiện hiển thị nguyên nhân.
 - Commit `5617c14` đã push lên `main`; chủ dự án cập nhật VM và xác nhận cửa sổ tray mới xuất hiện.
-- Chưa ghi nhận luồng báo chặn nhầm/phản hồi phụ huynh của INT-05.
+- Luồng gửi báo cáo chặn nhầm được kiểm tra sau đó; xem mục INT-05 bên dưới. Phản hồi phụ huynh trên tray chưa được xác minh.
+
+## INT-05 — Báo cáo chặn nhầm qua tray (một phần)
+
+- Ngày: 10/12/2026; Windows 11 VM, tray ghép qua HTTPS.
+- Sau khi cập nhật tray dùng chung CA lab cho các lời gọi HTTPS, chủ dự án bấm gửi báo cáo chặn nhầm `blocked-demo.example`; dashboard phụ huynh nhận được yêu cầu.
+- Chưa có bằng chứng parent decision còn sau reload hoặc tray nhận/hiển thị phản hồi. Việc xem lại không tự sửa allow-list.
 
 ## Tệp truy vết
 
