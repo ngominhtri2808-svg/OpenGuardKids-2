@@ -55,8 +55,9 @@
 - Phụ huynh chọn **Đồng ý xem lại**; tray hiện thông báo đã nhận quyết định trong khoảng 1 giây. Thời gian đáp ứng đạt ngưỡng dưới 5 giây.
 - Ở lần thử tiếp theo, phụ huynh từ chối yêu cầu thêm giờ; tray nhận thông báo từ chối trong dưới 1 giây.
 - Phụ huynh cũng từ chối một báo cáo chặn nhầm; tray nhận thông báo từ chối trong dưới 1 giây.
-- Đã xác nhận 3/4 kết quả tray cần kiểm tra: đồng ý xem lại báo cáo chặn nhầm; từ chối báo cáo chặn nhầm; từ chối xin thêm giờ. Đồng ý xem lại không tự sửa allow-list hoặc policy.
-- Còn thiếu: nhánh phụ huynh duyệt xin thêm giờ qua tray tích hợp và xác nhận trạng thái các quyết định còn sau khi tải lại portal trong lượt này.
+- Phụ huynh duyệt yêu cầu thêm giờ; chủ dự án xác nhận tray hiện thông báo ngay lập tức.
+- Đã xác nhận đủ 4/4 kết quả tray: đồng ý xem lại và từ chối báo cáo chặn nhầm; duyệt và từ chối xin thêm giờ. Ba kết quả trước được quan sát trong dưới 1 giây; thời gian nhánh duyệt xin thêm giờ được ghi theo mô tả “ngay lập tức”, chưa đo bằng đồng hồ. Đồng ý xem lại không tự sửa allow-list hoặc policy.
+- Còn thiếu: xác nhận trạng thái quyết định còn sau khi tải lại portal trong lượt tích hợp này.
 
 ## Tệp truy vết
 
