@@ -39,7 +39,14 @@
 - Ngày: 10/12/2026; Windows 11 VM, enrollment qua HTTPS.
 - Lượt đầu enrollment thành công. Lượt tiếp theo dùng lại đúng mã đó bị từ chối với HTTP 409 `pairing_code_consumed`, như mong đợi; không có enrollment thứ hai.
 - Không lưu mã ghép hoặc credential trong biên bản.
-- Tray/status chưa được kiểm tra để xác nhận thiết bị được nhận diện sau ghép.
+- Sau khi sửa tray enrollment để nạp CA của lab, chủ dự án chạy tray trong VM bằng mã ghép mới và xác nhận cửa sổ tray xuất hiện. Điều này xác nhận enrollment của tray hoàn tất; chưa đối chiếu tên/device status trên portal.
+- Không lưu mã ghép hoặc credential trong biên bản.
+
+## Bản sửa tray HTTPS
+
+- Tray enrollment trước đó không nạp `OPENGUARD_LAB_AGENT_CA_FILE`, dù verifier và lab agent đã xác minh được cùng HTTPS API. Đã cập nhật tray để dùng CA cấu hình với xác minh TLS bình thường và TLS tối thiểu 1.2; lỗi URL/TLS hiện hiển thị nguyên nhân.
+- Commit `5617c14` đã push lên `main`; chủ dự án cập nhật VM và xác nhận cửa sổ tray mới xuất hiện.
+- Chưa ghi nhận luồng báo chặn nhầm/phản hồi phụ huynh của INT-05.
 
 ## Tệp truy vết
 
