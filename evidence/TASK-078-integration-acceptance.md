@@ -53,8 +53,10 @@
 - Ngày: 10/12/2026; Windows 11 VM, tray ghép qua HTTPS.
 - Sau khi cập nhật tray dùng chung CA lab cho các lời gọi HTTPS, chủ dự án bấm gửi báo cáo chặn nhầm `blocked-demo.example`; dashboard phụ huynh nhận được yêu cầu.
 - Phụ huynh chọn **Đồng ý xem lại**; tray hiện thông báo đã nhận quyết định trong khoảng 1 giây. Thời gian đáp ứng đạt ngưỡng dưới 5 giây.
-- Kết quả chỉ xác nhận nhánh báo cáo chặn nhầm → phụ huynh đồng ý xem lại → tray nhận thông báo. Quyết định xem lại không tự sửa allow-list hoặc policy.
-- Còn thiếu: xác nhận trạng thái quyết định sau khi tải lại portal, và kiểm tra cả ba kết quả tích hợp còn lại trên tray (duyệt/từ chối xin thêm giờ, từ chối báo cáo chặn nhầm).
+- Ở lần thử tiếp theo, phụ huynh từ chối yêu cầu thêm giờ; tray nhận thông báo từ chối trong dưới 1 giây.
+- Phụ huynh cũng từ chối một báo cáo chặn nhầm; tray nhận thông báo từ chối trong dưới 1 giây.
+- Đã xác nhận 3/4 kết quả tray cần kiểm tra: đồng ý xem lại báo cáo chặn nhầm; từ chối báo cáo chặn nhầm; từ chối xin thêm giờ. Đồng ý xem lại không tự sửa allow-list hoặc policy.
+- Còn thiếu: nhánh phụ huynh duyệt xin thêm giờ qua tray tích hợp và xác nhận trạng thái các quyết định còn sau khi tải lại portal trong lượt này.
 
 ## Tệp truy vết
 
