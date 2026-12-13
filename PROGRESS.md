@@ -1,6 +1,14 @@
 # Tiến độ OpenGuard Kids
 
-Cập nhật ngày 12/12/2026. Checklist có 83 Done và 1 In Progress (084). TASK-051, 054, 081 Done ngày 11/12/2026; TASK-078 Done ngày 12/12/2026 (chủ dự án xác nhận).
+Cập nhật ngày 13/12/2026. Checklist có 83 Done và 1 In Progress (084). TASK-051, 054, 081 Done ngày 11/12/2026; TASK-078 Done ngày 12/12/2026 (chủ dự án xác nhận).
+
+## Windows x64 Alpha — 13/12/2026
+
+- **PASS build và xác minh artifact.** Bộ cài và ZIP trong `dist/release-x64` mang CPython 3.14.10, Tcl/Tk 9, VC runtime và wheel native x64. EXE SHA-256 `970A16874C19A1ED97BADFC4618A3250DA41B542641B6A981AE8B869ED746039`. Smoke test nạp Python/Tcl/SQLite/OpenSSL/pywin32 từ payload, kiểm hình thức PE và đối chiếu resource với ZIP.
+- **Tích hợp.** Quy trình standalone mới có UAC, kiểm TLS/pin trước khi ghi cấu hình, SCM tự động, tray limited, shortcut, cập nhật bản standalone và gỡ. IPC tray dùng kết nối trực tiếp và từ chối redirect. DNS bản x64 chỉ bật khi trẻ là phiên Windows duy nhất. Setup lab cũ vẫn có quy trình riêng.
+- **Hồi quy 81 PASS, 0 FAIL, 3 NOT RUN.** PASS lint, type check builder và pip-audit cho 26 gói Python đã ghim. Thêm CI Windows x64, NOT RUN trên GitHub. EXE unsigned. Chưa có chứng thư production hoặc endpoint production được giao để xác minh. [Biên bản x64](evidence/windows-x64-release-20261213.md)
+- **BLOCKED cài sạch x64.** Đã chuyển EXE đã xác minh và trust công khai tới `C:\Users\Public\Documents\OpenGuardKids-LabSetup\2d66f189`. VM hiện ở bản cũ đã ghép. Có checkpoint “Windows 11 moi cai”. Lượt mới cần phiên Administrator trong VM sạch và biên bản độc lập. Windows 10, máy vật lý và TASK-084 còn mở.
+- **Bàn giao.** [Build](BUILD_GUIDE.md), [cài/gỡ](INSTALLATION_GUIDE.md), [tương thích](WINDOWS_COMPATIBILITY_REPORT.md), [ma trận](WINDOWS_TEST_MATRIX.md), [bảo mật](SECURITY_AUDIT_REPORT.md) và [checklist phát hành](RELEASE_CHECKLIST.md).
 
 ## Đối chiếu đề bài gốc ngày 12/12/2026
 

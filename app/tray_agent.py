@@ -33,6 +33,14 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE = "OpenGuardKidsTray"
 
 
+class _LocalRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _LocalRedirectHandler())
+
+
 def _open_tray_api(request: urllib.request.Request, *, timeout: float = 10):
     """Open the lab API with normal TLS verification and optional lab CA trust."""
     if urlsplit(request.full_url).scheme != "https":
@@ -1220,7 +1228,7 @@ class TrayApplication:
                 "Content-Type": "application/json",
             },
         )
-        with urllib.request.urlopen(request, timeout=6 if path == "/v1/requests" else 1.5) as response:
+        with _LOCAL_OPENER.open(request, timeout=6 if path == "/v1/requests" else 1.5) as response:
             raw = json.loads(response.read(262_144))
         if not isinstance(raw, dict):
             raise ValueError("Invalid local service response")

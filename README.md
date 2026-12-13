@@ -2,6 +2,8 @@
 
 Bản lab có backend FastAPI, dashboard phụ huynh và Windows Service dùng chung dữ liệu với tray. Xem [PROGRESS.md](PROGRESS.md) để biết kết quả kiểm thử và các bước nghiệm thu đang mở.
 
+Bản **x64 Alpha** có bộ cài độc lập và runtime đi kèm trong `dist/release-x64`. Bản này dùng backend HTTPS riêng. Xem [cách cài](INSTALLATION_GUIDE.md), [cách build và ký](BUILD_GUIDE.md) và [ma trận nghiệm thu](WINDOWS_TEST_MATRIX.md). Lượt ghép đôi đang chạy trong VM tiếp tục dùng quy trình cập nhật lab cũ.
+
 > **Trạng thái ngày 12/12/2026:** 83/84 TASK Done; chỉ còn TASK-084 (một người khác chạy cài sạch theo [hướng dẫn bàn giao](evidence/TASK-084-handoff.md)). Windows Service + Tray thực thi quota, lịch, khóa ứng dụng theo policy, lọc DNS/SafeSearch và thưởng giờ trên VM Windows 11, kể cả khi mất kết nối máy chủ. Bộ cài sạch: `dist/OpenGuardKids-Agent-Lab-Setup.exe` (SHA-256 ghi trong `evidence/TASK-084-independent-run.md`). Hồi quy mã cuối: 80 PASS, 0 FAIL, 2 NOT RUN (`031_service_store`, `032_http_csrf`) trong 82 bài. Các mục theo TASK bên dưới là nhật ký phát triển; câu “còn In Progress/chưa nối” trong đó phản ánh thời điểm viết — trạng thái hiện hành nằm ở [Checklist](Checklist_OpenGuard_Kids.md) và [PROGRESS.md](PROGRESS.md).
 
 Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài liệu nguồn yêu cầu thêm Windows 10 x64, nhưng chủ dự án đã loại hệ điều hành đó khỏi cổng hoàn thành bản cá nhân ngày 08/12/2026. Dự án chưa có bằng chứng tương thích Windows 10.

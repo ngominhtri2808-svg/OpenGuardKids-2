@@ -1,0 +1,54 @@
+name: Windows x64 lab release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Prepare build environment
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --only-binary=:all: --no-deps -r scripts/agent-runtime.lock
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install ruff mypy pip-audit
+          exit $LASTEXITCODE
+      - name: Lint and check package builder types
+        run: |
+          ruff check --select E9,F63,F7,F82 app scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m mypy --follow-imports=skip scripts/build_agent_package.py
+          exit $LASTEXITCODE
+      - name: Audit pinned runtime dependencies
+        run: pip-audit --no-deps --disable-pip -r scripts/agent-runtime.lock
+      - name: Build and verify Windows x64 installer
+        run: .\scripts\build-installer.ps1
+      - name: Unit and integration regression
+        run: .\scripts\test-regression.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openguardkids-windows-x64-lab
+          path: dist/release-x64/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-regression-results
+          path: dist/release-regression/
+          if-no-files-found: ignore

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -68,7 +69,7 @@ def main() -> int:
         "results": results,
         "summary": {"passed": passed, "failed": failed, "total": len(results)},
     }
-    evidence_path = ROOT / "evidence" / "TASK-079-security-verification.json"
+    evidence_path = Path(os.environ.get("OGK_TEST_EVIDENCE_DIR", ROOT / "evidence")) / "TASK-079-security-verification.json"
     evidence_path.parent.mkdir(parents=True, exist_ok=True)
     evidence_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"\nSecurity suite: {passed}/{len(results)} PASS; {failed} FAIL")

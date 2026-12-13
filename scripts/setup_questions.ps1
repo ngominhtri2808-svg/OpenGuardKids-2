@@ -163,7 +163,7 @@ function Read-Certificate([string[]]$Folders) {
     }
 }
 
-function Read-ServerOrigin([string]$Pin) {
+function Read-ServerOrigin([string]$Pin, [string]$Runtime, [string]$CaFile) {
     while ($true) {
         $answer = Read-SetupAnswer '5. Địa chỉ máy chủ, ví dụ https://172.30.80.1:18444'
         if ($answer -and $answer -notmatch '^[a-z]+://') { $answer = "https://$answer" }
@@ -171,6 +171,16 @@ function Read-ServerOrigin([string]$Pin) {
         if (-not $answer -or -not $origin -or -not $origin.IsAbsoluteUri -or $origin.Scheme -ne 'https' -or -not $origin.Host -or
             $origin.PathAndQuery -ne '/' -or $origin.UserInfo -or $origin.Fragment) {
             Write-SetupProblem 'Cần địa chỉ https gốc, không kèm đường dẫn phía sau.'
+            continue
+        }
+        if ($Runtime) {
+            $code = 'import sys; from app.security.tls import connect_pinned, create_pinned_client_context; sock = connect_pinned(sys.argv[1], int(sys.argv[2]), sys.argv[3], context=create_pinned_client_context(sys.argv[4] if len(sys.argv) > 4 else None), timeout=5); sock.close()'
+            # Use the same trust, hostname and certificate pin checks as the agent.
+            $parameters = @('-I', '-c', $code, $origin.IdnHost, $origin.Port, $Pin)
+            if ($CaFile) { $parameters += $CaFile }
+            & $Runtime @parameters
+            if ($LASTEXITCODE -eq 0) { Write-Host '   Đã xác minh TLS và mã chứng chỉ.'; return $origin }
+            Write-SetupProblem 'Không xác minh được kết nối TLS. Kiểm tra tên máy chủ, mạng, chứng chỉ và đồng hồ.'
             continue
         }
         try { $actual = Get-ServerPin $origin } catch {
@@ -182,8 +192,14 @@ function Read-ServerOrigin([string]$Pin) {
     }
 }
 
-function Read-DnsChoice {
+function Read-DnsChoice([switch]$AutomaticOnly) {
     while ($true) {
+        if ($AutomaticOnly) {
+            $answer = (Read-SetupAnswer 'Lọc web IPv4 khi chỉ trẻ đăng nhập: Enter để tự động hoặc off để tắt').ToLowerInvariant()
+            if ($answer -in '', 'auto', 'off') { return $answer }
+            Write-SetupProblem 'Nhấn Enter để bật tự động, hoặc gõ off.'
+            continue
+        }
         $answer = (Read-SetupAnswer '6. DNS cho lọc web: Enter để tự động (nên dùng), off để tắt lọc web, hoặc một địa chỉ IPv4').ToLowerInvariant()
         if ($answer -in '', 'auto', 'off') { return $answer }
         $address = $null
@@ -195,16 +211,16 @@ function Read-DnsChoice {
     }
 }
 
-function Read-SetupAnswers([string[]]$Folders) {
+function Read-SetupAnswers([string[]]$Folders, [string]$PackagedRuntime) {
     Write-Host ''
     Write-Host 'Cài OpenGuard Kids. Nhập sai thì sửa được ngay; chưa có gì thay đổi trên máy cho tới khi bạn đồng ý cài.'
     while ($true) {
         $account = Read-ChildAccount
-        $python = Read-PythonPath
+        $python = if (-not $PackagedRuntime) { Read-PythonPath }
         $trust = Read-PolicyTrust $Folders
         $certificate = Read-Certificate $Folders
-        $origin = Read-ServerOrigin $certificate.Pin
-        $dns = Read-DnsChoice
+        $origin = Read-ServerOrigin $certificate.Pin $PackagedRuntime $certificate.Path
+        $dns = Read-DnsChoice -AutomaticOnly:([bool]$PackagedRuntime)
         Write-Host ''
         Write-Host "Tài khoản của trẻ: $account"
         Write-Host "Máy chủ:           $($origin.GetLeftPart([UriPartial]::Authority))"

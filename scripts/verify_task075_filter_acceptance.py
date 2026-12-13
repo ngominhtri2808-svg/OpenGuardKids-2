@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import platform
 import socket
 import socketserver
@@ -26,7 +27,7 @@ from app.safe_search import safe_search_cname_target  # noqa: E402
 
 CORPUS_PATH = PROJECT_ROOT / "catalogs" / "task074_safe_domain_corpus.json"
 SAFE_SEARCH_PATH = PROJECT_ROOT / "catalogs" / "safe_search_policy_strict.json"
-REPORT_PATH = PROJECT_ROOT / "evidence" / "TASK-075-domain-results.json"
+REPORT_PATH = Path(os.environ.get("OGK_TEST_EVIDENCE_DIR", PROJECT_ROOT / "evidence")) / "TASK-075-domain-results.json"
 MIN_BLOCK_RATE = 0.95
 
 

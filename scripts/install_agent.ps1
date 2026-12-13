@@ -8,7 +8,8 @@ param(
     [string]$DnsUpstream,
     [Parameter(Mandatory = $true, ParameterSetName = 'Interactive')][switch]$InteractiveSetup,
     [Parameter(Mandatory = $true, ParameterSetName = 'Manual')][string]$PythonExecutable,
-    [Parameter(Mandatory = $true, ParameterSetName = 'Prepared')][switch]$PreparedLab
+    [Parameter(Mandatory = $true, ParameterSetName = 'Prepared')][switch]$PreparedLab,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Standalone')][switch]$StandaloneSetup
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,11 +32,12 @@ function Update-PreparedApp([string]$PackageRoot, [string]$InstallRoot, [string]
     return $previousApp
 }
 
-function Register-TrayAtSignIn([string]$Account, [string]$InstallRoot) {
+function Register-TrayAtSignIn([string]$Account, [string]$InstallRoot, [switch]$PackagedRuntime) {
     # Mở biểu tượng khay khi tài khoản của trẻ đăng nhập, với quyền thường.
     $user = (New-Object Security.Principal.NTAccount($Account)).Translate(
         [Security.Principal.SecurityIdentifier]).Translate([Security.Principal.NTAccount]).Value
-    $action = New-ScheduledTaskAction -Execute (Join-Path $InstallRoot '.venv\Scripts\pythonw.exe') `
+    $windowless = if ($PackagedRuntime) { 'runtime\pythonw.exe' } else { '.venv\Scripts\pythonw.exe' }
+    $action = New-ScheduledTaskAction -Execute (Join-Path $InstallRoot $windowless) `
         -Argument ('"{0}" --autostart' -f (Join-Path $InstallRoot 'app\tray_agent.py'))
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 4
@@ -54,10 +56,16 @@ $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIde
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Chạy bộ cài bằng PowerShell Administrator trong VM lab.'
 }
+$sourceRoot = Split-Path -Parent $PSScriptRoot
+if ($StandaloneSetup) {
+    . (Join-Path $PSScriptRoot 'setup_questions.ps1')
+    . (Join-Path $PSScriptRoot 'install_standalone.ps1')
+    Install-StandaloneAgent -SourceRoot $sourceRoot
+    return
+}
 if ((Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine') {
     throw 'Bộ cài này dành cho VM Hyper-V lab.'
 }
-$sourceRoot = Split-Path -Parent $PSScriptRoot
 if ($PreparedLab) {
     $settings = Get-Content -LiteralPath (Join-Path $sourceRoot 'vm-lab/setup.json') -Raw | ConvertFrom-Json
     if ($settings.ComputerName -ne $env:COMPUTERNAME -or $settings.CertificatePin -notmatch '^[A-Fa-f0-9]{64}$') {

@@ -2,6 +2,7 @@ param(
     [switch]$WithoutGuestPassword,
     [switch]$PrepareInstall,
     [switch]$PreparedVmSetup,
+    [switch]$StandaloneSetup,
     [ValidatePattern('^vm-acceptance-\d{8}-\d{6}$')][string]$PreparedVmProfile,
     [ValidatePattern('^[a-f0-9]{8}$')][string]$TrustForTransfer
 )
@@ -14,6 +15,15 @@ $files = @('OpenGuardKids-Agent-Lab-Setup.exe', 'OpenGuardKids-Agent-Lab.zip')
 $label = 'both packages'
 $addTrust = $PrepareInstall -or $TrustForTransfer
 if ($PreparedVmProfile -and -not $PreparedVmSetup) { throw 'Use -PreparedVmProfile with -PreparedVmSetup.' }
+if ($StandaloneSetup -and ($PreparedVmSetup -or $TrustForTransfer)) {
+    throw 'Use -StandaloneSetup with optional -PrepareInstall.'
+}
+if ($StandaloneSetup) {
+    $sourceDirectory = Join-Path $sourceDirectory 'release-x64'
+    $files = @('OpenGuardKids-Agent-Lab-x64-Setup.exe', 'SHA256SUMS.txt')
+    $WithoutGuestPassword = $true
+    $label = 'standalone x64 setup and SHA-256 manifest'
+}
 if ($PreparedVmSetup) {
     if ($addTrust) { throw 'Use -PreparedVmSetup on its own.' }
     if ($PreparedVmProfile) { $sourceDirectory = Join-Path $sourceDirectory $PreparedVmProfile }
@@ -33,7 +43,7 @@ if ($addTrust) {
     if ($runId -notmatch '^vm-acceptance-\d{8}-\d{6}$') { throw 'Unexpected lab server run identifier.' }
     $publicDirectory = Join-Path $labDirectory $runId
     if ($PrepareInstall) {
-        $label = 'setup and public lab trust files'
+        $label += ' and public lab trust files'
     } else {
         $files = @()
         $label = 'public lab trust files'

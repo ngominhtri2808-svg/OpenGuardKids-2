@@ -4,14 +4,22 @@ param(
     [ValidateSet('Apply', 'Restore')]
     [string]$Mode,
     [string]$ExpectedGuestName,
-    [uint32]$InterfaceIndex
+    [uint32]$InterfaceIndex,
+    [switch]$Standalone
 )
 
 $ErrorActionPreference = 'Stop'
 $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or
-    (Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine') {
-    throw 'This command requires an Administrator console inside the Hyper-V lab guest.'
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'This command requires Administrator privileges.'
+}
+if ($Standalone) {
+    $root = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'OpenGuardKids'
+    if ($PSScriptRoot -ne $root -or -not (Test-Path -LiteralPath (Join-Path $root 'runtime\pythonservice.exe') -PathType Leaf)) {
+        throw 'The standalone DNS command must run from the installed OpenGuard Kids directory.'
+    }
+} elseif ((Get-CimInstance Win32_ComputerSystem).Model -ne 'Virtual Machine') {
+    throw 'The legacy DNS command requires the Hyper-V lab guest.'
 }
 $machine = [Environment]::MachineName
 $root = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'OpenGuardKids'

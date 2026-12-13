@@ -6,14 +6,28 @@ using System.Reflection;
 using System.Text;
 using System.Windows.Forms;
 
+#if STANDALONE
+[assembly: AssemblyTitle("OpenGuard Kids x64 Lab Setup")]
+[assembly: AssemblyCompany("OpenGuard Kids")]
+[assembly: AssemblyProduct("OpenGuard Kids")]
+[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyFileVersion("0.1.0.0")]
+#endif
+
 internal static class AgentSetup
 {
-    private static int Main()
+    private static int Main(string[] args)
     {
         string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         string staging = Path.Combine(programFiles, "OpenGuardKids-Setup-" + Guid.NewGuid().ToString("N"));
         try
         {
+#if STANDALONE
+            if (args.Length != 0)
+                return 2;
+            if (Environment.OSVersion.Version.Build < 19045 || !Environment.Is64BitOperatingSystem)
+                throw new PlatformNotSupportedException("Windows 10 22H2 hoặc Windows 11 x64 là bắt buộc.");
+#endif
             Directory.CreateDirectory(staging);
             string archive = Path.Combine(staging, "agent.zip");
             using (Stream payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("AgentPackage"))
@@ -28,6 +42,9 @@ internal static class AgentSetup
             string mode = File.Exists(Path.Combine(staging, "vm-lab", "setup.json"))
                 ? "-PreparedLab"
                 : "-InteractiveSetup";
+#if STANDALONE
+            mode = "-StandaloneSetup";
+#endif
             var start = new ProcessStartInfo
             {
                 FileName = powershell,

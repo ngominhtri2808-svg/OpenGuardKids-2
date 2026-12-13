@@ -45,11 +45,16 @@ RECOVERY_ACTIONS = (
 
 
 def prepare_service_runtime() -> Path:
-    """Keep pywin32 service host and helper DLL inside the project venv."""
+    """Keep the pywin32 host and its DLLs inside the installed runtime."""
     venv_root = Path(sys.exec_prefix).resolve()
+    project_root = Path(__file__).resolve().parents[1]
+    if venv_root == project_root / "runtime" and sys.prefix == sys.base_prefix:
+        service_exe = venv_root / "pythonservice.exe"
+        if not service_exe.is_file():
+            raise FileNotFoundError("The packaged pywin32 service host is missing")
+        return service_exe
     service_dir = Path(sys.prefix).resolve() / "Scripts"
     service_dir.mkdir(parents=True, exist_ok=True)
-    project_root = Path(__file__).resolve().parents[1]
     site_packages = service_dir.parent / "Lib" / "site-packages"
     site_packages.mkdir(parents=True, exist_ok=True)
     (site_packages / "openguardkids.pth").write_text(f"{project_root}\n", encoding="utf-8")
@@ -124,13 +129,15 @@ def configure_service_recovery() -> None:
 
 
 def run_lab_dns(mode: str, interface_index: int | None = None) -> None:
-    """Run the installed DNS script; it refuses to act outside the Hyper-V lab guest."""
+    """Run the DNS script for the installed runtime."""
     if mode == "Restore" and restore_quickly(data_directory()):
         return
     script = Path(os.environ["ProgramFiles"]) / "OpenGuardKids" / "lab_dns.ps1"
     powershell = Path(win32api.GetSystemDirectory()) / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     command = [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                "-File", str(script), "-Mode", mode]
+    if is_standalone_install():
+        command.append("-Standalone")
     if interface_index is not None:
         command += ["-ExpectedGuestName", win32api.GetComputerName(), "-InterfaceIndex", str(interface_index)]
     subprocess.run(
@@ -148,26 +155,42 @@ def restore_lab_dns() -> None:
         servicemanager.LogErrorMsg(f"Lab IPv4 DNS restore requires attention ({type(exc).__name__})")
 
 
-def child_signed_in() -> bool:
-    """Whether the configured child account has a Windows session.
+def is_standalone_install() -> bool:
+    root = Path(os.environ["ProgramFiles"]) / "OpenGuardKids"
+    return Path(sys.executable).resolve().parent == root / "runtime"
 
-    Any lookup failure counts as signed in, so the no-tray deadline still
-    stops the service instead of leaving it running without a visible icon.
-    """
-    try:
-        text = (data_directory() / "child-account.sid").read_text(encoding="utf-8-sig").strip()
-        name, domain, _kind = win32security.LookupAccountSid(None, win32security.ConvertStringSidToSid(text))
-        wanted = (name.casefold(), domain.casefold())
-        server = win32ts.WTS_CURRENT_SERVER_HANDLE
-        for session in win32ts.WTSEnumerateSessions(server):
-            session_id = session["SessionId"]
-            user = win32ts.WTSQuerySessionInformation(server, session_id, win32ts.WTSUserName) or ""
+
+def _windows_accounts() -> tuple[tuple[str, str], list[tuple[str, str]]]:
+    text = (data_directory() / "child-account.sid").read_text(encoding="utf-8-sig").strip()
+    name, domain, _kind = win32security.LookupAccountSid(None, win32security.ConvertStringSidToSid(text))
+    wanted = (name.casefold(), domain.casefold())
+    server = win32ts.WTS_CURRENT_SERVER_HANDLE
+    accounts = []
+    for session in win32ts.WTSEnumerateSessions(server):
+        session_id = session["SessionId"]
+        user = win32ts.WTSQuerySessionInformation(server, session_id, win32ts.WTSUserName) or ""
+        if user:
             user_domain = win32ts.WTSQuerySessionInformation(server, session_id, win32ts.WTSDomainName) or ""
-            if (user.casefold(), user_domain.casefold()) == wanted:
-                return True
-        return False
+            accounts.append((user.casefold(), user_domain.casefold()))
+    return wanted, accounts
+
+
+def child_signed_in() -> bool:
+    """A lookup failure still starts the no-tray deadline."""
+    try:
+        wanted, accounts = _windows_accounts()
+        return wanted in accounts
     except (OSError, ValueError, pywintypes.error):
         return True
+
+
+def child_is_only_session() -> bool:
+    """System-wide IPv4 DNS is used only when the child's session is alone."""
+    try:
+        wanted, accounts = _windows_accounts()
+        return accounts == [wanted]
+    except (OSError, ValueError, pywintypes.error):
+        return False
 
 
 class OpenGuardKidsService(win32serviceutil.ServiceFramework):
@@ -240,6 +263,7 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
         )
         self.ReportServiceStatus(win32service.SERVICE_RUNNING)
         service_failed = False
+        standalone = is_standalone_install()
         next_retention_run = time.monotonic() + RETENTION_INTERVAL_SECONDS
         try:
             while win32event.WaitForSingleObject(self.stop_event, 1_000) == win32event.WAIT_TIMEOUT:
@@ -270,7 +294,7 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
                     )
                     break
                 elif dns_switch is not None and channel.tray_active():
-                    dns_switch.update(filtering=True)
+                    dns_switch.update(filtering=not standalone or child_is_only_session())
                 if runtime is not None and not runtime.thread.is_alive():
                     if runtime.stop_event.is_set():
                         break

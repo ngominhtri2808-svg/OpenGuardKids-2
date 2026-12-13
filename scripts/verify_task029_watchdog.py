@@ -142,6 +142,15 @@ def verify_wait_before_sign_in(store: LocalStateStore) -> None:
             assert not windows_service.child_signed_in(), "account without a session reported as signed in"
     print("Child session lookup: current account found, other account absent, failure keeps the deadline: PASS")
 
+    child = ("child", "pc")
+    parent = ("parent", "pc")
+    for accounts, expected in (([], False), ([child], True), ([child, parent], False), ([child, child], False)):
+        with patch.object(windows_service, "_windows_accounts", return_value=(child, accounts)):
+            assert windows_service.child_is_only_session() == expected
+    with patch.object(windows_service, "_windows_accounts", side_effect=OSError):
+        assert not windows_service.child_is_only_session()
+    print("Standalone IPv4 DNS requires a single identified child session: PASS")
+
 
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="ogk-task029-") as temp:

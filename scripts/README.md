@@ -8,6 +8,7 @@ Các file được giữ phẳng vì bộ cài, bài kiểm thử và tài liệ
 | Mở trang phụ huynh trên điện thoại cùng mạng nhà | `lab_phone_access.py` (cầu nối tạm, tự tắt sau 60 phút) |
 | Tạo khoá và chứng chỉ | `initialize_*.ps1`, `create_task078_lab_certificate.py`, `export_policy_trust.py`, `certificate_pin.py` |
 | Đóng gói bộ cài | `build_agent_package.py`, `AgentSetup.cs`, `AgentSetup.manifest` |
+| Build, xác minh và ký bản x64 | `build-release.ps1`, `build-installer.ps1`, `test-release.ps1`, `sign-release.ps1`, `test-regression.ps1`, `agent-runtime.lock` |
 | Cài và gỡ trên máy trẻ | `install_agent.ps1`, `setup_questions.ps1`, `provision_task030_acl.ps1`, `uninstall_agent.ps1`, `check_environment.py`, `check_prepared_upgrade.py` |
 | Chép gói vào máy ảo | `stage_agent_in_lab.ps1` |
 | Hỗ trợ thử nghiệm lab | `lab_*.py`, `lab_dns.ps1`, `prepare_*.py`, `inspect_*.py`, `queue_*.py`, `wait_*.py`, `task045_preflight.pyw`, `build_task047_050_lab_apps.ps1` |
