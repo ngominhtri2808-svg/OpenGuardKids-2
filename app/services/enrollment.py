@@ -15,6 +15,7 @@ from app.repositories import get_child_for_parent
 from app.security.data_cipher import DataCipher
 from app.security.device_secrets import issue_device_secret
 from app.security.device_tokens import DeviceTokens, issue_device_tokens
+from app.services.commands import queue_current_lock
 from app.services.pairing_codes import (
     CONSENT_STATEMENT,
     CONSENT_STATEMENT_VERSION,
@@ -133,6 +134,7 @@ def enroll_device(
     session.add(device)
     session.flush()
     tokens = issue_device_tokens(session, device.id, signing_key, now=current)
+    queue_current_lock(session, device, now=current)
 
     encrypted_ip = data_cipher.encrypt_text(client_ip, purpose="audit_records.ip")
     encrypted_after = data_cipher.encrypt_text(

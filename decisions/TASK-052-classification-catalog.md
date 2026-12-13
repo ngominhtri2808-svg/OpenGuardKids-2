@@ -2,7 +2,7 @@
 
 - Trạng thái: TASK-052 Done theo verifier; catalog vẫn là dữ liệu tham khảo, chưa duyệt thành policy.
 - Người quyết định cuối cùng: Chủ dự án.
-- Nguồn: `OpenGuardKids_DanhMuc_PhanLoai_240.xlsx`, do chủ dự án cung cấp.
+- Nguồn: `tai-lieu-goc/OpenGuardKids_DanhMuc_PhanLoai_240.xlsx`, do chủ dự án cung cấp.
 
 ## Cách giữ dữ liệu
 

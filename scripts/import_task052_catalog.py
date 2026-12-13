@@ -16,7 +16,7 @@ from xml.etree import ElementTree as ET
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SOURCE_FILE = PROJECT_ROOT / "OpenGuardKids_DanhMuc_PhanLoai_240.xlsx"
+SOURCE_FILE = PROJECT_ROOT / "tai-lieu-goc" / "OpenGuardKids_DanhMuc_PhanLoai_240.xlsx"
 OUTPUT_FILE = PROJECT_ROOT / "catalogs" / "classification_catalog_seed_240.json"
 NS = {
     "main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",

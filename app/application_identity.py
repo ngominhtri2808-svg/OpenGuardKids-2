@@ -1,4 +1,4 @@
-"""Identify executable files by SHA-256, retaining process name as metadata."""
+"""Identify executable files by SHA-256, or by process name when a rule has no hash."""
 
 from __future__ import annotations
 
@@ -21,14 +21,43 @@ def sha256_file(executable_path: str | Path) -> str:
     return digest.hexdigest()
 
 
+class ExecutableHashes:
+    """Remember hashes per file version so a repeated scan does not read files again."""
+
+    def __init__(self, limit: int = 2000) -> None:
+        self._limit = limit
+        self._known: dict[tuple[str, int, int], str] = {}
+
+    @staticmethod
+    def _key(path: Path) -> tuple[str, int, int]:
+        details = path.stat()
+        return str(path).casefold(), details.st_size, details.st_mtime_ns
+
+    def known(self, path: Path) -> str | None:
+        """Return a hash only if this file version was read before."""
+        return self._known.get(self._key(path))
+
+    def sha256(self, path: Path) -> str:
+        key = self._key(path)
+        digest = self._known.get(key)
+        if digest is None:
+            digest = sha256_file(path)
+            if len(self._known) >= self._limit:
+                self._known = {}
+            self._known[key] = digest
+        return digest
+
+
 def identify_executable(
     executable_path: str | Path,
     policy: ApplicationPolicy,
+    *,
+    digest: str | None = None,
 ) -> dict[str, Any]:
-    """Match an executable to a rule by content hash; never trust name alone."""
+    """Match an executable by content hash, then by name for rules without a hash."""
     path = Path(executable_path)
     process_name = path.name.casefold()
-    digest = sha256_file(path)
+    digest = digest or sha256_file(path)
 
     for rule in policy.rules:
         if digest == rule.sha256:
@@ -42,6 +71,21 @@ def identify_executable(
                 "sha256": digest,
                 "reason": "sha256_match",
             }
+
+    named = next(
+        (rule for rule in policy.rules if rule.sha256 is None and process_name == rule.process_name), None,
+    )
+    if named is not None:
+        return {
+            "recognized": True,
+            "app_id": named.app_id,
+            "action": named.action,
+            "process_name": process_name,
+            "expected_process_name": named.process_name,
+            "renamed": False,
+            "sha256": digest,
+            "reason": "process_name_match",
+        }
 
     same_name = next((rule for rule in policy.rules if process_name == rule.process_name), None)
     return {

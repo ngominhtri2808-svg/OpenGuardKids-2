@@ -1,0 +1,18 @@
+{#- Shared template pieces. Import with: {% from "_ui.html" import icon, empty %} -#}
+{%- macro icon(name, class='') -%}
+<svg class="icon{% if class %} {{ class }}{% endif %}" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
+{%- endmacro -%}
+{%- macro empty(icon_name, title, text='') -%}
+<div class="empty">{{ icon(icon_name) }}<strong>{{ title }}</strong>{% if text %}<div>{{ text }}</div>{% endif %}</div>
+{%- endmacro -%}
+{#- The three ways a saved policy is described; the version number stays in the tooltip. -#}
+{%- macro version(policy_version, none_text) -%}
+<p class="version"{% if policy_version %} title="Cài đặt đang dùng: bản số {{ policy_version }}"{% endif %}>{% if policy_version %}Đang dùng cài đặt đã lưu{% else %}{{ none_text }}{% endif %}</p>
+{%- endmacro -%}
+{%- macro report_tabs(child_id, active) -%}
+<nav class="seg report-tabs" aria-label="Báo cáo">
+  {%- for key, path, label in [('usage', 'usage', 'Thời lượng'), ('top_apps', 'usage/apps', 'Ứng dụng'), ('top_domains', 'usage/domains', 'Trang web'), ('blocks', 'reports/blocks', 'Lần chặn')] %}
+  <a href="/parent/children/{{ child_id }}/{{ path }}"{% if key == active %} aria-current="true"{% endif %}>{{ label }}</a>
+  {%- endfor %}
+</nav>
+{%- endmacro -%}

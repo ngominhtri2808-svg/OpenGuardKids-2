@@ -232,7 +232,7 @@ def main() -> None:
                 require([item["name"] for item in parent_report["apps"]["apps"]] == ["Math Reader", "Drawing", "Puzzle Game"], "Unexpected synthetic parent app ranking")
                 require(all(item["name"] in html and item["duration"] in html for item in parent_report["apps"]["apps"]), "Child app list differs from parent top-app report")
                 require([item["domain"] for item in parent_report["domains"]["domains"]] == ["learn.example", "video.example"], "Unexpected synthetic parent domain ranking")
-                require(all(item["domain"] in html and f"{item['count']} lượt hỏi" in html for item in parent_report["domains"]["domains"]), "Child domain list differs from parent top-domain report")
+                require(all(item["domain"] in html and f"{item['count']} lượt" in html for item in parent_report["domains"]["domains"]), "Child domain list differs from parent top-domain report")
                 print("Today duration and complete app/domain rankings match the parent reports: PASS")
 
                 activity = parent_report["activity"]

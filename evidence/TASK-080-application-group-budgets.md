@@ -55,3 +55,21 @@ TASK-049 đã Done ngày 2026-12-06 sau bài lab bản sao Notepad thật. Chủ
 **Nghiệm thu một phần; chưa chấp nhận Done.** Chủ dự án đã gửi kết quả PASS cho verifier TASK-080, TASK-071 và TASK-072. API loopback trả health `ok`; tiến trình policy lab agent hiện không chạy. Chưa có xác nhận portal lưu group assignment/ngân sách qua tải lại, và chưa có log agent nhận policy nhóm trong lượt lab hiện tại. TASK-049 đã Done; TASK-045 và TASK-077 còn In Progress trong checklist. Cần hoàn thành các bằng chứng còn thiếu rồi mới nghiệm thu Done.
 
 Không yêu cầu gửi pairing code vào chat. Khi cần khởi chạy agent lại, chủ dự án phải tự chấp thuận ghép đôi trên portal và nhập mã dùng một lần trực tiếp vào prompt ẩn PowerShell; agent giữ credential trong RAM và cần để cửa sổ chạy mở.
+
+## Portal lưu và tải lại ngày 11/12/2026 — PASS
+
+`scripts/verify_task080_portal_reload.py` gọi đúng handler PUT/GET trang **Ứng dụng** với SQLite tạm, phiên phụ huynh tổng hợp và app ID tổng hợp (`study-lab`, `game-lab`, `other-lab`). Kết quả trên Windows 11, Python 3.14.10:
+
+```text
+Application groups and budgets saved as policy version 1: PASS
+Reload shows both group assignments, the ungrouped rule and both budgets: PASS
+Groups and budgets carried into policy version 2 after a quota edit: PASS
+Unlimited study and 45-minute game budget survive reload: PASS
+TASK-080 portal reload verification: PASS (temporary database removed; synthetic app IDs only)
+```
+
+Hồi quy cùng lượt PASS: TASK-080 nhóm, TASK-071, TASK-072, TASK-069. Ngân sách nhóm trên VM đã có lượt thực thi `game-lab`/`study-lab` theo nhóm tại TASK-050. Điều kiện còn lại duy nhất: TASK-077 được chủ dự án ký.
+
+## Kết luận ngày 11/12/2026
+
+**Done.** Verifier nhóm, portal reload, TASK-045, TASK-049 và TASK-077 đều đạt. TASK-077 được chủ dự án ký ngày 11/12/2026.

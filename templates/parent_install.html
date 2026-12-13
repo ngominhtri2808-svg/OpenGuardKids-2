@@ -1,0 +1,62 @@
+{% extends "_parent_base.html" %}
+{% from "_ui.html" import icon %}
+{% set nav_active = "install" %}
+{% set narrow = true %}
+{% macro copy_value(value, label) -%}
+<div class="copy-value"><code>{{ value }}</code><button class="btn btn-secondary btn-sm" type="button" data-copy="{{ value }}" aria-label="Sao chép {{ label }}">{{ icon('copy') }}<span>Sao chép</span></button></div>
+{%- endmacro %}
+{% block title %}Cài lên máy của con{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Cài lên máy của {{ child_name }}</h1><p>Giữ trang này mở trên điện thoại hoặc máy của bạn, và làm theo trên máy tính của con.</p></div></div>
+<div class="note warn page-note">{{ icon('alert') }}<div><strong>Bản thử nghiệm.</strong> Bộ cài hiện chỉ chạy trong máy ảo Hyper-V dùng để thử. Trên máy tính thật, bộ cài sẽ dừng và không thay đổi gì.</div></div>
+{% if details %}
+<ol class="steps">
+  <li class="card"><h2>Chuẩn bị máy của con</h2>
+    <ul>
+      <li>Máy ảo chạy Windows 11 64-bit, kết nối được tới máy chủ này.</li>
+      <li>Con dùng một tài khoản Windows thường, không có quyền quản trị. Bạn giữ mật khẩu của tài khoản quản trị.</li>
+      <li>Đã cài <a href="https://www.python.org/downloads/windows/" target="_blank" rel="noreferrer">Python 3.11 trở lên, bản 64-bit</a>, chọn cài cho mọi người dùng.</li>
+    </ul></li>
+  <li class="card"><h2>Tải bộ cài trên máy của con</h2>
+    <p>Mở trình duyệt trên máy của con và gõ địa chỉ dưới đây. Không cần đăng nhập tài khoản của bạn trên máy đó.</p>
+    {{ copy_value(origin ~ '/install', 'địa chỉ tải') }}
+    {% if ogk_is_lab() %}<p class="help">Trình duyệt có thể báo chứng chỉ chưa được tin cậy vì đây là máy chủ thử. Mã ở bước 4 giúp bạn chắc chắn đúng máy chủ.</p>{% endif %}</li>
+  <li class="card"><h2>Giải nén rồi mở bộ cài</h2>
+    <p>Bấm chuột phải vào <strong>OpenGuardKids-Setup.zip</strong>, chọn <strong>Extract All</strong>. Trong thư mục vừa giải nén, mở <strong>OpenGuardKids-Agent-Lab-Setup.exe</strong> và nhập mật khẩu quản trị khi Windows hỏi.</p>
+    <p class="help">Bộ cài thử nghiệm chưa có chữ ký số nên Windows có thể cảnh báo. Chỉ tiếp tục nếu bạn vừa tải file từ đúng địa chỉ ở bước 2.</p></li>
+  <li class="card"><h2>Trả lời các câu hỏi</h2>
+    <p>Chọn tài khoản Windows của con. Khi bộ cài hiện <strong>Mã chứng chỉ</strong>, so với mã này. Giống hệt thì gõ <strong>c</strong>; khác một ký tự thì gõ <strong>k</strong> rồi đóng bộ cài.</p>
+    {{ copy_value(details.pin, 'mã chứng chỉ') }}
+    <p>Khi bộ cài hỏi <strong>Địa chỉ máy chủ</strong>, nhập:</p>
+    {{ copy_value(origin, 'địa chỉ máy chủ') }}
+    <p>Ở câu hỏi DNS, nhấn Enter. Sau đó gõ <strong>c</strong> để bắt đầu cài.</p></li>
+  <li class="card"><h2>Nhập mã ghép</h2>
+    <p>Khi bộ cài hỏi mã ghép, tạo mã ở đây rồi nhập vào máy của con. Mã hết hạn sau 10 phút và không hiện ra khi gõ.</p>
+    <button class="btn btn-primary pair-button" type="button" data-child-id="{{ child_id }}">{{ icon('key') }}Tạo mã ghép</button>
+    <div class="pair-result" role="group" aria-label="Mã ghép thiết bị" hidden><span>Nhập mã này vào bộ cài trên máy của {{ child_name }}:</span><output class="pair-code"></output><span class="help pair-expiry"></span></div>
+    <p class="status-line pair-status" role="status" aria-live="polite"></p></li>
+  <li class="card"><h2>Kiểm tra</h2>
+    <p>Khởi động lại máy của con và đăng nhập tài khoản của con. Biểu tượng OpenGuard Kids hiện ở góc phải dưới màn hình. Trong <a href="/parent/dashboard">Tổng quan gia đình</a>, máy mới có trạng thái <strong>Vừa liên lạc</strong>.</p></li>
+</ol>
+<p class="foot">Nên nói trước với con về việc cài đặt. Con luôn thấy biểu tượng OpenGuard Kids và xem được các giới hạn đang áp dụng. Mã SHA-256 của file bộ cài: <code style="overflow-wrap:anywhere">{{ details.sha256 }}</code></p>
+{% else %}
+<section class="card"><div class="empty">{{ icon('alert') }}<strong>Máy chủ chưa sẵn sàng để cài</strong><div>Máy chủ thiếu bộ cài, chứng chỉ HTTPS hoặc khoá chính sách. Hãy liên hệ người quản lý máy chủ.</div></div></section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>window.OGK_CSRF = {{ csrf_token|tojson }};</script>
+<script src="/static/js/pairing.js?v=20261213t"></script>
+<script>
+document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", async () => {
+  const label = button.querySelector("span");
+  try {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    label.textContent = "Đã sao chép";
+  } catch (_) {
+    window.getSelection().selectAllChildren(button.parentElement.querySelector("code"));
+    label.textContent = "Nhấn Ctrl+C";
+  }
+  window.setTimeout(() => { label.textContent = "Sao chép"; }, 2500);
+}));
+</script>
+{% endblock %}

@@ -11,6 +11,44 @@ class _LastInputInfo(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
 
+class _SessionState(ctypes.Structure):
+    # Prefix of WTSINFOEX_LEVEL1_W. Only read the state and lock flag.
+    _fields_ = [("session_id", wintypes.ULONG), ("state", ctypes.c_int), ("flags", wintypes.LONG)]
+
+
+class _SessionInfoData(ctypes.Union):
+    _fields_ = [("session", _SessionState), ("alignment", ctypes.c_longlong)]
+
+
+class _SessionInfo(ctypes.Structure):
+    _fields_ = [("level", wintypes.DWORD), ("data", _SessionInfoData)]
+
+
+def _session_is_unlocked() -> bool:
+    wts = ctypes.WinDLL("wtsapi32", use_last_error=True)
+    query = wts.WTSQuerySessionInformationW
+    query.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.c_int,
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD),
+    ]
+    query.restype = wintypes.BOOL
+    wts.WTSFreeMemory.argtypes = [ctypes.c_void_p]
+    wts.WTSFreeMemory.restype = None
+    buffer = ctypes.c_void_p()
+    size = wintypes.DWORD()
+    # Local server, calling session, WTSSessionInfoEx.
+    if not query(None, 0xFFFFFFFF, 25, ctypes.byref(buffer), ctypes.byref(size)):
+        return False
+    try:
+        if not buffer.value or size.value < ctypes.sizeof(_SessionInfo):
+            return False
+        info = ctypes.cast(buffer, ctypes.POINTER(_SessionInfo)).contents
+        return info.level == 1 and info.data.session.state == 0 and info.data.session.flags == 1
+    finally:
+        if buffer.value:
+            wts.WTSFreeMemory(buffer)
+
+
 class WindowsActivitySource:
     """Read last-input age and whether the current input desktop is locked.
 
@@ -39,6 +77,11 @@ class WindowsActivitySource:
         tick_count = int(kernel32.GetTickCount64())
         idle_milliseconds = ((tick_count & 0xFFFFFFFF) - int(info.dwTime)) & 0xFFFFFFFF
         idle_seconds = idle_milliseconds / 1000.0
+
+        # A disconnected session may still expose its default desktop via
+        # OpenInputDesktop. Require an active, unlocked WTS session as well.
+        if not _session_is_unlocked():
+            return {"workstation_locked": True, "idle_seconds": idle_seconds}
 
         user32.OpenInputDesktop.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         user32.OpenInputDesktop.restype = wintypes.HANDLE
@@ -72,3 +115,28 @@ class WindowsActivitySource:
                 user32.CloseDesktop(desktop)
 
         return {"workstation_locked": workstation_locked, "idle_seconds": idle_seconds}
+
+    def foreground_process_id(self) -> int | None:
+        """Return an ephemeral process ID without inspecting window title or content."""
+        import pywintypes
+        import win32gui
+        import win32process
+
+        try:
+            window = win32gui.GetForegroundWindow()
+            if window:
+                _, pid = win32process.GetWindowThreadProcessId(window)
+                if win32gui.GetClassName(window) == "ApplicationFrameWindow":
+                    # Store apps draw inside a shared frame; use the process of the app itself.
+                    owners: list[int] = []
+
+                    def note(child: int, _extra: object) -> bool:
+                        owners.append(win32process.GetWindowThreadProcessId(child)[1])
+                        return True
+
+                    win32gui.EnumChildWindows(window, note, None)
+                    pid = next((owner for owner in owners if owner != pid), pid)
+                return pid or None
+        except pywintypes.error:
+            pass
+        return None

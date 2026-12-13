@@ -5,10 +5,14 @@ This app deliberately does not mount the API or read the real store.
 """
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
+from app.exit_code import is_valid_code
+from app.deployment import install_template_globals, render_static_page
+from app.schemas.category_filter import CATEGORY_FIELDS, CategoryFilterPolicy
+from app.schemas.safety import SafetyExceptionPolicy
 
 
 app = FastAPI(
@@ -22,7 +26,18 @@ app.mount(
     StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "static")),
     name="static",
 )
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+class _DemoTemplates(Jinja2Templates):
+    """``?child=demo-child-2`` shows the same sample page for the second child."""
+
+    def TemplateResponse(self, *args, **kwargs):
+        context = kwargs.get("context") or {}
+        if "child_id" in context and kwargs["request"].query_params.get("child") == "demo-child-2":
+            kwargs["context"] = {**context, "child_id": "demo-child-2", "child_name": "Gia Bảo (demo)"}
+        return super().TemplateResponse(*args, **kwargs)
+
+
+templates = _DemoTemplates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+install_template_globals(templates)
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -63,10 +78,42 @@ def parent_dashboard_preview(request: Request) -> HTMLResponse:
         request=request,
         name="parent_dashboard_real.html",
         context={
+            # Same per-device shape as the real /parent/dashboard route so the
+            # device list agrees with device_count.
             "children": [
-                {"id": "demo-child-1", "name": "Minh Anh", "device_count": 2},
-                {"id": "demo-child-2", "name": "Gia Bảo", "device_count": 1},
+                {"id": "demo-child-1", "name": "Minh Anh", "device_count": 2,
+                 "manual_lock": {"locked": False, "status": None, "status_text": None},
+                 "has_games": True,
+                 "exit_code_set": True,
+                 "pending": {"extra_time": 1, "false_block": 1, "reward": 1, "total": 3},
+                 "pending_items": [
+                    {"kind": "extra_time", "id": 101, "minutes": 15, "when": "14:30 06/12/2026"},
+                    {"kind": "reward", "id": "demo-task-104", "title": "Hoàn thành bài tập Toán", "minutes": 15,
+                     "when": "14:10 06/12/2026"},
+                    {"kind": "false_block", "id": "205", "domain": "study.example", "when": "14:42 06/12/2026"},
+                 ],
+                 "today": {"used_minutes": 85, "limit_minutes": 120, "percent": 71, "online": 1},
+                 "devices": [
+                    {"id": "demo-device-1", "label": "a1b2c3d4", "name": "Laptop của Minh Anh",
+                     "custom_name": "Laptop của Minh Anh", "enrolled_on": "02/12/2026", "revoked": False,
+                     "recent": True, "quota_seconds": 5100, "policy_version": 7, "settings_current": True,
+                     "received": True},
+                    {"id": "demo-device-2", "label": "e5f6a7b8", "name": "Máy tính 2", "custom_name": None,
+                     "enrolled_on": "05/12/2026", "revoked": False, "recent": False, "quota_seconds": None,
+                     "policy_version": None, "settings_current": None, "received": True},
+                 ]},
+                {"id": "demo-child-2", "name": "Gia Bảo", "device_count": 1,
+                 "manual_lock": {"locked": True, "status": "applied", "status_text": "máy của trẻ đã áp dụng"},
+                 "has_games": False,
+                 "pending": {"extra_time": 0, "false_block": 0, "reward": 0, "total": 0},
+                 "today": {"used_minutes": 21, "limit_minutes": 90, "percent": 23, "online": 1},
+                 "devices": [
+                    {"id": "demo-device-3", "label": "c9d0e1f2", "name": "Máy tính 1", "custom_name": None,
+                     "enrolled_on": "06/12/2026", "revoked": False, "recent": True, "quota_seconds": 1260,
+                     "policy_version": 3, "settings_current": False, "received": True},
+                 ]},
             ],
+            "overview": {"children": 2, "devices": 3, "online": 2, "pending": 3, "locked": 1},
             "pending_deletions": [],
             "csrf_token": "demo-only-token",
         },
@@ -86,6 +133,26 @@ def quota_preview(request: Request) -> HTMLResponse:
             "csrf_token": "demo-only-token",
         },
     )
+
+
+@app.get("/install-preview", response_class=HTMLResponse, include_in_schema=False)
+def install_preview(request: Request) -> HTMLResponse:
+    """Render the install guide with a made-up address and codes."""
+    return templates.TemplateResponse(
+        request=request,
+        name="parent_install.html",
+        context={
+            "child_id": "demo-child-1", "child_name": "Minh Anh (demo)", "csrf_token": "demo-only-token",
+            "origin": "https://openguard.example",
+            "details": {"pin": " ".join(["0123abcd"] * 8), "sha256": "0" * 64},
+        },
+    )
+
+
+@app.get("/install-download-preview", response_class=HTMLResponse, include_in_schema=False)
+def install_download_preview(request: Request) -> HTMLResponse:
+    """The page opened on the child's computer; the demo has no file to download."""
+    return templates.TemplateResponse(request=request, name="install_download.html", context={"available": True})
 
 
 @app.get("/schedule-preview", response_class=HTMLResponse, include_in_schema=False)
@@ -159,6 +226,14 @@ def domains_preview(request: Request) -> HTMLResponse:
             "child_name": "Minh Anh (demo)",
             "csrf_token": "demo-only-token",
             "policy_version": 15,
+            "category_enabled": True,
+            "categories": [
+                {"code": code, "label": label, "help": note, "access": getattr(CategoryFilterPolicy(), code)}
+                for code, label, note in CATEGORY_FIELDS
+            ],
+            "safety": SafetyExceptionPolicy(
+                school_portal_domains=["school.example"], rescue_service_domains=["tongdai111.vn"],
+            ),
             "blocked_domains": ["blocked.example", "games.example"],
             "allowed_domains": ["study.example", "allowed.example"],
         },
@@ -177,6 +252,15 @@ def usage_preview(request: Request) -> HTMLResponse:
         {"label": "11/12", "duration": "1g 15p", "width_percent": 52},
         {"label": "Hôm nay", "duration": "55p", "width_percent": 38},
     ]
+    # Demo columns: Sun 06/12 … Sat 12/12, 90 min on weekdays, 150 min at weekends.
+    from app.services.usage_reports import daily_columns, format_duration
+
+    demo_days = [("CN", "06/12", 85, 150), ("T2", "07/12", 130, 90), ("T3", "08/12", 65, 90),
+                 ("T4", "09/12", 100, 90), ("T5", "10/12", 145, 90), ("T6", "11/12", 75, 90), ("T7", "12/12", 55, 150)]
+    columns = daily_columns(
+        [{"label": f"{w} {d}", "date": d, "seconds": m * 60, "duration": format_duration(m * 60)} for w, d, m, _ in demo_days],
+        {d: limit * 60 for _, d, _, limit in demo_days},
+    )
     weekly = [
         {"label": "Tuần 43", "week_start": "19/10", "duration": "8g 30p", "width_percent": 70},
         {"label": "Tuần 44", "week_start": "26/10", "duration": "10g 05p", "width_percent": 84},
@@ -191,6 +275,8 @@ def usage_preview(request: Request) -> HTMLResponse:
         context={
             "child_id": "demo-child-1",
             "child_name": "Minh Anh (demo)",
+            "daily_columns": columns,
+            "has_limits": True,
             "report_timezone": "Giờ Việt Nam (UTC+7)",
             "has_usage": True,
             "daily": daily,
@@ -306,6 +392,7 @@ def blocks_requests_preview(request: Request) -> HTMLResponse:
             "blocked_app_count": 3,
             "blocked_domain_count": 5,
             "blocks": blocks,
+            "time_events": [{"title": "Bắt đầu khoá", "detail": "Hạn mức trong ngày", "occurred_at": "12/12/2026 19:00:00"}],
             "requests": requests,
             "has_blocks": True,
             "has_requests": True,
@@ -323,6 +410,41 @@ def extra_time_preview(request: Request) -> HTMLResponse:
             "child_id": "demo-child-1",
             "child_name": "Minh Anh (demo)",
             "csrf_token": "demo-only-token",
+            "reports": [
+                {
+                    "report_id": 205,
+                    "domain": "study.example",
+                    "status": "pending",
+                    "created_at": "2026-12-06T14:42:00+07:00",
+                    "device_id": "demo-device-01",
+                    "platform": "Windows 11 x64 (demo)",
+                    "agent_version": "0.1.0-lab",
+                },
+                {
+                    "report_id": 198,
+                    "domain": "library.example",
+                    "status": "approved",
+                    "created_at": "2026-12-05T16:20:00+07:00",
+                    "device_id": "demo-device-01",
+                    "platform": "Windows 11 x64 (demo)",
+                    "agent_version": "0.1.0-lab",
+                },
+                {
+                    "report_id": 173,
+                    "domain": "video.example",
+                    "status": "rejected",
+                    "created_at": "2026-12-03T19:05:00+07:00",
+                    "device_id": "demo-device-02",
+                    "platform": "Windows 10 x64 (demo)",
+                    "agent_version": "0.1.0-lab",
+                },
+            ],
+            "tasks": [
+                {"id": "demo-task-1", "title": "Hoàn thành bài tập Toán", "reward_minutes": 15, "status": "submitted",
+                 "submitted_at": "2026-12-06T14:10:00+07:00"},
+                {"id": "demo-task-2", "title": "Dọn phòng", "reward_minutes": 10, "status": "approved",
+                 "submitted_at": "2026-12-05T10:00:00+07:00"},
+            ],
             "requests": [
                 {
                     "event_id": 101,
@@ -410,6 +532,7 @@ def audit_preview(request: Request) -> HTMLResponse:
         name="parent_audit.html",
         context={
             "child_id": "demo-child-1",
+            "child_name": "Minh Anh",
             "report_timezone": "Giờ Việt Nam (UTC+7)",
             "has_entries": True,
             "entries": [
@@ -451,6 +574,12 @@ def child_history_preview(request: Request) -> HTMLResponse:
         context={
             "has_entries": True,
             "entries": [
+                {
+                    "change": "Khoá / mở khoá trò chơi",
+                    "created_at": "07/12/2026 19:05",
+                    "before": "Trò chơi mở theo hạn mức và lịch.",
+                    "after": "Trò chơi bị khoá. Ứng dụng học tập vẫn dùng được.",
+                },
                 {
                     "change": "Đổi hạn mức hằng ngày",
                     "created_at": "06/12/2026 14:42",
@@ -596,3 +725,171 @@ def totp_preview(request: Request) -> HTMLResponse:
         name="parent_totp.html",
         context={},
     )
+
+
+@app.get("/login-preview", response_class=HTMLResponse, include_in_schema=False)
+def login_preview(request: Request) -> HTMLResponse:
+    """Render the parent sign-in screen; submitting it does nothing in the demo."""
+    return templates.TemplateResponse(request=request, name="parent_login.html", context={})
+
+
+@app.get("/register-preview", response_class=HTMLResponse, include_in_schema=False)
+def register_preview(request: Request) -> HTMLResponse:
+    """Render the parent sign-up screen; submitting it does nothing in the demo."""
+    page = templates.get_template("parent_register.html").render(request=request)
+    return HTMLResponse(render_static_page(page))
+
+
+# The templates link to the real backend paths. In the demo those paths
+# redirect to the matching preview page, so every menu item and button that
+# only navigates works. Actions that change data still need the real backend.
+_DEMO_REDIRECTS = {
+    "/parent/dashboard": "/parent-preview",
+    "/auth/login": "/login-preview",
+    "/auth/register": "/register-preview",
+    "/auth/totp": "/totp-preview",
+    "/child-view/report": "/child-report-preview",
+    "/child-view/changes": "/child-history-preview",
+}
+_DEMO_CHILD_PAGES = {
+    "quota": "/quota-preview",
+    "schedule": "/schedule-preview",
+    "applications": "/applications-preview",
+    "domains": "/domains-preview",
+    "usage": "/usage-preview",
+    "usage/apps": "/top-apps-preview",
+    "usage/domains": "/top-domains-preview",
+    "reports/blocks": "/blocks-requests-preview",
+    "requests": "/extra-time-preview",
+    "false-block-reports": "/false-block-preview",
+    "audit": "/audit-preview",
+    "child-report": "/child-report-preview",
+}
+
+
+def _add_demo_redirect(path: str, target: str) -> None:
+    async def redirect() -> RedirectResponse:
+        return RedirectResponse(target, status_code=307)
+
+    app.add_api_route(path, redirect, methods=["GET"], include_in_schema=False)
+
+
+for _path, _target in _DEMO_REDIRECTS.items():
+    _add_demo_redirect(_path, _target)
+
+
+# Sign-in endpoints the login and sign-up pages call. The demo has no accounts:
+# no session is ever open (200 with "authenticated": false, which the login
+# page reads as signed out without a console error),
+# the CSRF token is a fixed placeholder, and "signing in" simply opens the
+# demo dashboard. Nothing typed into the forms is stored.
+@app.get("/auth/session", include_in_schema=False)
+def demo_auth_session() -> JSONResponse:
+    return JSONResponse({"authenticated": False}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/auth/csrf", include_in_schema=False)
+def demo_auth_csrf() -> JSONResponse:
+    return JSONResponse({"csrf_token": "demo"}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/auth/login", include_in_schema=False)
+def demo_auth_login() -> JSONResponse:
+    return JSONResponse({"demo": True}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/auth/logout", include_in_schema=False)
+def demo_auth_logout() -> JSONResponse:
+    return JSONResponse({"demo": True}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/auth/register", include_in_schema=False)
+def demo_auth_register() -> JSONResponse:
+    return JSONResponse(
+        {"message": "Bản demo không tạo tài khoản. Bản thật sẽ tạo tài khoản và chuyển sang bước đăng nhập."},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/parent/pending-summary", include_in_schema=False)
+def demo_pending_summary() -> JSONResponse:
+    """Fixed counts for the opt-in notice; the demo never reports a new request."""
+    return JSONResponse({"extra_time": 1, "false_block": 1, "reward": 1, "total": 3}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/parent/child-names", include_in_schema=False)
+def demo_child_names() -> JSONResponse:
+    return JSONResponse({"children": [
+        {"id": "demo-child-1", "name": "Minh Anh", "pending": 3}, {"id": "demo-child-2", "name": "Gia Bảo", "pending": 0},
+    ]}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/parent/children/{child_id}/{page:path}", include_in_schema=False)
+def demo_child_page(child_id: str, page: str) -> RedirectResponse:
+    """Send a child-profile link to its preview page."""
+    target = _DEMO_CHILD_PAGES.get(page)
+    if target is None:
+        raise HTTPException(status_code=404)
+    query = "?child=demo-child-2" if child_id == "demo-child-2" else ""
+    return RedirectResponse(target + query, status_code=307)
+
+
+@app.post("/parent/children/{child_id}/child-view", include_in_schema=False)
+def demo_child_view(child_id: str) -> RedirectResponse:
+    """Hand-off button: open the child report preview instead of a child session."""
+    return RedirectResponse("/child-report-preview", status_code=303)
+
+
+@app.post("/parent/children/{child_id}/requests/{request_type}/{request_id}/{decision}", include_in_schema=False)
+@app.post("/parent/children/{child_id}/reward-tasks/{request_id}/{decision}", include_in_schema=False)
+def demo_decide_request(child_id: str, request_id: str, decision: str, request_type: str = "reward") -> dict[str, str]:
+    """Answer a review button; the demo stores no decision."""
+    if decision not in {"approved", "rejected"}:
+        raise HTTPException(status_code=404)
+    return {"decision": decision, "message": "Bản demo: quyết định không được lưu."}
+
+
+@app.post("/parent/children/{child_id}/manual-lock/{action}", include_in_schema=False)
+def demo_manual_lock(child_id: str, action: str) -> dict[str, object]:
+    """Pretend the lock command was queued; nothing reaches a device in the demo."""
+    if action not in {"lock", "unlock"}:
+        raise HTTPException(status_code=404)
+    locked = action == "lock"
+    return {
+        "locked": locked,
+        "status": "pending",
+        "status_text": "đang chờ máy của trẻ nhận lệnh (demo)",
+        "devices": 1,
+        "message": "Bản demo: lệnh không gửi tới máy thật.",
+    }
+
+
+@app.put("/parent/children/{child_id}/exit-code", include_in_schema=False)
+async def demo_set_exit_code(child_id: str, request: Request) -> dict[str, object]:
+    """Check the format only; the demo stores nothing."""
+    body = await request.json()
+    if not is_valid_code(body.get("code")):
+        raise HTTPException(status_code=422, detail="exit_code_invalid")
+    return {"set": True}
+
+
+@app.delete("/parent/children/{child_id}/exit-code", include_in_schema=False)
+def demo_remove_exit_code(child_id: str) -> dict[str, object]:
+    return {"set": False}
+
+
+@app.post("/parent/devices/{device_id}/remove", include_in_schema=False)
+def demo_remove_device(device_id: str) -> dict[str, object]:
+    return {"device_id": device_id, "removed": True}
+
+
+@app.put("/parent/devices/{device_id}/name", include_in_schema=False)
+async def demo_rename_device(device_id: str, request: Request) -> dict[str, str]:
+    """Echo the new name; the demo stores nothing."""
+    body = await request.json()
+    name = " ".join(str(body.get("name", "")).split())
+    if not name:
+        raise HTTPException(status_code=422, detail="device_name_required")
+    if len(name) > 40:
+        raise HTTPException(status_code=422, detail="device_name_too_long")
+    return {"device_id": device_id, "name": name}

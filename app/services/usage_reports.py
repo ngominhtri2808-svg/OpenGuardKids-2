@@ -23,6 +23,20 @@ def format_duration(seconds: int) -> str:
     return f"{minutes} phút" if minutes else f"{seconds} giây"
 
 
+TIME_EVENT_NAMES = {
+    "quota_warning": "Nhắc sắp hết giờ",
+    "locked": "Bắt đầu khoá",
+    "override_granted": "Được cộng thêm giờ",
+}
+TIME_EVENT_SUBJECTS = {
+    "daily_quota": "Hạn mức trong ngày",
+    "weekly_schedule": "Ngoài khung giờ",
+    "parent_lock": "Phụ huynh bấm khoá",
+    "extra_time": "Yêu cầu thêm giờ",
+    "reward_task": "Nhiệm vụ thưởng giờ",
+}
+
+
 def build_usage_report(session: Session, child_id: str, *, today: date | None = None) -> dict[str, object]:
     """Aggregate completed app sessions into seven local days and eight weeks."""
     report_day = today or datetime.now(REPORT_TZ).date()
@@ -272,6 +286,30 @@ def build_block_request_report(
             }
         )
 
+    time_rows = session.execute(
+        select(UsageEvent)
+        .where(
+            UsageEvent.child_id == child_id,
+            UsageEvent.event_type.in_(tuple(TIME_EVENT_NAMES)),
+            UsageEvent.ts >= start_utc,
+            UsageEvent.ts < end_utc,
+        )
+        .order_by(desc(UsageEvent.ts), desc(UsageEvent.id))
+        .limit(50)
+    ).scalars().all()
+    time_events = []
+    for event in time_rows:
+        event_ts = event.ts if event.ts.tzinfo is not None else event.ts.replace(tzinfo=timezone.utc)
+        subject = decode_subject(
+            event.subject_ciphertext, event.subject_nonce, event.subject_key_id, "usage_events.subject",
+        )
+        duration = f" · {format_duration(event.duration_sec)}" if event.duration_sec else ""
+        time_events.append({
+            "title": TIME_EVENT_NAMES[event.event_type],
+            "detail": TIME_EVENT_SUBJECTS.get(subject, subject) + duration,
+            "occurred_at": event_ts.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
+        })
+
     request_rows = session.execute(
         select(UsageEvent, RequestDecision.decision)
         .outerjoin(RequestDecision, RequestDecision.unlock_request_event_id == UsageEvent.id)
@@ -348,9 +386,56 @@ def build_block_request_report(
         "blocked_domain_count": block_counts["blocked_domain"],
         "blocked_total": sum(block_counts.values()),
         "blocks": blocks,
+        "time_events": time_events,
         "requests": requests,
         "has_blocks": bool(blocks),
         "has_requests": bool(requests),
         "window_start": first_week_start,
         "window_end": report_day,
     }
+
+
+def daily_columns(daily: list[dict[str, object]], limits: dict[str, int | None]) -> list[dict[str, object]]:
+    """Seven columns for the parent chart: use against the daily limit.
+
+    ``limits`` maps each ISO date to that day's limit in seconds under the
+    current policy (``None`` when no quota is set). Heights share one scale,
+    the larger of the longest day and the highest limit, so the limit line
+    and the bars can be compared directly.
+    """
+    scale = max(
+        [int(item["seconds"]) for item in daily] + [limit for limit in limits.values() if limit],
+        default=0,
+    )
+    columns = []
+    for item in daily:
+        seconds = int(item["seconds"])
+        limit = limits.get(str(item["date"]))
+        label = str(item["label"])
+        weekday, _, day = label.rpartition(" ")
+        columns.append({
+            "weekday": "CN" if weekday == "Chủ nhật" else weekday.replace("Thứ ", "T"),
+            "day": day,
+            "duration": item["duration"],
+            "short": _short_duration(seconds),
+            "height_percent": round(seconds * 100 / scale) if scale else 0,
+            "limit_percent": round(limit * 100 / scale) if limit and scale else None,
+            "limit_text": format_duration(limit) if limit else None,
+            "over": bool(limit) and seconds > int(limit or 0),
+            "aria": (
+                f"{label}: {item['duration']}"
+                + (f", hạn mức {format_duration(limit)}" if limit else ", chưa đặt hạn mức")
+                + (", vượt hạn mức" if limit and seconds > limit else "")
+            ),
+        })
+    return columns
+
+
+def _short_duration(seconds: int) -> str:
+    """Compact label above a chart column, e.g. ``1g25`` or ``40p``."""
+    minutes = seconds // 60
+    if minutes >= 60:
+        return f"{minutes // 60}g{minutes % 60:02d}"
+    if minutes:
+        return f"{minutes}p"
+    return "<1p" if seconds else "0"

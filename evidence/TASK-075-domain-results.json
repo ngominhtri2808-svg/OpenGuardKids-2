@@ -1,6 +1,6 @@
 {
   "task": "TASK-075",
-  "recorded_at": "2026-12-06T12:47:08+07:00",
+  "recorded_at": "2026-12-13T13:01:16+07:00",
   "operator": "project owner",
   "platform": "Windows-11-10.0.26300-SP0",
   "python": "3.14.10",
@@ -38,6 +38,12 @@
     "safe_search_rewrites": {
       "passed": true,
       "count": 8
+    },
+    "explicit_block_precedes_safe_search": {
+      "passed": true
+    },
+    "dns_tcp_retry_and_policy": {
+      "passed": true
     }
   },
   "case_results": [

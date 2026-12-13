@@ -1,0 +1,47 @@
+{#- Shared parent navigation. Pages set `nav_active` and pass `child_id` / `child_name`;
+    the dashboard passes `children` instead. shell.js drives the buttons. -#}
+{%- from "_ui.html" import icon -%}
+{%- set _active = nav_active if nav_active is defined else '' -%}
+{%- set _cid = child_id if child_id is defined and child_id else none -%}
+{%- macro entry(href, name, icon_name, label) -%}
+<a href="{{ href }}"{% if _active == name %} class="active" aria-current="page"{% endif %}>{{ icon(icon_name) }}<span class="nav-text">{{ label }}</span></a>
+{%- endmacro -%}
+<aside class="og-sidebar" id="og-sidebar" aria-label="Menu phụ huynh">
+  <a class="og-brand" href="/parent/dashboard" aria-label="OpenGuard Kids, về tổng quan"><img src="/static/favicon.svg" alt="" width="28" height="28"><span>OpenGuard Kids</span></a>
+  <nav class="og-nav" aria-label="Điều hướng phụ huynh">
+    {{ entry('/parent/dashboard', 'dashboard', 'home', 'Tổng quan gia đình') }}
+    {%- for kid in (children if children is defined and children else []) %}
+    <a href="#child-{{ kid.id }}">{{ icon('user') }}<span class="nav-text">{{ kid.name }}</span>{% if kid.pending and kid.pending.total %}<span class="nav-count" aria-label="{{ kid.pending.total }} yêu cầu chờ">{{ kid.pending.total }}</span>{% endif %}</a>
+    {%- endfor %}
+    {%- if _cid %}
+    {%- set _base = '/parent/children/' ~ _cid %}
+    <div class="og-child">
+      <span class="og-child-name">{{ child_name if child_name is defined and child_name else 'Hồ sơ trẻ' }}</span>
+      <span class="og-group">Thời gian</span>
+      {{ entry(_base ~ '/quota', 'quota', 'clock', 'Hạn mức') }}
+      {{ entry(_base ~ '/schedule', 'schedule', 'calendar', 'Lịch tuần') }}
+      {{ entry(_base ~ '/reward-tasks/page', 'rewards', 'star', 'Nhiệm vụ và thưởng') }}
+      <span class="og-group">Nội dung</span>
+      {{ entry(_base ~ '/applications', 'applications', 'apps', 'Ứng dụng') }}
+      {{ entry(_base ~ '/domains', 'domains', 'globe', 'Trang web') }}
+      <span class="og-group">Thiết bị</span>
+      {{ entry(_base ~ '/install', 'install', 'monitor', 'Cài lên máy của con') }}
+      <span class="og-group">Theo dõi</span>
+      <a href="{{ _base }}/requests"{% if _active in ('requests', 'false_block') %} class="active" aria-current="page"{% endif %}>{{ icon('bell') }}<span class="nav-text">Yêu cầu của trẻ</span></a>
+      {{ entry(_base ~ '/usage', 'usage', 'chart', 'Thời lượng') }}
+      {{ entry(_base ~ '/usage/apps', 'top_apps', 'monitor', 'Ứng dụng dùng nhiều') }}
+      {{ entry(_base ~ '/usage/domains', 'top_domains', 'book', 'Trang web mở nhiều') }}
+      {{ entry(_base ~ '/reports/blocks', 'blocks', 'blocked', 'Lần chặn') }}
+      {{ entry(_base ~ '/audit', 'audit', 'history', 'Nhật ký thay đổi') }}
+    </div>
+    {%- endif %}
+    {{ entry('/auth/totp', 'security', 'shield', 'Bảo mật tài khoản') }}
+  </nav>
+  <div class="og-tools" id="og-tools">
+    <button class="og-tool" type="button" data-notify-toggle="1" aria-pressed="false" hidden>{{ icon('bell-off') }}<span data-notify-label>Báo khi có yêu cầu mới</span></button>
+    <button class="og-tool" type="button" data-theme-toggle aria-pressed="false">{{ icon('moon') }}<span data-theme-label>Giao diện tối</span></button>
+    <button class="og-tool og-collapse" type="button" data-nav-collapse aria-pressed="false">{{ icon('panel') }}<span>Thu gọn menu</span></button>
+    <button class="og-tool" type="button" id="dashboard-logout">{{ icon('logout') }}<span>Đăng xuất</span></button>
+    <p id="dashboard-logout-status" role="status" aria-live="polite"></p>
+  </div>
+</aside>

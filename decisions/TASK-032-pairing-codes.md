@@ -6,7 +6,7 @@
 
 ## Thiết kế
 
-- `GET /enroll/consent` công bố nội dung đồng ý có version `device-pairing-v1` để dashboard hiển thị trước khi yêu cầu tạo mã.
+- `GET /enroll/consent` công bố nội dung đồng ý có version `device-pairing-v2` để dashboard hiển thị trước khi yêu cầu tạo mã.
 - `POST /enroll/codes` nhận child ID, xác nhận consent và version consent. Chỉ session phụ huynh còn hiệu lực, có CSRF token đúng, và child thuộc đúng parent mới tạo được mã.
 - Mã gồm đúng 8 ký tự ngẫu nhiên từ alphabet không có ký tự dễ nhầm, có hạn 10 phút. API trả plaintext một lần; database chỉ lưu SHA-256 digest. Lookup helper từ chối mã sai định dạng, hết hạn hoặc đã tiêu thụ.
 - Tạo một `PairingConsent` gắn với code, parent và child, lưu UTC timestamp, version và SHA-256 của nguyên văn consent đã hiển thị. Dòng này là bằng chứng kỹ thuật cho xác nhận trong prototype, không thay thế đánh giá pháp lý/consent thật.

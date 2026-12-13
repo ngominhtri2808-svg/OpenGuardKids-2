@@ -1,7 +1,8 @@
-"""Verify the running Windows service reads the initialized ProgramData policy."""
+"""Verify the running Windows service exposes the signed ProgramData policy revision."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -23,6 +24,9 @@ def get_json(path: str, token: str) -> tuple[int, dict[str, object]]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--expected-revision", required=True, type=int)
+    args = parser.parse_args()
     token = token_path().read_text(encoding="ascii").strip()
     if not token:
         raise RuntimeError("Local IPC token is empty")
@@ -32,17 +36,9 @@ def main() -> None:
         raise RuntimeError("The local Windows service did not report a running status")
     print("Authenticated local service status: PASS")
 
-    policy_code, policy = get_json("/v1/policy", token)
-    payload = policy.get("payload")
-    if (
-        policy_code != 200
-        or policy.get("revision") != 1
-        or not isinstance(payload, dict)
-        or payload.get("mode") != "demo"
-        or payload.get("remaining_seconds") != 3600
-    ):
-        raise RuntimeError("Service did not read the initialized TASK-031 demo policy")
-    print("ProgramData demo policy readable through service after startup: PASS")
+    if status.get("policy_revision") != args.expected_revision or status.get("demo_mode"):
+        raise RuntimeError("Service did not report the expected verified policy revision")
+    print("Signed ProgramData policy revision reported through the service: PASS")
     print("TASK-031 service-store verification: PASS (token contents not displayed)")
 
 

@@ -117,6 +117,7 @@ async def verify_websocket_and_http_ack(sessions, token: str, device_id: str) ->
     require(accepted["type"] == "websocket.accept", "Authenticated WebSocket was not accepted")
 
     command_id = "task038-command-lock"
+    next_command_id = "task038-command-next"
     invalid_command_id = "task038-command-unsafe"
     sent_at = time.monotonic()
     with sessions() as session:
@@ -128,6 +129,16 @@ async def verify_websocket_and_http_ack(sessions, token: str, device_id: str) ->
                     child_id=device.child_id,
                     device_id=device.id,
                     command_type="lock",
+                    payload={},
+                    status="pending",
+                    created_at=datetime.now(timezone.utc),
+                    expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+                ),
+                Command(
+                    id=next_command_id,
+                    child_id=device.child_id,
+                    device_id=device.id,
+                    command_type="add_time_15m",
                     payload={},
                     status="pending",
                     created_at=datetime.now(timezone.utc),
@@ -167,12 +178,26 @@ async def verify_websocket_and_http_ack(sessions, token: str, device_id: str) ->
     applied_ack = await socket.receive_json(timeout=2)
     require(applied_ack.get("status") == "applied", "Applied acknowledgement state mismatch")
     print("WebSocket received/applied acknowledgement lifecycle: PASS")
+    next_frame = await socket.receive_json(timeout=2)
+    require(next_frame.get("command_id") == next_command_id, "A queued command was lost")
+    await socket.send_json({"command_id": next_command_id, "status": "received"})
+    require((await socket.receive_json()).get("status") == "received", "Second delivery has no received ACK")
     await socket.disconnect()
+
+    retried = InProcessWebSocket(app, token=token)
+    require((await retried.connect()).get("type") == "websocket.accept", "Reconnect was rejected")
+    require((await retried.receive_json()).get("command_id") == next_command_id, "Unfinished command was not redelivered")
+    for status in ("received", "applied"):
+        await retried.send_json({"command_id": next_command_id, "status": status})
+        require((await retried.receive_json()).get("status") == status, "Reconnect command ACK mismatch")
+    await retried.disconnect()
+    print("Two queued commands are serialized; unfinished command is redelivered on reconnect: PASS")
 
     with sessions() as session:
         command = session.get(Command, command_id)
         unsafe_command = session.get(Command, invalid_command_id)
         require(command.status == "applied", "Applied status was not persisted")
+        require(session.get(Command, next_command_id).status == "applied", "Reconnect result was not persisted")
         require(unsafe_command.status == "failed", "Unsafe payload was not quarantined")
         print("Command result is durable and unsafe payload is never delivered: PASS")
 

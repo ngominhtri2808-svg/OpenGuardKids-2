@@ -34,3 +34,7 @@ TASK-071 verifier mở rộng đã chạy PASS ngày 2026-12-05 (temporary datab
 ## Lab end-to-end
 
 Chủ dự án dùng hồ sơ `TASK072-XOA-THU`, xác nhận thao tác xóa trên dashboard và nhập `XOA`. Agent báo đã xóa cache và ACK; dashboard không còn thiết bị chờ, hồ sơ thử đã biến mất và hồ sơ còn lại vẫn nguyên. Lab end-to-end PASS. Thao tác chỉ chạy trên hồ sơ thử.
+
+## Hồi quy Agent tích hợp ngày 11/12/2026
+
+TASK-072 chạy lại PASS. INT-06 qua HTTPS loopback cũng PASS sau khi gây lỗi SQLite ở lần xóa đầu, làm mất phản hồi ACK của lần xóa thành công và khởi động lại Agent. Máy chủ hoàn tất đúng hồ sơ thử. Agent xóa thông tin ghép đôi sau khi nhận ACK và không gửi lại outbox cũ.

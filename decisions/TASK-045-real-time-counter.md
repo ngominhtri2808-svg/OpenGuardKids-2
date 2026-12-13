@@ -1,6 +1,6 @@
 # TASK-045 — Đếm thời gian thực
 
-- Trạng thái: Đã triển khai bộ đếm và mô phỏng; chờ chủ dự án chạy verifier, gồm bài lab thật một giờ.
+- Trạng thái Done. Bài lab thật 60 phút trên Windows 11 đạt ngày 11/12/2026 theo log VM và xác nhận sai số ≤30 giây bằng đồng hồ điện thoại của chủ dự án.
 - Người quyết định cuối cùng: Chủ dự án.
 - Căn cứ: `Checklist_OpenGuard_Kids.md`, F1-03/TASK-045.
 
@@ -9,9 +9,9 @@
 - Đo khoảng thời gian bằng `time.monotonic()` do caller truyền vào; không lấy hiệu giữa hai mốc giờ hệ thống.
 - Không cộng khoảng mẫu nếu workstation đang khóa hoặc vừa chuyển trạng thái khóa/mở khóa.
 - Khi không có input, cộng tới ngưỡng idle 300 giây; sau hơn 5 phút idle thì dừng. Nếu input mới xuất hiện sau một khoảng idle dài, bắt đầu đếm lại ở mẫu kế tiếp.
-- Bộ đếm nhận tuổi input và trạng thái desktop từ nguồn Windows trong tiến trình phiên người dùng. Nếu không xác định được desktop hiện hành thì adapter coi workstation là khóa để không cộng nhầm.
+- Nguồn Windows trong phiên người dùng đọc tuổi của thao tác cuối. Nguồn xác minh phiên WTS đang hoạt động và mở khóa trước khi kiểm tra desktop nhận input. Nếu một trong hai kiểm tra không xác nhận trạng thái mở khóa, bộ đếm coi mẫu đó là khóa.
 - Tần suất lấy mẫu dự kiến là 1 giây. Sai số tích lũy ở các ranh giới chuyển trạng thái được đối chiếu với đồng hồ độc lập trong bài lab một giờ.
 
 ## Giới hạn và xác minh
 
-`UsageCounter` là logic tính thời gian; verifier nhanh mô phỏng một giờ để kiểm tra các khoảng khóa/idle. Chế độ `--live-hour` đọc Windows activity thật, yêu cầu 15 phút dùng máy, 5 phút khóa máy, 10 phút idle sau mở khóa, rồi 30 phút dùng máy. Cần có đồng hồ độc lập và sai số tuyệt đối không quá 30 giây. Chưa nối counter vào Windows Service/khóa máy hoặc daily quota store; bản hiện tại chưa được xác nhận bằng phép đo lab thật.
+Tray gửi mẫu hoạt động đến Agent runtime. Runtime dùng `UsageCounter` để ghi thời lượng vào kho quota ngày. Verifier nhanh mô phỏng các khoảng khóa và idle. Preflight xác minh tín hiệu Windows trong phiên thật trước khi chạy `--live-hour`. Bài một giờ gồm 15 phút dùng máy, 5 phút khóa, 10 phút idle sau mở khóa và 30 phút dùng tiếp. Verifier tính thời gian tham chiếu từ các mốc trên đồng hồ độc lập. Sai số tối đa là 30 giây. Xem [biên bản TASK-045](../evidence/TASK-045-real-time-counter-verification.md).

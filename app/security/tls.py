@@ -31,6 +31,26 @@ def certificate_sha256_pin(certificate_der: bytes) -> str:
     return hashlib.sha256(certificate_der).hexdigest()
 
 
+def pinned_client_context(
+    expected_pin: str, cafile: str | Path | None = None
+) -> ssl.SSLContext:
+    """Check the pin on each HTTPS/WSS socket before sending application data."""
+    if len(expected_pin) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in expected_pin):
+        raise ValueError("Certificate pin must be a 64-character SHA-256 hex digest")
+    expected_pin = expected_pin.lower()
+
+    class PinnedSocket(ssl.SSLSocket):
+        def do_handshake(self, block: bool = False) -> None:
+            super().do_handshake(block)
+            certificate = self.getpeercert(binary_form=True)
+            if not certificate or not hmac.compare_digest(certificate_sha256_pin(certificate), expected_pin):
+                raise ssl.SSLCertVerificationError("Server certificate pin mismatch")
+
+    context = create_pinned_client_context(cafile)
+    context.sslsocket_class = PinnedSocket
+    return context
+
+
 def connect_pinned(
     host: str,
     port: int,

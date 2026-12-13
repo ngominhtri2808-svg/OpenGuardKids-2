@@ -1,0 +1,136 @@
+/*
+ * OpenGuard Kids design tokens. Change colours, type, spacing and radius here.
+ *
+ * Meaning of colour, the same on every screen:
+ *   primary  brand and the main action (save, approve, allow)
+ *   success  a safe or finished state
+ *   warning  something needs attention
+ *   danger   lock, block, delete, errors
+ *   neutral  everything else
+ *
+ * Parent pages use these values as they are. Child pages add
+ * data-audience="child" on <html> and get a separate, friendlier set.
+ * static/css/parent.css and static/css/child.css hold the components.
+ */
+:root {
+  color-scheme: light;
+
+  --c-bg: #f4f6f6;
+  --c-surface: #ffffff;
+  --c-subtle: #eef2f2;
+  --c-hover: #e8eded;
+  --c-line: #dce3e2;
+  --c-line-strong: #7f8d8b;
+  --c-ink: #17211f;
+  --c-muted: #556260;
+
+  --c-primary: #0b6e69;
+  --c-primary-hover: #095a56;
+  --c-primary-soft: #e0f0ee;
+  --c-primary-text: #08534f;
+  --c-on-primary: #ffffff;
+  --c-success: #2a7a3c;
+  --c-success-soft: #e4f3e7;
+  --c-warning: #835000;
+  --c-warning-soft: #fdf0d4;
+  --c-warning-line: #ecd29a;
+  --c-danger: #b3261e;
+  --c-danger-hover: #8f1d17;
+  --c-danger-soft: #fceae8;
+  --c-danger-line: #efc3bf;
+  --c-on-danger: #ffffff;
+  --c-focus: #0b6e69;
+  --c-backdrop: rgba(14, 24, 23, 0.5);
+  --c-toast: #1d2927;
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --t-xs: 12px;
+  --t-sm: 13px;
+  --t-md: 14px;
+  --t-lg: 16px;
+  --t-xl: 20px;
+  --t-2xl: 26px;
+  --t-3xl: 32px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-full: 999px;
+  --shadow-overlay: 0 1px 2px rgba(14, 24, 23, 0.08), 0 12px 32px rgba(14, 24, 23, 0.18);
+  --control: 40px;
+  --ease: 140ms ease-out;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #101615;
+  --c-surface: #18201f;
+  --c-subtle: #202a28;
+  --c-hover: #293533;
+  --c-line: #2d3937;
+  --c-line-strong: #70807d;
+  --c-ink: #e6edeb;
+  --c-muted: #a1b0ad;
+  --c-primary: #5fc4ba;
+  --c-primary-hover: #7bd3ca;
+  --c-primary-soft: #16332f;
+  --c-primary-text: #8fdbd3;
+  --c-on-primary: #06231f;
+  --c-success: #86cf95;
+  --c-success-soft: #173021;
+  --c-warning: #edc06b;
+  --c-warning-soft: #33280f;
+  --c-warning-line: #57461f;
+  --c-danger: #f49a92;
+  --c-danger-hover: #f8b5af;
+  --c-danger-soft: #3a1b19;
+  --c-danger-line: #613330;
+  --c-on-danger: #2c0a08;
+  --c-focus: #5fc4ba;
+  --c-backdrop: rgba(0, 0, 0, 0.62);
+  --c-toast: #2d3937;
+  --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* Child screens: sky and navy with a sun accent, larger type, rounder shapes.
+   app/tray_agent.py (_CHILD_THEME) repeats these values for the Windows tray. */
+html[data-audience="child"] {
+  --c-bg: #eaf3fb;
+  --c-subtle: #f1f7fc;
+  --c-hover: #dfedf9;
+  --c-line: #d3e3f1;
+  --c-line-strong: #7389a0;
+  --c-ink: #1b2c48;
+  --c-muted: #4b5f7c;
+  --c-primary: #1f5fae;
+  --c-primary-hover: #194e90;
+  --c-primary-soft: #dcebfb;
+  --c-primary-text: #174a88;
+  --c-success: #1d7a52;
+  --c-success-soft: #dff4e9;
+  --c-warning: #7c5100;
+  --c-warning-soft: #fff0c9;
+  --c-focus: #1f5fae;
+  --c-sun: #ffc83d;
+  --t-sm: 14px;
+  --t-md: 16px;
+  --t-lg: 18px;
+  --t-xl: 22px;
+  --t-2xl: 30px;
+  --t-3xl: 44px;
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --control: 46px;
+}

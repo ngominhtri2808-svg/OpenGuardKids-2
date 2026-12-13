@@ -85,6 +85,8 @@ class MockUpstreamHandler(socketserver.BaseRequestHandler):
         self.server.seen.append(hostname)
         transaction, request_flags, qdcount = struct.unpack("!HHH", query[:6])
         response_flags = 0x8000 | 0x0080 | (request_flags & 0x0100)
+        if hostname == "retry-tcp.example":
+            response_flags |= 0x0200
         header = struct.pack("!HHHHHH", transaction, response_flags, qdcount, 0, 0, 0)
         client.sendto(header + query[12:question_end], self.client_address)
 
@@ -98,12 +100,40 @@ class MockUpstreamServer(socketserver.ThreadingUDPServer):
         self.seen: list[str] = []
 
 
+class MockTcpUpstreamHandler(socketserver.StreamRequestHandler):
+    timeout = 3
+
+    def handle(self) -> None:
+        length = int.from_bytes(self.rfile.read(2), "big")
+        query = self.rfile.read(length)
+        if len(query) < 12:
+            return
+        hostname, question_end = parse_dns_question(query)
+        self.server.seen.append(hostname)
+        response = query[:2] + struct.pack("!HHHHH", 0x8180, 1, 0, 0, 0) + query[12:question_end]
+        self.wfile.write(len(response).to_bytes(2, "big") + response)
+
+
 def query_proxy(port: int, hostname: str, *, qtype: int = 1) -> bytes:
     packet = dns_query(hostname, qtype=qtype)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
         client.settimeout(3)
         client.sendto(packet, ("127.0.0.1", port))
         response, _address = client.recvfrom(4096)
+    return response
+
+
+def query_tcp_proxy(port: int, hostname: str) -> bytes:
+    packet = dns_query(hostname)
+    with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
+        with client.makefile("rwb") as stream:
+            stream.write(len(packet).to_bytes(2, "big") + packet)
+            stream.flush()
+            header = stream.read(2)
+            require(len(header) == 2, "TCP DNS response is missing its length")
+            length = int.from_bytes(header, "big")
+            response = stream.read(length)
+            require(len(response) == length, "TCP DNS response is incomplete")
     return response
 
 
@@ -257,6 +287,49 @@ def main() -> None:
             }
         print(f"SafeSearch CNAME rewrites: {len(safe_search_rows)}/{len(safe_search_policy.rules)}: "
               f"{'PASS' if checks['safe_search_rewrites']['passed'] else 'FAIL'}")
+
+        search_host = safe_search_policy.rules[0].query_hostname
+        proxy.policy = policy.model_copy(update={"blocked_domains": [*policy.blocked_domains, search_host]})
+        blocked_search, answers = dns_rcode_and_answers(query_proxy(proxy_port, search_host))
+        checks["explicit_block_precedes_safe_search"] = {
+            "passed": blocked_search == 5 and answers == 0 and search_host not in upstream.seen,
+        }
+        print("Explicit parent block takes precedence over SafeSearch: "
+              f"{'PASS' if checks['explicit_block_precedes_safe_search']['passed'] else 'FAIL'}")
+
+        with socketserver.ThreadingTCPServer(upstream.server_address, MockTcpUpstreamHandler) as upstream_tcp:
+            upstream_tcp.seen = []
+            with proxy.tcp_listener() as tcp:
+                upstream_tcp_thread = threading.Thread(target=upstream_tcp.serve_forever, daemon=True)
+                tcp_thread = threading.Thread(target=tcp.serve_forever, daemon=True)
+                upstream_tcp_thread.start()
+                tcp_thread.start()
+                try:
+                    retry_host = "retry-tcp.example"
+                    truncated = query_proxy(proxy_port, retry_host)[2] & 0x02
+                    forwarded = query_tcp_proxy(proxy_port, retry_host)
+                    blocked = query_tcp_proxy(proxy_port, block_cases[0]["hostname"])
+                    exempt = query_tcp_proxy(proxy_port, "school-portal.example")
+                    safe_rule = safe_search_policy.rules[1]
+                    safe_target = cname_target(query_tcp_proxy(proxy_port, safe_rule.query_hostname))
+                    checks["dns_tcp_retry_and_policy"] = {
+                        "passed": bool(truncated)
+                        and not (forwarded[2] & 0x02) and dns_rcode_and_answers(forwarded)[0] == 0
+                        and dns_rcode_and_answers(blocked)[0] == 5
+                        and dns_rcode_and_answers(exempt)[0] == 0
+                        and safe_target == safe_rule.cname_target
+                        # The proxy resolves the SafeSearch *target* (never the original
+                        # search hostname) so stub resolvers receive an address.
+                        and upstream_tcp.seen == [retry_host, "school-portal.example", safe_rule.cname_target]
+                        and safe_rule.query_hostname not in upstream_tcp.seen,
+                    }
+                finally:
+                    tcp.shutdown()
+                    upstream_tcp.shutdown()
+                    tcp_thread.join(timeout=2)
+                    upstream_tcp_thread.join(timeout=2)
+        print("UDP truncation, TCP retry, block, safety exception and SafeSearch: "
+              f"{'PASS' if checks['dns_tcp_retry_and_policy']['passed'] else 'FAIL'}")
 
         all_passed = all(bool(check["passed"]) for check in checks.values())
 

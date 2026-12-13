@@ -59,23 +59,23 @@ async def command_websocket(
     try:
         db.commit()
         await websocket.accept()
-        sent_ids: set[str] = set()
+        in_flight = None
         while True:
             now = datetime.now(timezone.utc)
             if token_expiry <= now:
                 await websocket.close(code=1008, reason="device_token_expired")
                 return
 
-            commands = pending_commands_for_device(
-                db,
-                device_id=device_id,
-                now=now,
-                exclude_ids=sent_ids,
-            )
-            db.commit()
-            for command in commands:
-                await websocket.send_json(command.model_dump(mode="json"))
-                sent_ids.add(command.command_id)
+            if in_flight is not None and in_flight.expires_at <= now:
+                await websocket.close(code=1008, reason="command_expired")
+                return
+            if in_flight is None:
+                commands = pending_commands_for_device(db, device_id=device_id, now=now)
+                db.commit()
+                if commands:
+                    # Each delivery completes its two acknowledgements before the next frame.
+                    in_flight = commands[0]
+                    await websocket.send_json(in_flight.model_dump(mode="json"))
 
             timeout = min(
                 COMMAND_POLL_INTERVAL_SECONDS,
@@ -119,10 +119,14 @@ async def command_websocket(
                 await websocket.send_json(
                     {"type": "error", "code": "command_expired", "command_id": ack.command_id}
                 )
+                if in_flight is not None and in_flight.command_id == ack.command_id:
+                    in_flight = None
                 continue
             await websocket.send_json(
                 CommandAckMessage(command_id=ack.command_id, status=ack.status).model_dump(mode="json")
             )
+            if in_flight is not None and in_flight.command_id == ack.command_id and ack.status != "received":
+                in_flight = None
     except WebSocketDisconnect:
         db.rollback()
     except Exception:

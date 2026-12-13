@@ -68,8 +68,8 @@ def handle_application_decision(
         duration_sec=None,
         policy_id=policy_id,
     )
-    store.enqueue_event(event.model_dump(mode="json"))
     show_notice("Ứng dụng bị chặn", explanation)
+    store.enqueue_event(event.model_dump(mode="json"))
     return {
         "status": "blocked",
         "process_name": process_name,

@@ -8,9 +8,11 @@
 
 - `app/windows_service.py` tạo dịch vụ pywin32 tên `OpenGuardKidsLearningService`, hiện tên **OpenGuard Kids Learning Service** trong Services và ghi sự kiện start/stop vào Windows Event Log.
 - Bản ở thời điểm nghiệm thu TASK-025 chỉ báo trạng thái tiến trình và chờ lệnh dừng. TASK-026–031 bổ sung loopback status, heartbeat tray và local store; vẫn chưa giám sát người dùng, đọc hoạt động máy, áp chính sách hoặc thực thi kiểm soát thiết bị.
-- Lệnh `install` dùng LocalSystem (không nhận username/password), Manual startup, không tương tác desktop. Người dùng phải chủ động start service.
+- Cập nhật 12/12/2026 (chủ dự án chọn): `install`, `update` và gói cập nhật đặt startup Automatic; các ghi nhận Manual bên dưới là của bản trước.
+- Lệnh `install` dùng LocalSystem (không nhận username/password), ban đầu Manual startup, không tương tác desktop. Người dùng phải chủ động start service.
 - Installer truyền rõ đường dẫn `exeName` và chuẩn bị `pythonservice.exe`, `python314.dll` và `pywintypes314.dll` trong `.venv\Scripts`, nơi CPython phát hiện `pyvenv.cfg` ở thư mục cha và nạp package của venv. Python base vẫn cần đọc được standard library.
 - Installer/update ghi thông tin `PythonClass` và `AppDirectory` vào registry service để host pywin32 biết module/lớp và thư mục dự án.
+- Cập nhật 12/12/2026: các mốc restart đổi thành 5, 30 và 60 giây, vì DNS của Windows trỏ vào service khi trẻ dùng máy và service chết đột ngột sẽ làm mất phân giải tên miền. SCM lặp lại mốc cuối cho các lần lỗi sau. Các mốc dưới đây là của bản trước.
 - SCM dùng `sc.exe failure` để restart sau 1 phút, 5 phút và 15 phút; Windows Service Control API level 4 bật `SERVICE_CONFIG_FAILURE_ACTIONS_FLAG` cho các kết thúc có mã lỗi trên Windows có `sc.exe` cũ; sau ba lần lỗi thì không tiếp tục chạy lại vô hạn. Service tiếp tục hiện tên/trạng thái trong Services và lỗi được ghi Event Log, không có chế độ ẩn.
 - Service đã được cài/khởi động trên máy lab của chủ dự án bằng PowerShell Administrator. Service LocalSystem thay đổi trạng thái hệ thống và cần quyền quản trị; các bước thử có chủ đích được người dùng chạy.
 - Lần đầu cài từ PowerShell không nâng quyền trả `OpenSCManager: Access is denied`; lần chạy trong shell Administrator tạo service nhưng `ChangeServiceConfig2(SERVICE_CONFIG_FAILURE_ACTIONS)` trả `Access is denied`. Code cũ rollback service, nên các lệnh sau xác nhận service không tồn tại. Recovery đã chuyển sang `sc.exe failure`; code mới giữ service để có thể chẩn đoán nếu recovery configuration còn lỗi.

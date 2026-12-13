@@ -9,14 +9,16 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.database_dependencies import get_db
-from app.models import AuditRecord, AuthSession, ChildViewSession
+from app.models import AuditRecord, AuthSession, Child, ChildViewSession
 from app.repositories import get_child_for_parent
 from app.routes.parent_usage_reports import build_child_report_context
+from app.routes.reward_tasks import _device
 from app.security.child_view_sessions import (
     CHILD_VIEW_COOKIE_NAME,
     CHILD_VIEW_TTL,
@@ -27,18 +29,40 @@ from app.security.child_view_sessions import (
 from app.security.csrf import require_csrf
 from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import SESSION_COOKIE_NAME
-from app.services.audit_log import decrypt_audit_value
+from app.services.audit_log import child_audit_scope, decrypt_audit_value
 from app.services.usage_reports import REPORT_TZ
+from app.deployment import install_template_globals
 
 
 router = APIRouter(tags=["child view"])
 _templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+install_template_globals(_templates)
 _require_parent_csrf = require_csrf(get_db)
+_bearer = HTTPBearer(auto_error=False)
 _POLICY_ACTIONS = {
     "policy.quota.update": "Hạn mức thời gian",
     "policy.weekly_schedule.update": "Lịch trong tuần",
     "policy.applications.update": "Danh sách ứng dụng",
-    "policy.domains.update": "Danh sách tên miền",
+    "policy.domains.update": "Danh sách trang web",
+    "policy.protection.update": "Lọc theo nhóm và trang luôn mở",
+    "child.manual_lock": "Khoá / mở khoá trò chơi",
+    "child.exit_code": "Mã thoát ứng dụng",
+    "device.enroll": "Ghép máy tính",
+    "device.rename": "Tên máy tính",
+    "device.remove": "Gỡ máy tính",
+    "request.extra_time.decision": "Yêu cầu xin thêm giờ",
+    "request.false_block.decision": "Báo chặn nhầm",
+    "reward.assign": "Nhiệm vụ thưởng giờ",
+    "reward.decision": "Duyệt nhiệm vụ thưởng giờ",
+}
+_CATEGORY_LABELS = {
+    "education": "Giáo dục", "entertainment": "Giải trí", "social": "Mạng xã hội",
+    "games": "Trò chơi", "age_inappropriate": "Không phù hợp lứa tuổi",
+}
+_ACCESS_LABELS = {"ALLOW": "cho phép", "LIMIT": "theo hạn mức và lịch", "BLOCK": "chặn"}
+_STATUS_LABELS = {
+    "pending": "đang chờ", "assigned": "đã giao", "submitted": "em đã báo xong",
+    "approved": "đồng ý", "rejected": "chưa đồng ý",
 }
 _DAY_NAMES = ("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật")
 
@@ -167,7 +191,28 @@ def get_child_view_report(request: Request, db: Session = Depends(get_db)) -> Re
 def _summarize_policy(action: str, snapshot_text: str) -> str:
     snapshot = json.loads(snapshot_text)
     if snapshot is None:
-        return "Chưa có luật trước đó."
+        return "Chưa có luật trước đó." if action.startswith("policy.") else "Chưa có."
+    if action == "child.exit_code":
+        return "Đã đặt mã." if snapshot.get("exit_code_set") else "Không có mã."
+    if action == "device.enroll":
+        return "Máy tính được ghép với hồ sơ của em."
+    if action == "device.remove":
+        name = snapshot.get("name") or "Máy tính"
+        return f"{name}: {'đang ghép' if snapshot.get('paired') else 'đã gỡ khỏi hồ sơ của em'}."
+    if action == "device.rename":
+        return snapshot.get("name") or "Chưa đặt tên."
+    if action.startswith("request."):
+        return f"Trạng thái: {_STATUS_LABELS.get(snapshot.get('status'), 'đang chờ')}."
+    if action.startswith("reward."):
+        return (
+            f"{snapshot.get('title')}: thưởng {snapshot.get('reward_minutes')} phút, "
+            f"{_STATUS_LABELS.get(snapshot.get('status'), 'đang chờ')}."
+        )
+    if action == "child.manual_lock":
+        return (
+            "Trò chơi bị khoá. Ứng dụng học tập vẫn dùng được." if snapshot.get("locked")
+            else "Trò chơi mở theo hạn mức và lịch."
+        )
     value = snapshot.get("value")
     version = snapshot.get("policy_version")
     if value is None:
@@ -208,11 +253,51 @@ def _summarize_policy(action: str, snapshot_text: str) -> str:
         summary = details or ["Không có luật ứng dụng."]
         summary.append(f"Ngân sách nhóm: Học tập {study_label}; Trò chơi {games_limit} phút/ngày.")
         return prefix + "\n".join(summary)
+    if action == "policy.protection.update":
+        categories = value.get("category_filter")
+        lines = [
+            f"{_CATEGORY_LABELS[code]}: {_ACCESS_LABELS[access]}"
+            for code, access in categories.items() if code in _CATEGORY_LABELS
+        ] if categories else ["Không lọc theo nhóm."]
+        safety = value.get("safety_exception_policy") or {}
+        always = [*safety.get("school_portal_domains", []), *safety.get("rescue_service_domains", [])]
+        lines.append(f"Trang luôn mở: {', '.join(always) or 'chưa có'}.")
+        return prefix + "\n".join(lines)
     if action == "policy.domains.update":
         blocked = ", ".join(value.get("blocked_domains", [])) or "không có"
         allowed = ", ".join(value.get("allowed_domains", [])) or "không có"
         return f"{prefix}Chặn: {blocked}. Cho phép: {allowed}."
     return prefix + "Có cập nhật luật."
+
+
+def child_policy_entries(db: Session, parent_id: str, child_id: str, cipher: DataCipher) -> list[dict[str, str]]:
+    """Describe, in the child's words, the latest 100 changes an adult made to this profile."""
+    rows = db.scalars(
+        select(AuditRecord)
+        .where(child_audit_scope(parent_id, child_id), AuditRecord.action.in_(tuple(_POLICY_ACTIONS)))
+        .order_by(desc(AuditRecord.created_at), desc(AuditRecord.id))
+        .limit(100)
+    ).all()
+    entries = []
+    for row in rows:
+        created_at = row.created_at
+        if created_at.tzinfo is None or created_at.utcoffset() is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        before = decrypt_audit_value(
+            cipher, row.before_ciphertext, row.before_nonce, row.value_key_id, field="before"
+        ) if row.before_ciphertext is not None and row.before_nonce is not None else "null"
+        after = decrypt_audit_value(
+            cipher, row.after_ciphertext, row.after_nonce, row.value_key_id, field="after"
+        ) if row.after_ciphertext is not None and row.after_nonce is not None else "null"
+        entries.append(
+            {
+                "change": _POLICY_ACTIONS[row.action],
+                "created_at": created_at.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
+                "before": _summarize_policy(row.action, before),
+                "after": _summarize_policy(row.action, after),
+            }
+        )
+    return entries
 
 
 @router.get("/child-view/changes", response_class=HTMLResponse, include_in_schema=False)
@@ -224,35 +309,7 @@ def get_child_view_policy_history(request: Request, db: Session = Depends(get_db
         return child_session
     try:
         cipher = DataCipher.from_environment()
-        rows = db.scalars(
-            select(AuditRecord)
-            .where(
-                AuditRecord.parent_id == child_session.parent_id,
-                AuditRecord.object_id == child_session.child_id,
-                AuditRecord.action.in_(tuple(_POLICY_ACTIONS)),
-            )
-            .order_by(desc(AuditRecord.created_at), desc(AuditRecord.id))
-            .limit(100)
-        ).all()
-        entries = []
-        for row in rows:
-            created_at = row.created_at
-            if created_at.tzinfo is None or created_at.utcoffset() is None:
-                created_at = created_at.replace(tzinfo=timezone.utc)
-            before = decrypt_audit_value(
-                cipher, row.before_ciphertext, row.before_nonce, row.value_key_id, field="before"
-            ) if row.before_ciphertext is not None and row.before_nonce is not None else "null"
-            after = decrypt_audit_value(
-                cipher, row.after_ciphertext, row.after_nonce, row.value_key_id, field="after"
-            ) if row.after_ciphertext is not None and row.after_nonce is not None else "null"
-            entries.append(
-                {
-                    "change": _POLICY_ACTIONS[row.action],
-                    "created_at": created_at.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
-                    "before": _summarize_policy(row.action, before),
-                    "after": _summarize_policy(row.action, after),
-                }
-            )
+        entries = child_policy_entries(db, child_session.parent_id, child_session.child_id, cipher)
     except (RuntimeError, ValueError, CiphertextIntegrityError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=503, detail="child_policy_history_unavailable") from exc
     response = _templates.TemplateResponse(
@@ -262,6 +319,38 @@ def get_child_view_policy_history(request: Request, db: Session = Depends(get_db
     )
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@router.get("/device/child-report")
+def get_device_child_report(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Give the child's own tray the figures its parent sees, without a parent session."""
+    _require_loopback_or_https(request)
+    device = _device(credentials, db)
+    child = db.get(Child, device.child_id)
+    try:
+        cipher = DataCipher.from_environment()
+        report = build_child_report_context(db, child.id, "", cipher)
+        changes = child_policy_entries(db, child.parent_id, child.id, cipher)
+    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+        raise HTTPException(status_code=503, detail="child_report_unavailable") from exc
+    return {
+        "date": report["today_date"],
+        "today": report["today_duration"],
+        "since": report["window_start"],
+        "apps": [{"name": item["name"], "duration": item["duration"]} for item in report["apps"]],
+        "domains": [{"name": item["domain"], "count": item["count"]} for item in report["domains"]],
+        "blocked_apps": report["blocked_app_count"],
+        "blocked_domains": report["blocked_domain_count"],
+        "blocks": [{key: item[key] for key in ("kind", "subject", "occurred_at")} for item in report["blocks"][:20]],
+        "requests": [
+            {key: item[key] for key in ("kind", "subject", "status", "requested_at")} for item in report["requests"][:20]
+        ],
+        "changes": [{key: text[:600] for key, text in item.items()} for item in changes[:20]],
+    }
 
 
 @router.post("/child-view/exit", include_in_schema=False)

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "catalog_id": "openguardkids-age-inappropriate-seed-v1",
+  "note": "Chỉ gồm miền mô phỏng trung tính. Đề bài cấm đính kèm tên miền có nội dung người lớn. Phụ huynh tự nhập miền cần chặn ở trang Danh sách tên miền.",
+  "domains": [
+    "age-blocked-01.example", "age-blocked-02.example", "age-blocked-03.example", "age-blocked-04.example",
+    "age-blocked-05.example", "age-blocked-06.example", "age-blocked-07.example", "age-blocked-08.example",
+    "age-blocked-09.example", "age-blocked-10.example"
+  ]
+}

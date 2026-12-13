@@ -1,6 +1,6 @@
 # Biên bản xác minh TASK-048 — Chống lùi đồng hồ
 
-- Trạng thái: Verifier mô phỏng PASS ngày 2026-12-05; phép thử lùi đồng hồ trên máy lab còn chờ.
+- Trạng thái Done theo phạm vi mô phỏng được duyệt ngày 2026-12-06. Codex chạy lại ngày 2026-12-11, toàn bộ kiểm tra PASS.
 - Người kiểm tra: Chủ dự án.
 - Môi trường mục tiêu: Windows PowerShell, virtualenv tại `G:\open`.
 - Phạm vi: Mô phỏng lùi giờ ba tiếng, ngày quota không lùi/tăng lại, ghi nhận riêng và giữ mốc sau khi mở lại SQLite.
@@ -34,7 +34,7 @@ Clock rollback audit is stored separately from the TASK-009 seven-field event sc
 TASK-048 simulated verification: PASS (temporary database removed; Windows clock unchanged)
 ```
 
-## Phép thử máy lab còn chờ
+## Phạm vi nghiệm thu
 
-Checklist yêu cầu chỉnh lùi đồng hồ Windows ba giờ, kiểm tra quota không tăng lại và có bản ghi. Chưa thực hiện phép thử này. Chỉ thực hiện trong máy lab được phép, ghi lại giờ/múi giờ và số quota trước/sau; không chạy trên máy đang dùng làm việc hoặc service có tác động thật. Đảm bảo khôi phục giờ chính xác sau thử. Không đánh dấu TASK-048 Done nếu chưa có bằng chứng phép thử theo checklist hoặc chủ dự án chưa duyệt cách nghiệm thu mô phỏng thay thế.
+Chủ dự án đã duyệt mô phỏng nguồn thời gian lùi ba giờ trong [quyết định nghiệm thu D1 ngày 2026-12-06](../decisions/TASK-077-time-demo-acceptance.md). Lượt chạy lại xác nhận quota giữ nguyên, sự kiện chỉ ghi một lần và mốc bảo vệ tồn tại sau khi mở lại SQLite. Thử chỉnh giờ Windows thực tế NOT RUN.
 

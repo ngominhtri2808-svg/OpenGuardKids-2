@@ -83,6 +83,8 @@ class LocalStateStore:
             if "verified_at" not in remote_columns:
                 connection.execute("ALTER TABLE remote_policy ADD COLUMN verified_at TEXT")
                 connection.execute("UPDATE remote_policy SET verified_at = updated_at WHERE verified_at IS NULL")
+            if "expires_at" not in remote_columns:
+                connection.execute("ALTER TABLE remote_policy ADD COLUMN expires_at TEXT")
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS server_sync_state (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -97,6 +99,11 @@ class LocalStateStore:
                     queued_at TEXT NOT NULL
                 )"""
             )
+            event_columns = {row["name"] for row in connection.execute("PRAGMA table_info(pending_events)")}
+            if "batch_id" not in event_columns:
+                connection.execute("ALTER TABLE pending_events ADD COLUMN batch_id TEXT")
+            if "batch_size" not in event_columns:
+                connection.execute("ALTER TABLE pending_events ADD COLUMN batch_size INTEGER")
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS daily_quota_state (
                     local_day TEXT PRIMARY KEY,
@@ -121,6 +128,22 @@ class LocalStateStore:
                     local_day TEXT NOT NULL,
                     reward_seconds INTEGER NOT NULL CHECK (reward_seconds BETWEEN 60 AND 7200),
                     applied_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS parent_lock_state (
+                    child_id TEXT PRIMARY KEY,
+                    locked INTEGER NOT NULL CHECK (locked IN (0, 1)),
+                    issued_at TEXT NOT NULL,
+                    command_id TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS parent_exit_code (
+                    child_id TEXT PRIMARY KEY,
+                    code_hash TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
                 )"""
             )
             connection.execute(
@@ -193,6 +216,7 @@ class LocalStateStore:
         child_id: str,
         payload: Mapping[str, object],
         verified_at: datetime | None = None,
+        expires_at: datetime | None = None,
     ) -> None:
         """Atomically cache a verified remote policy, requiring a newer version."""
         if isinstance(server_version, bool) or not isinstance(server_version, int) or server_version < 1:
@@ -205,6 +229,9 @@ class LocalStateStore:
         if verified_time.tzinfo is None or verified_time.utcoffset() is None:
             raise ValueError("verified_at must include a timezone")
         verified_text = verified_time.astimezone(timezone.utc).isoformat()
+        if expires_at is not None and (expires_at.tzinfo is None or expires_at.utcoffset() is None):
+            raise ValueError("expires_at must include a timezone")
+        expiry_text = expires_at.astimezone(timezone.utc).isoformat() if expires_at else None
         remaining = payload.get("remaining_seconds")
         if remaining is not None and (
             isinstance(remaining, bool) or not isinstance(remaining, int) or remaining < 0
@@ -219,17 +246,18 @@ class LocalStateStore:
                 raise ValueError("remote policy version must increase")
             connection.execute(
                 """INSERT INTO remote_policy(
-                       singleton, server_version, policy_id, child_id, payload_json, updated_at, verified_at
-                   ) VALUES(1, ?, ?, ?, ?, ?, ?)
+                       singleton, server_version, policy_id, child_id, payload_json, updated_at, verified_at, expires_at
+                   ) VALUES(1, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(singleton) DO UPDATE SET
                      server_version=excluded.server_version,
                      policy_id=excluded.policy_id,
                      child_id=excluded.child_id,
                      payload_json=excluded.payload_json,
                      updated_at=excluded.updated_at,
-                     verified_at=excluded.verified_at
+                     verified_at=excluded.verified_at,
+                     expires_at=excluded.expires_at
                    WHERE remote_policy.server_version < excluded.server_version""",
-                (server_version, policy_id, child_id, encoded, verified_text, verified_text),
+                (server_version, policy_id, child_id, encoded, verified_text, verified_text, expiry_text),
             )
 
     def mark_remote_policy_verified(self, verified_at: datetime | None = None) -> bool:
@@ -275,7 +303,7 @@ class LocalStateStore:
     def latest_remote_policy(self) -> dict[str, object] | None:
         with self._connection() as connection:
             row = connection.execute(
-                "SELECT server_version, policy_id, child_id, payload_json, updated_at, verified_at "
+                "SELECT server_version, policy_id, child_id, payload_json, updated_at, verified_at, expires_at "
                 "FROM remote_policy WHERE singleton = 1"
             ).fetchone()
         if row is None:
@@ -287,6 +315,7 @@ class LocalStateStore:
             "payload": json.loads(row["payload_json"]),
             "updated_at": row["updated_at"],
             "verified_at": row["verified_at"],
+            "expires_at": row["expires_at"],
             "source": "remote",
         }
 
@@ -334,6 +363,38 @@ class LocalStateStore:
             }
             for row in rows
         ]
+
+    def claim_event_batch(self) -> tuple[str, int, list[dict[str, object]]] | None:
+        """Keep the payload and key stable across retry, restart, and new enqueues."""
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            batch = connection.execute(
+                "SELECT batch_id, batch_size FROM pending_events WHERE batch_id IS NOT NULL LIMIT 1"
+            ).fetchone()
+            if batch is None:
+                rows = connection.execute(
+                    "SELECT event_id, payload_json FROM pending_events ORDER BY queued_at, event_id LIMIT 100"
+                ).fetchall()
+                if not rows:
+                    return None
+                batch_id = str(uuid4())
+                size = len(rows)
+                connection.executemany(
+                    "UPDATE pending_events SET batch_id = ?, batch_size = ? WHERE event_id = ?",
+                    ((batch_id, size, row["event_id"]) for row in rows),
+                )
+            else:
+                batch_id = batch["batch_id"]
+                rows = connection.execute(
+                    "SELECT event_id, payload_json FROM pending_events WHERE batch_id = ? "
+                    "ORDER BY queued_at, event_id",
+                    (batch_id,),
+                ).fetchall()
+                size = batch["batch_size"] or len(rows)
+            return batch_id, size, [
+                {"event_id": row["event_id"], "payload": json.loads(row["payload_json"])}
+                for row in rows
+            ]
 
     def remove_events(self, event_ids: list[str]) -> int:
         if not event_ids:
@@ -419,7 +480,7 @@ class LocalStateStore:
                     counts["remote_policy"] = max(0, result.rowcount)
         return counts
 
-    def erase_child_data(self, child_id: str) -> dict[str, int]:
+    def erase_child_data(self, child_id: str, *, dedicated_store: bool = False) -> dict[str, int]:
         """Erase this child's cached policy, quota and outbox after a server ticket."""
         if not isinstance(child_id, str) or not child_id:
             raise ValueError("child_id is required")
@@ -429,6 +490,8 @@ class LocalStateStore:
             "daily_quota_state": 0,
             "application_group_quota_state": 0,
             "reward_grants": 0,
+            "parent_lock_state": 0,
+            "parent_exit_code": 0,
         }
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -450,8 +513,10 @@ class LocalStateStore:
             cached = connection.execute(
                 "SELECT child_id FROM remote_policy WHERE singleton = 1"
             ).fetchone()
-            if cached is not None and cached["child_id"] == child_id:
-                result = connection.execute("DELETE FROM remote_policy WHERE singleton = 1")
+            if dedicated_store and cached is not None and cached["child_id"] != child_id:
+                raise ValueError("Cached policy belongs to another child")
+            if dedicated_store or (cached is not None and cached["child_id"] == child_id):
+                result = connection.execute("DELETE FROM remote_policy WHERE child_id = ?", (child_id,))
                 counts["remote_policy"] = max(0, result.rowcount)
                 quota_result = connection.execute("DELETE FROM daily_quota_state")
                 counts["daily_quota_state"] = max(0, quota_result.rowcount)
@@ -459,6 +524,14 @@ class LocalStateStore:
                 counts["application_group_quota_state"] = max(0, group_quota_result.rowcount)
                 reward_result = connection.execute("DELETE FROM reward_grants WHERE child_id = ?", (child_id,))
                 counts["reward_grants"] = max(0, reward_result.rowcount)
+                lock_result = connection.execute("DELETE FROM parent_lock_state WHERE child_id = ?", (child_id,))
+                counts["parent_lock_state"] = max(0, lock_result.rowcount)
+                code_result = connection.execute("DELETE FROM parent_exit_code WHERE child_id = ?", (child_id,))
+                counts["parent_exit_code"] = max(0, code_result.rowcount)
+                if dedicated_store:
+                    for table in ("clock_guard_state", "clock_rollback_events", "server_sync_state"):
+                        result = connection.execute(f"DELETE FROM {table}")
+                        counts[table] = max(0, result.rowcount)
         return counts
 
     def add_daily_quota_usage(
@@ -479,15 +552,14 @@ class LocalStateStore:
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT used_seconds, locked FROM daily_quota_state WHERE local_day = ?",
+                "SELECT used_seconds FROM daily_quota_state WHERE local_day = ?",
                 (local_day,),
             ).fetchone()
             current_used = int(row["used_seconds"]) if row else 0
-            already_locked = bool(row["locked"]) if row else False
-            used_seconds = current_used if already_locked else min(
-                lock_at_seconds, current_used + additional_seconds
-            )
-            locked = already_locked or used_seconds >= lock_at_seconds
+            # A lowered limit may block future usage, but cannot erase time already used.
+            credited = min(additional_seconds, max(0, lock_at_seconds - current_used))
+            used_seconds = current_used + credited
+            locked = used_seconds >= lock_at_seconds
             connection.execute(
                 """INSERT INTO daily_quota_state(local_day, used_seconds, locked, updated_at)
                    VALUES(?, ?, ?, ?)
@@ -499,7 +571,10 @@ class LocalStateStore:
             )
         return {"local_day": local_day, "used_seconds": used_seconds, "locked": locked}
 
-    def apply_reward_grant(self, *, task_id: str, child_id: str, local_day: str, reward_minutes: int) -> bool:
+    def apply_reward_grant(
+        self, *, task_id: str, child_id: str, local_day: str, reward_minutes: int,
+        reuse_recorded_day: bool = False,
+    ) -> bool:
         """Apply an approved reward once; duplicate delivery leaves quota unchanged."""
         if not task_id or not child_id:
             raise ValueError("task_id and child_id are required")
@@ -512,8 +587,10 @@ class LocalStateStore:
                 "SELECT child_id, local_day, reward_seconds FROM reward_grants WHERE task_id = ?", (task_id,)
             ).fetchone()
             if existing is not None:
-                if (existing["child_id"], existing["local_day"], existing["reward_seconds"]) != (
-                    child_id, local_day, reward_minutes * 60,
+                if (
+                    existing["child_id"] != child_id
+                    or existing["reward_seconds"] != reward_minutes * 60
+                    or (not reuse_recorded_day and existing["local_day"] != local_day)
                 ):
                     raise ValueError("reward_grant_conflict")
                 return False
@@ -523,6 +600,63 @@ class LocalStateStore:
             )
             connection.execute("UPDATE daily_quota_state SET locked = 0 WHERE local_day = ?", (local_day,))
         return True
+
+    def apply_parent_lock(self, *, child_id: str, locked: bool, issued_at: datetime, command_id: str) -> bool:
+        """Record the parent's "Khoá ngay"/"Mở khoá" command; an older command never wins."""
+        if not child_id or not command_id:
+            raise ValueError("child_id and command_id are required")
+        if issued_at.tzinfo is None or issued_at.utcoffset() is None:
+            raise ValueError("issued_at must be timezone-aware")
+        issued = issued_at.astimezone(timezone.utc).isoformat()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT issued_at, command_id FROM parent_lock_state WHERE child_id = ?", (child_id,)
+            ).fetchone()
+            if current is not None and (current["issued_at"], current["command_id"]) >= (issued, command_id):
+                return False
+            connection.execute(
+                """INSERT INTO parent_lock_state(child_id, locked, issued_at, command_id, updated_at)
+                   VALUES(?, ?, ?, ?, ?)
+                   ON CONFLICT(child_id) DO UPDATE SET locked = excluded.locked,
+                       issued_at = excluded.issued_at, command_id = excluded.command_id,
+                       updated_at = excluded.updated_at""",
+                (child_id, int(bool(locked)), issued, command_id, _utc_now()),
+            )
+        return True
+
+    def parent_locked(self, child_id: str) -> bool:
+        """Whether the parent's latest command for this child locks games now."""
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT locked FROM parent_lock_state WHERE child_id = ?", (child_id,)
+            ).fetchone()
+        return bool(row is not None and row["locked"])
+
+    def save_exit_code(self, child_id: str, code_hash: str | None) -> bool:
+        """Keep the parent's latest exit-code hash for offline use. True when it changed."""
+        if not child_id:
+            raise ValueError("child_id is required")
+        if self.exit_code_hash(child_id) == code_hash:
+            return False
+        with self._connection() as connection:
+            if code_hash is None:
+                connection.execute("DELETE FROM parent_exit_code WHERE child_id = ?", (child_id,))
+            else:
+                connection.execute(
+                    """INSERT INTO parent_exit_code(child_id, code_hash, updated_at) VALUES(?, ?, ?)
+                       ON CONFLICT(child_id) DO UPDATE SET code_hash = excluded.code_hash,
+                           updated_at = excluded.updated_at""",
+                    (child_id, code_hash, _utc_now()),
+                )
+        return True
+
+    def exit_code_hash(self, child_id: str) -> str | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT code_hash FROM parent_exit_code WHERE child_id = ?", (child_id,)
+            ).fetchone()
+        return None if row is None else str(row["code_hash"])
 
     def reward_seconds(self, *, child_id: str, local_day: str) -> int:
         datetime.strptime(local_day, "%Y-%m-%d")

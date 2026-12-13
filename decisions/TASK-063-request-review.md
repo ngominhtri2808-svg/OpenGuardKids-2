@@ -25,3 +25,7 @@ Command `add_time_15m` được xếp vào hàng đợi TASK-038 nhưng tray lab
 ## Nghiệm thu
 
 Chờ chủ dự án thử đủ bốn kết quả: duyệt và từ chối cho cả yêu cầu thêm giờ và báo chặn nhầm; trạng thái phải còn sau tải lại portal và tray đang mở nhận notification. Xem `evidence/TASK-063-request-review.md`.
+
+## Thay đổi ngày 12/12/2026
+
+Theo yêu cầu của chủ dự án, duyệt báo chặn nhầm mở luôn trang: trang chuyển sang danh sách cho phép trong một phiên bản chính sách ký mới, có nhật ký. Phần này thay quy định cũ "duyệt không sửa policy". Từ chối vẫn không đổi luật. Kiểm bằng `scripts/verify_parent_followups.py`.

@@ -119,6 +119,7 @@ def apply_downloaded_policy(
             child_id=envelope.child_id,
             payload=envelope.payload,
             verified_at=current,
+            expires_at=envelope.expires_at,
         )
     except (TypeError, ValueError) as exc:
         raise PolicySyncError("policy_cache_rejected") from exc

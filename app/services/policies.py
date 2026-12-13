@@ -21,6 +21,7 @@ from app.schemas.schedule import WeeklySchedule
 from app.schemas.safety import SafetyExceptionPolicy
 from app.schemas.domains import DomainFilterPolicy
 from app.schemas.applications import ApplicationPolicy
+from app.schemas.category_filter import CategoryFilterPolicy
 
 
 class PolicyChildNotFound(LookupError):
@@ -124,6 +125,12 @@ def save_policy_version(
             ApplicationPolicy.model_validate(payload["application_policy"])
         except ValidationError as exc:
             raise InvalidPolicyPayload("invalid_application_policy") from exc
+
+    if "category_filter" in payload:
+        try:
+            CategoryFilterPolicy.model_validate(payload["category_filter"])
+        except ValidationError as exc:
+            raise InvalidPolicyPayload("invalid_category_filter") from exc
 
     canonical = _canonical_payload(payload)
     latest_version = session.scalar(
@@ -315,4 +322,40 @@ def save_domain_filter_policy_version(
         data_cipher=data_cipher,
         signing_key=signing_key,
         signing_key_id=signing_key_id,
+    )
+
+
+def default_child_policy() -> dict[str, Any]:
+    """Starting policy of a new profile: the approved age 6–11 categories and the 111 child helpline site."""
+    return {
+        "category_filter": CategoryFilterPolicy().model_dump(),
+        "safety_exception_policy": SafetyExceptionPolicy(rescue_service_domains=["tongdai111.vn"]).model_dump(),
+    }
+
+
+def save_protection_version(
+    session: Session,
+    *,
+    parent_id: str,
+    child_id: str,
+    category_filter: CategoryFilterPolicy | None,
+    safety_exceptions: SafetyExceptionPolicy,
+    data_cipher: DataCipher,
+    signing_key: Ed25519PrivateKey,
+    signing_key_id: str,
+) -> Policy:
+    """Create a signed revision of category rules and protected sites, preserving other policy fields."""
+    if get_child_for_parent(session, parent_id, child_id) is None:
+        raise PolicyChildNotFound("child_not_found")
+    latest = session.scalar(
+        select(Policy).where(Policy.child_id == child_id).order_by(Policy.version.desc()).limit(1)
+    )
+    payload = decode_policy_payload(latest, data_cipher=data_cipher) if latest is not None else {}
+    payload.pop("category_filter", None)
+    if category_filter is not None:
+        payload["category_filter"] = category_filter.model_dump()
+    payload["safety_exception_policy"] = safety_exceptions.model_dump()
+    return save_policy_version(
+        session, parent_id=parent_id, child_id=child_id, payload=payload,
+        data_cipher=data_cipher, signing_key=signing_key, signing_key_id=signing_key_id,
     )

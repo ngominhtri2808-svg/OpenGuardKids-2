@@ -2,9 +2,9 @@
 
 CHECKLIST TRIỂN KHAI DỰ ÁN • Phiên bản kế hoạch 1.0 • 02/12/2026
 
-Tài liệu kế hoạch cho dự án 3 vai trò, 7 tuần. Người dùng tự thực hiện và quyết định cuối cùng; trong 84 nhiệm vụ: 50 Done, 10 In Progress.
+Tài liệu kế hoạch cho dự án 3 vai trò, 7 tuần. Người dùng tự thực hiện và quyết định cuối cùng; trong 84 nhiệm vụ: 83 Done, 1 In Progress.
 
-Nguồn duy nhất: MoTa_Doan_QLyViecSuDungPCCuaTre.docx, 8 trang (tr. = trang). Mã yêu cầu và mã TASK (nhiệm vụ) do người phân tích đặt để truy vết; không phải mã gốc trừ các nhóm NT (nguyên tắc) và F (chức năng). Không viết mã nguồn ở bước này.
+Nguồn duy nhất: tai-lieu-goc/MoTa_Doan_QLyViecSuDungPCCuaTre.docx, 8 trang (tr. = trang). Mã yêu cầu và mã TASK (nhiệm vụ) do người phân tích đặt để truy vết; không phải mã gốc trừ các nhóm NT (nguyên tắc) và F (chức năng). Không viết mã nguồn ở bước này.
 
 Mục lục: 1 Tổng quan; 2 Danh mục yêu cầu; 3 Kiến trúc; 4 Checklist; 5 Ma trận truy vết; 6 Nghiệm thu; 7 Phụ thuộc; 8 Rủi ro; 9 Tiến độ; 10 Bàn giao.
 
@@ -142,7 +142,7 @@ Kiểm thử: Đối chiếu nền tảng, thời lượng, hình thức bàn gi
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: Không có. Người thực hiện: Người dùng (chủ dự án, quyết định cuối cùng; mô phỏng M1/M2/M3) | Bằng chứng: `decisions/TASK-001-scope.md`, `01_Pham_vi_du_an.md` | Ngày nghiệm thu phạm vi: 02/12/2026.
+Phụ thuộc: Không có. Người thực hiện: Người dùng (chủ dự án, quyết định cuối cùng; mô phỏng M1/M2/M3) | Bằng chứng: `decisions/TASK-001-scope.md`, `tai-lieu-goc/01_Pham_vi_du_an.md` | Ngày nghiệm thu phạm vi: 02/12/2026.
 
 ### TASK-002 — Giới hạn sử dụng hợp pháp
 
@@ -534,6 +534,10 @@ Mã yêu cầu: F5-15 | Nguồn: tr.7 | Mức: Bắt buộc theo nguồn | Ưu t
 
 Thực hiện: Tray thoát nếu không tạo/khôi phục được biểu tượng; `app/windows_service.py` dừng bình thường nếu không có heartbeat khay sau 90 giây khởi động hoặc 30 giây mất heartbeat.
 
+Bản tích hợp ngày 11/12/2026 tách mốc ngừng xử lý policy 8 giây với mốc dừng service 30 giây. Kiểm thử IPC và vòng đời service với SCM mô phỏng đạt các biên 8/30/90 giây. Ngày 11/12/2026 tối, SCM trong VM: tắt Tray → service `Stopped` sau 31,6 giây (30 giây timeout + vòng lặp 1 giây và dọn dẹp); Tray nay chỉ chạy một phiên mỗi phiên đăng nhập.
+
+Lượt kế tiếp trên VM Windows 11, chủ dự án thoát tray rồi quan sát SCM `Stopped` sau khi cài bản cập nhật. Hành vi tự dừng đạt. Thời điểm dừng chính xác được xác minh ở verifier.
+
 Lý do: Đáp ứng F5-15 và bảo đảm cơ chế dừng an toàn có thể kiểm chứng độc lập. Đầu ra: cơ chế dừng an toàn và verifier riêng; logic cùng hai phép thử SCM sau TASK-030/031 đều PASS.
 
 Kiểm thử: `scripts/verify_task029_watchdog.py` đã PASS ngày 2026-12-03 cho grace/heartbeat và đường dừng trong mã. Sau TASK-030/031, mô phỏng tray vắng qua Windows Service Control Manager (SCM) và xác nhận service dừng bình thường, không chạy giám sát/hạn chế âm thầm.
@@ -722,6 +726,7 @@ Thực hiện: Đã định nghĩa registry ngoại lệ an toàn chặt: domain
 
 Lý do: Đáp ứng NT6 và bảo đảm danh sách và thiết kế ngoại lệ có thể kiểm chứng độc lập. Đầu ra: Danh sách và thiết kế ngoại lệ.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Phụ huynh nhập được trang trường học và cứu hộ; miền con cũng được miễn. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: Thử bằng mô phỏng an toàn khi có luật chặn hoặc khóa; dịch vụ khẩn cấp vẫn truy cập được; không gọi thử tổng đài thật.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
@@ -758,17 +763,19 @@ Phụ thuộc: TASK-043. Người thực hiện: Người dùng (chạy verifier
 
 ### TASK-045 — Đếm thời gian thực
 
-Mã yêu cầu: F1-03 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F1-03 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (đã xong).
 
-Thực hiện: Đã thêm counter monotonic, loại khoảng máy khóa/chuyển khóa, đếm tối đa 5 phút sau input rồi dừng khi idle vượt ngưỡng; có adapter Windows đọc last input/input desktop. Verifier mô phỏng một giờ và có chế độ lab thật một giờ. Chưa nối vào Windows Service hoặc quota store; nghiệm thu đang chờ kết quả lab thật.
+Thực hiện: Bộ đếm monotonic loại các khoảng khóa và chuyển trạng thái khóa, cộng tối đa 5 phút sau thao tác cuối. Tray lấy tuổi thao tác và xác minh trạng thái qua WTS cùng input desktop, sau đó gửi mẫu cho Agent runtime để cập nhật quota ngày. Verifier hỗ trợ mô phỏng và đo một giờ trong phiên Windows thực.
 
 Lý do: Đáp ứng F1-03 và bảo đảm bộ đếm sử dụng có thể kiểm chứng độc lập. Đầu ra: Bộ đếm sử dụng.
 
 Kiểm thử: Đo một giờ bằng đồng hồ độc lập, gồm đoạn khóa và không thao tác; sai số tuyệt đối không quá 30 giây.
 
+Lượt cũ trên VM sai số 302,9 giây. Sau bản sửa WTS, preflight thật PASS qua hai lượt khóa và idle. Lượt 60 phút ngày 11/12/2026 ghi 3.014,3 giây, pha khóa đủ 300 mẫu và ghi 0,0 giây. Chủ dự án đối chiếu bằng đồng hồ điện thoại độc lập và xác nhận sai số không quá 30 giây.
+
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-025, TASK-039. Người thực hiện: Người dùng (chạy verifier và phép đo lab), Codex (mô phỏng logic) | Bằng chứng: `app/usage_counter.py`, `app/windows_activity.py`, `scripts/verify_task045_usage_counter.py`, `decisions/TASK-045-real-time-counter.md`, `evidence/TASK-045-real-time-counter-verification.md` | Ngày nghiệm thu: chờ phép đo một giờ.
+Phụ thuộc: TASK-025, TASK-039. Người thực hiện: Codex (điều khiển VM, thu log và hồi quy), chủ dự án (mở khóa VM, đối chiếu đồng hồ điện thoại) | Bằng chứng: `app/usage_counter.py`, `app/windows_activity.py`, `scripts/verify_task045_usage_counter.py`, `decisions/TASK-045-real-time-counter.md`, `evidence/TASK-045-real-time-counter-verification.md` | Ngày nghiệm thu: 2026-12-11.
 
 ### TASK-046 — Cảnh báo thời gian
 
@@ -786,9 +793,17 @@ Phụ thuộc: TASK-045, TASK-026. Người thực hiện: Người dùng (chạ
 
 ### TASK-047 — Ân hạn lưu bài
 
-Mã yêu cầu: F1-05 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F1-05 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (khóa ứng dụng theo phạm vi chủ dự án duyệt 11/12/2026).
 
-Thực hiện: Đã thêm `evaluate_quota_gate()` với pha `save_grace` 60 giây usage sau khi đạt hạn mức, chuyển sang `locked` đúng tại limit + 60; trạng thái quota được giữ qua SQLite reopen và ngoại lệ TASK-042 vẫn được phép. Verifier mô phỏng PASS ngày 2026-12-05; chủ dự án xác nhận demo UI chuyển sang `ĐÃ KHÓA (DEMO)` sau 60 giây. Không khóa phiên Windows; nội dung demo D1 cũng chưa có trong workspace nên TASK-047 vẫn In Progress.
+Thực hiện: Đã thêm `evaluate_quota_gate()` với pha `save_grace` 60 giây usage sau khi đạt hạn mức, chuyển sang `locked` đúng tại limit + 60; trạng thái quota được giữ qua SQLite reopen và ngoại lệ TASK-042 vẫn được phép. Verifier mô phỏng PASS ngày 2026-12-05; chủ dự án xác nhận demo UI chuyển sang `ĐÃ KHÓA (DEMO)` sau 60 giây. Không khóa phiên Windows; chủ dự án duyệt khóa ứng dụng theo policy thay thế ngày 11/12/2026 nên TASK-047 Done (xem `decisions/TASK-047-save-grace.md`).
+
+Ngày 2026-12-11, Tray đã nối thông báo vào trạng thái ân hạn của service. Bài đo Agent runtime dùng mẫu tổng hợp ghi 60,02 giây đến khi áp dụng chính sách giới hạn trò chơi. Còn chờ chạy bộ cài mới và kiểm chứng thực thi trong phiên Windows lab.
+
+Lượt sau nâng cấp trên Windows 11 lab xác nhận thông báo lưu bài, đếm ngược và trạng thái hết ân hạn của quota thật. Còn chờ kiểm chứng hành vi khóa và ngoại lệ an toàn trong VM.
+
+Lượt VM chung TASK-050 ngày 11/12/2026 xác nhận `game-lab` còn mở giữa ân hạn và bị kết thúc tại quota 1980 + 60 = 2040 giây; `study-lab` vẫn mở. Log backend có event `blocked_app` theo policy v7. Khóa toàn phiên Windows vẫn chưa thực hiện; quyết định phạm vi nghiệm thu ở đoạn kế tiếp.
+
+Chủ dự án chấp thuận ngày 11/12/2026 dùng khóa ứng dụng trò chơi theo policy thay cho màn hình khóa Windows, vì màn hình đăng nhập cắt đường truy cập desktop cần cho NT6. Theo phạm vi này, lượt VM trên cùng với verifier `scripts/verify_task047_nt6_path.py` và TASK-042 đạt. Không tuyên bố khóa toàn phiên, gọi 111 thật hoặc truy cập portal/cứu hộ thật. Xem `decisions/TASK-047-save-grace.md` và `evidence/TASK-047-save-grace-verification.md`.
 
 Lý do: Đáp ứng F1-05 và bảo đảm luồng ân hạn có thể kiểm chứng độc lập. Đầu ra: Luồng ân hạn.
 
@@ -800,17 +815,17 @@ Phụ thuộc: TASK-043, TASK-046. Người thực hiện: Người dùng (chạ
 
 ### TASK-048 — Chống lùi đồng hồ
 
-Mã yêu cầu: F1-06 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F1-06 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (đã xong).
 
-Thực hiện: Đã thêm `ClockRollbackGuard`, mốc UTC logic không giảm dựa trên monotonic time và bảng SQLite integrity riêng `clock_guard_state`/`clock_rollback_events`; `record_daily_usage_with_clock_guard()` ghi quota theo ngày logic thay vì ngày giờ hệ thống. Không mở rộng schema bảy trường TASK-009. Verifier mô phỏng ba giờ lùi qua nửa đêm, kiểm tra quota không reset sang ngày giả, lưu bản ghi, không trùng lặp trong cùng đợt và khôi phục store; PASS ngày 2026-12-05 theo `evidence/TASK-048-clock-rollback-verification.md`. Phép thử chỉnh lùi ba giờ trên máy lab còn chờ.
+Thực hiện: `ClockRollbackGuard` giữ mốc UTC logic không giảm dựa trên monotonic time. `record_daily_usage_with_clock_guard()` ghi quota theo ngày logic và lưu sự kiện clock rollback trong SQLite riêng. Verifier mô phỏng lùi ba giờ qua nửa đêm, xác nhận quota không tăng, ghi đúng một bản ghi cho cùng đợt và giữ mốc khi mở lại SQLite.
 
 Lý do: Đáp ứng F1-06 và bảo đảm bộ đếm chống sai lệch có thể kiểm chứng độc lập. Đầu ra: Bộ đếm chống sai lệch.
 
-Kiểm thử: Lùi đồng hồ 3 giờ trong máy lab; quota không tăng, có bản ghi.
+Kiểm thử: Mô phỏng nguồn thời gian lùi 3 giờ theo phạm vi chủ dự án duyệt ngày 2026-12-06. Quota không tăng và có bản ghi. Kết quả chạy lại 2026-12-11 PASS. Thay đổi giờ Windows thực tế NOT RUN.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-045, TASK-009. Người thực hiện: Codex (triển khai); Chủ dự án (xác minh mô phỏng) | Bằng chứng: `app/clock_guard.py`, `app/local_store.py`, `app/daily_quota.py`, `scripts/verify_task048_clock_rollback.py`, `decisions/TASK-048-clock-rollback.md`, `evidence/TASK-048-clock-rollback-verification.md` | Ngày triển khai/xác minh mô phỏng: 2026-12-05; phép thử lab chờ.
+Phụ thuộc: TASK-045, TASK-009. Người thực hiện: Codex (triển khai, chạy lại verifier), chủ dự án (duyệt phạm vi mô phỏng) | Bằng chứng: `app/clock_guard.py`, `app/local_store.py`, `app/daily_quota.py`, `scripts/verify_task048_clock_rollback.py`, `decisions/TASK-077-time-demo-acceptance.md`, `evidence/TASK-048-clock-rollback-verification.md` | Ngày xác minh lại: 2026-12-11.
 
 ### TASK-049 — Nhận diện ứng dụng
 
@@ -828,12 +843,13 @@ Phụ thuộc: TASK-037, TASK-042. Người thực hiện: Codex (triển khai v
 
 ### TASK-050 — Xử lý ứng dụng bị chặn
 
-Mã yêu cầu: F2-02 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F2-02 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành trong phạm vi LabApps có SHA-256).
 
-Thực hiện: Đã thêm luồng xử lý rule block đã nhận diện: gọi callback kết thúc PID do caller cấp, hiện giải thích tiếng Việt, xếp event `blocked_app` theo schema TASK-009; allow/unknown không bị tác động. Lỗi kết thúc được thông báo và không ghi nhận là block thành công. Verifier tổng hợp PASS và chủ dự án xác nhận notification demo hiển thị ngày 2026-12-05; demo không kết thúc tiến trình thật. Chưa có detector/terminator nối policy với tiến trình Windows; bài lab theo checklist còn chờ tích hợp.
+Thực hiện: Luồng rule block dùng App Controller Windows trong phạm vi `LabApps`, tài khoản console và SHA-256 đã ký. Lượt VM Windows 11 ngày 11/12/2026 xác nhận `game-lab` bị kết thúc, Tray hiện lý do, backend nhận `blocked_app` hai lần; `study-lab` được phép vẫn chạy. Xem `evidence/TASK-050-blocked-application-verification.md`.
 
 Lý do: Đáp ứng F2-02 và bảo đảm luồng chặn minh bạch có thể kiểm chứng độc lập. Đầu ra: Luồng chặn minh bạch.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Chặn mọi ứng dụng của tài khoản trẻ, không còn giới hạn `LabApps`. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: Mở ứng dụng thử bị chặn; tiến trình kết thúc và lý do hiển thị; ứng dụng miễn chặn không bị ảnh hưởng.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
@@ -842,9 +858,13 @@ Phụ thuộc: TASK-049, TASK-028. Người thực hiện: Codex (luồng protot
 
 ### TASK-051 — Bộ lọc tên miền
 
-Mã yêu cầu: F2-03 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F2-03 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
 Thực hiện: Đã thêm schema allow/block miền gốc, evaluator khớp miền con theo ranh giới nhãn, ưu tiên ngoại lệ an toàn chính xác và UDP DNS proxy loopback mặc định 127.0.0.1:53 trả REFUSED cho miền bị chặn; miền còn lại chuyển tiếp tới upstream IPv4 cấu hình tường minh. Policy sync/server từ chối payload domain filter sai schema. Verifier trên miền `.example` tổng hợp PASS ngày 2026-12-05, xem `evidence/TASK-051-domain-filter-verification.md`. Chưa bind cổng 53, đổi DNS Windows hay chạy acceptance trên bộ miền lab đã duyệt.
+
+Ngày 11/12/2026: tiêu chí bộ 50 miền và 20 miền giáo dục đã đạt qua TASK-075 (50/50 chặn, 0/20 chặn nhầm, proxy loopback với upstream giả); chạy lại TASK-051/075 PASS. Còn thiếu xác minh resolver Windows/trình duyệt dùng proxy trong VM lab.
+
+Ngày 11/12/2026 tối: PASS trong VM. Service mở proxy `127.0.0.1:53` UDP/TCP, policy ký v8 chặn miền gốc, miền con và `example.net` (REFUSED); miền cho phép phân giải qua UDP và TCP sau khi sửa SERVFAIL/TCP→UDP cho resolver Default Switch. Resolver Windows và Edge bị chặn đúng, Tray giải thích lý do; DNS adapter đã khôi phục. **Chủ dự án rà soát và xác nhận Done ngày 11/12/2026.** Xem `evidence/TASK-051-domain-filter-verification.md`.
 
 Lý do: Đáp ứng F2-03 và bảo đảm bộ phân giải có lọc có thể kiểm chứng độc lập. Đầu ra: Bộ phân giải có lọc.
 
@@ -852,7 +872,7 @@ Kiểm thử: Thử miền gốc, miền con, miền cho phép; theo bộ 50 đ�
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-037, TASK-042. Người thực hiện: Codex (prototype); Chủ dự án (xác minh logic) | Bằng chứng: `app/schemas/domains.py`, `app/dns_filter.py`, `app/policy_sync.py`, `app/services/policies.py`, `scripts/verify_task051_domain_filter.py`, `decisions/TASK-051-domain-filter.md`, `evidence/TASK-051-domain-filter-verification.md` | Ngày triển khai/xác minh logic: 2026-12-05; kiểm thử DNS/acceptance lab chờ.
+Phụ thuộc: TASK-037, TASK-042. Người thực hiện: Codex (prototype); Chủ dự án (xác minh logic) | Bằng chứng: `app/schemas/domains.py`, `app/dns_filter.py`, `app/policy_sync.py`, `app/services/policies.py`, `scripts/verify_task051_domain_filter.py`, `decisions/TASK-051-domain-filter.md`, `evidence/TASK-051-domain-filter-verification.md` | Ngày triển khai/xác minh logic: 2026-12-05; nghiệm thu VM và xác nhận Done: 2026-12-11.
 
 ### TASK-052 — Bảng phân loại
 
@@ -876,6 +896,7 @@ Thực hiện: Chủ dự án duyệt mapping 1A (EDUCATION→ALLOW; ENTERTAINME
 
 Lý do: Đáp ứng F2-05 và bảo đảm bộ chính sách mặc định có thể kiểm chứng độc lập. Đầu ra: Bộ chính sách mặc định.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Agent áp dụng chính sách theo nhóm; hồ sơ mới có sẵn. Nhóm Chưa phân loại chỉ báo cáo, không chặn. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: PASS ngày 2026-12-05 bằng verifier với miền tổng hợp đại diện mỗi nhóm; mapping, quota/lịch, phê duyệt REVIEW và ưu tiên ngoại lệ an toàn đều PASS. Chi tiết: `evidence/TASK-053-classification-policy-verification.md`.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
@@ -884,17 +905,21 @@ Phụ thuộc: TASK-052, TASK-051. Người thực hiện: Chủ dự án (duy�
 
 ### TASK-054 — SafeSearch
 
-Mã yêu cầu: F2-06 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F2-06 | Nguồn: tr.6 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
 Thực hiện: Chủ dự án chọn Google, Bing và YouTube Restricted Mode; đã tạo cấu hình CNAME strict và nối vào DNS proxy loopback dạng prototype. Proxy chỉ dùng cấu hình khi được truyền vào, không tự thay đổi DNS Windows. Chưa có tích hợp DNS adapter/service để trình duyệt dùng proxy.
 
+Ngày 11/12/2026: chạy launcher `app.safe_search_dns` trên 127.0.0.1:15353, 5/5 hostname Google/Bing/YouTube trả CNAME strict đúng; TASK-051/074/075 hồi quy PASS. Chỉ còn bước trình duyệt trong VM khi service đặt proxy làm DNS. Xem `evidence/TASK-054-safe-search-verification.md`.
+
+Ngày 11/12/2026 tối: PASS trong VM. Sửa proxy để câu trả lời SafeSearch kèm địa chỉ của đích (trước đó chỉ có CNAME nên trình duyệt không phân giải được). Truy vấn trực tiếp 10/10 (UDP/TCP) trả CNAME strict kèm A. Edge với truy vấn trung tính `weather`: Google báo SafeSearch bật và bị khóa bởi người quản lý mạng, Bing bắt buộc Strict, YouTube Restricted Mode do quản trị mạng bật. **Chủ dự án rà soát và xác nhận Done ngày 11/12/2026.**
+
 Lý do: Đáp ứng F2-06 và bảo đảm cấu hình tìm kiếm an toàn có thể kiểm chứng độc lập. Đầu ra: Cấu hình tìm kiếm an toàn.
 
-Kiểm thử: Còn chờ chủ dự án kiểm tra CNAME bằng nslookup; trình duyệt chờ tích hợp DNS hệ thống và thử bằng truy vấn trung tính. Hướng dẫn tại `evidence/TASK-054-safe-search-verification.md`.
+Kiểm thử: PASS ngày 2026-12-11 trong VM: truy vấn trực tiếp và resolver Windows trả CNAME strict kèm địa chỉ; Edge với truy vấn trung tính xác nhận Google/Bing/YouTube ở chế độ an toàn bị khóa bởi mạng. Xem `evidence/TASK-054-safe-search-verification.md`.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-051. Người thực hiện: Codex (prototype); Chủ dự án (lab) | Bằng chứng: `catalogs/safe_search_policy_strict.json`, `app/schemas/safe_search.py`, `app/safe_search.py`, `app/dns_filter.py`, `app/safe_search_dns.py`, `decisions/TASK-054-safe-search.md`, `evidence/TASK-054-safe-search-verification.md` | Ngày triển khai: 2026-12-05; xác minh còn chờ.
+Phụ thuộc: TASK-051. Người thực hiện: Codex (prototype); Chủ dự án (lab) | Bằng chứng: `catalogs/safe_search_policy_strict.json`, `app/schemas/safe_search.py`, `app/safe_search.py`, `app/dns_filter.py`, `app/safe_search_dns.py`, `decisions/TASK-054-safe-search.md`, `evidence/TASK-054-safe-search-verification.md` | Ngày triển khai: 2026-12-05; nghiệm thu VM và xác nhận Done: 2026-12-11.
 
 ### TASK-055 — Giải thích mọi lần chặn
 
@@ -1046,6 +1071,7 @@ Thực hiện: Trang **Top ứng dụng** trong hồ sơ phụ huynh xếp tối
 
 Lý do: Đáp ứng F3-03 và bảo đảm bảng top 10 ứng dụng có thể kiểm chứng độc lập. Đầu ra: Bảng top 10 ứng dụng.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Thống kê mọi ứng dụng có tiêu điểm của trẻ. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: `scripts/verify_task065_top_apps.py` PASS ngày 2026-12-05: 13 app hợp lệ, đúng top 10; gộp phiên, tie-break xác định; event khác/ngoài khoảng và child khác bị loại; child rỗng không có ranking. Database tạm tự xóa.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
@@ -1064,7 +1090,7 @@ Kiểm thử: `scripts/verify_task066_top_domains.py` PASS ngày 2026-12-05: 13 
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-064. Người thực hiện: Codex (portal/report); Chủ dự án (verifier dữ liệu tổng hợp) | Bằng chứng: `app/services/usage_reports.py`, `app/routes/parent_usage_reports.py`, `templates/parent_top_domains_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task066_top_domains.py`, `decisions/TASK-066-top-domains.md`, `evidence/TASK-066-top-domains.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS.
+Phụ thuộc: TASK-064. Người thực hiện: Codex (portal/report); Chủ dự án (verifier dữ liệu tổng hợp) | Bằng chứng: `app/services/usage_reports.py`, `app/routes/parent_usage_reports.py`, `templates/parent_top_domains_report.html`, `templates/parent_dashboard_real.html`, `scripts/verify_task066_top_domains.py`, `decisions/TASK-066-top-domains.md`, `evidence/TASK-066-top-domains.md` | Ngày triển khai/nghiệm thu: 2026-12-05. Verifier PASS. Bổ sung 12/12/2026: agent thật gửi `domain_query`; PASS trên VM (`evidence/TASK-066-top-domains.md`).
 
 ### TASK-067 — Thống kê lần chặn
 
@@ -1088,6 +1114,7 @@ Thực hiện: Đã thêm trang chỉ đọc “Hôm nay em đã dùng gì?” v
 
 Lý do: Đáp ứng F3-06 và bảo đảm màn hình báo cáo trẻ có thể kiểm chứng độc lập. Đầu ra: Màn hình báo cáo trẻ.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Trẻ xem báo cáo ngay trên Tray. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: `scripts/verify_task068_child_report.py` PASS ngày 2026-12-05: thời lượng hôm nay, toàn bộ top ứng dụng/miền, lần chặn, quyết định yêu cầu và cửa sổ tám tuần trên trang trẻ khớp số liệu tổng hợp của báo cáo phụ huynh; truy vấn không phiên bị chuyển đăng nhập và hồ sơ thuộc phụ huynh khác bị từ chối. Database tạm tự xóa.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
@@ -1102,6 +1129,7 @@ Thực hiện: Đã thêm nhật ký trong cùng giao dịch khi phụ huynh tha
 
 Lý do: Đáp ứng F4-04 và bảo đảm nhật ký kiểm toán có thể kiểm chứng độc lập. Đầu ra: Nhật ký kiểm toán.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Nhật ký có thêm thưởng giờ và yêu cầu đã trả lời. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: `scripts/verify_task069_audit_log.py` PASS ngày 2026-12-05: quota/lịch/app/domain và hai loại quyết định tạo audit; actor, thời gian, IP, before/after chính xác; IP và snapshots mã hóa; trang audit không lộ credential và parent khác bị từ chối. SQLite tạm tự xóa. Handler được gọi trực tiếp vì môi trường thiếu `httpx2` cho FastAPI TestClient; chưa kiểm tra thủ công qua trình duyệt.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
@@ -1210,9 +1238,17 @@ Phụ thuộc: TASK-074, TASK-051. Người thực hiện: Codex (rà soát); Ch
 
 ### TASK-077 — Nghiệm thu thời gian D1 (mã kịch bản trình diễn số 1, nội dung chưa được cung cấp)
 
-Mã yêu cầu: T04 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: T04 | Nguồn: tr.5 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (chủ dự án ký biên bản D1 ngày 11/12/2026).
 
-Thực hiện: Đã tổng hợp bằng chứng TASK-043–048 và lập runbook D1 tạm thời. Chủ dự án đồng ý dùng runbook này và kiểm tra TASK-048 bằng mô phỏng ngày 2026-12-06. Còn chờ bài live-hour TASK-045 và biên bản đo thực tế. Xem `decisions/TASK-077-time-demo-acceptance.md`.
+Ngày 10/12/2026, mô phỏng D1 qua service đạt 2.999/3.000 giây và đúng mốc quota, cảnh báo, ân hạn, lịch. Bài đo live-hour trên Windows và nghiệm thu khóa phiên còn chờ VM. Xem `PROGRESS.md`.
+
+Ngày 11/12/2026, verifier giữ kết quả 2.999/3.000 giây và kiểm tra ngoại lệ NT6 khi hết quota, hết ân hạn và ngoài lịch. Các quyết định lọc và ngoại lệ mô phỏng PASS. Đo phiên Windows và truy cập dịch vụ an toàn thực tế vẫn chưa chạy.
+
+TASK-045 đã đạt bài đo 60 phút trên VM với xác nhận sai số ≤30 giây bằng đồng hồ điện thoại. Ca D1 thực thi quota và khóa desktop còn chờ xác minh đường truy cập cổng trường và cứu hộ trong lúc khóa.
+
+Ngày 11/12/2026 (lượt sau): TASK-043–048 đều Done. Đã chạy lại 8 verifier D1 PASS và lập biên bản tổng hợp trong `evidence/TASK-077-time-demo-acceptance.md`. Chủ dự án ký biên bản cùng ngày; TASK-077 Done.
+
+Thực hiện: Đã tổng hợp bằng chứng TASK-043–048 và lập runbook D1 tạm thời. Chủ dự án đồng ý dùng runbook này và kiểm tra TASK-048 bằng mô phỏng ngày 2026-12-06. Biên bản live-hour TASK-045 đã lưu. Xem `decisions/TASK-077-time-demo-acceptance.md`.
 
 Lý do: Đáp ứng T04 và bảo đảm biên bản đo và video demo được đồng ý có thể kiểm chứng độc lập. Đầu ra: Biên bản đo và video demo được đồng ý.
 
@@ -1220,11 +1256,23 @@ Kiểm thử: Tất cả ngưỡng F1 bắt buộc đạt; lỗi nào cũng đư
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-043, TASK-044, TASK-045, TASK-046, TASK-047, TASK-048. Người thực hiện: Codex (tổng hợp/runbook); Chủ dự án (lab và duyệt D1) | Bằng chứng: `decisions/TASK-077-time-demo-acceptance.md`, `evidence/TASK-077-time-demo-acceptance.md`, evidence TASK-043–048 | Ngày nghiệm thu: Chờ các mục lab/D1.
+Phụ thuộc: TASK-043, TASK-044, TASK-045, TASK-046, TASK-047, TASK-048. Người thực hiện: Codex (tổng hợp/runbook); Chủ dự án (lab và duyệt D1) | Bằng chứng: `decisions/TASK-077-time-demo-acceptance.md`, `evidence/TASK-077-time-demo-acceptance.md`, evidence TASK-043–048 | Ngày nghiệm thu: 2026-12-11 (chủ dự án ký biên bản D1 theo runbook đã duyệt).
 
 ### TASK-078 — Nghiệm thu luồng tích hợp
 
-Mã yêu cầu: T05 | Nguồn: tr.2–7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: T05 | Nguồn: tr.2–7 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Done (hoàn thành).
+
+Ngày 10/12/2026, ma trận INT-01…07 qua FastAPI HTTPS/WSS loopback đạt các ca phần mềm, gồm tải lại portal và mất ACK sau server commit. Nghiệm thu hiệu lực và thời gian trên desktop còn chờ VM. Xem `evidence/TASK-078-integration-acceptance.md`.
+
+Ngày 11/12/2026, bản tích hợp trên VM ghép đôi và gửi heartbeat thành công. Tray áp dụng quota từ policy mới trong tối đa 11,21 giây. ACK cộng 15 phút mất 0,17 giây và thời gian trên tray tăng. Báo chặn nhầm trả HTTP 429 khi Agent chạy định kỳ. Hồi quy backend đã sửa PASS, kiểm thử lại trên VM còn chờ cấu hình khởi động có đúng khóa lab.
+
+Backend lab riêng trên cổng 18444 đã giữ token và policy qua hai lần khởi động. Kiểm thử HTTPS/IPC vẫn gửi báo cáo và nhận quyết định sau 32 lượt đọc định kỳ. Bộ cài riêng đã xác minh ở host. Chuyển sang guest sạch và nghiệm thu bản sửa còn chờ quyền Hyper-V.
+
+Lượt sau trên VM thật với backend 18444, báo chặn nhầm trả HTTP 202 sau polling, Agent gửi ACK HTTP 204 sau 0,41 giây, trạng thái còn sau tải lại portal và policy giữ version 3. Nhánh INT-05 này PASS. TASK-078 tiếp tục In Progress cho các ca Windows còn thiếu.
+
+INT-06 qua HTTPS loopback PASS các ca SQLite tạm khóa, mất phản hồi ACK, khởi động lại và giữ hồ sơ đối chứng. Lượt Windows Service cần enrollment tổng hợp dành riêng để thử xóa.
+
+Ngày 11/12/2026 tối trên VM: INT-03 không cộng lặp sau `Restart-Service` PASS; INT-07 watchdog SCM thật: tắt Tray → `Stopped` sau 31,6 giây (30 giây + chu kỳ và dọn dẹp) PASS; Tray chỉ chạy một phiên (đã sửa) PASS; policy v8 tới agent trong vòng chưa tới 90 giây. INT-06 trên Windows Service thật PASS lúc 17:00–17:05Z: hồ sơ tổng hợp riêng ghép đôi, VM bị chặn tới backend, phụ huynh yêu cầu xóa (server xóa ngay, giữ phiếu), dữ liệu cục bộ còn khi offline; nối lại sau 1,57 giây agent xóa kho, ACK, xóa enrollment; server hoàn tất, hai hồ sơ khác không đổi; ghép đôi chính đã khôi phục. Mọi ca INT-01…07 đã có kết quả trên VM. INT-04 thực thi khi offline PASS (17:24–17:31Z): VM bị chặn tới backend, hết quota + 60 giây ân hạn thì `game-lab` bị đóng và mở lại bị chặn, `study-lab` vẫn chạy, Tray giải thích; nối lại outbox 10 sự kiện gửi trong 1,7 giây, server nhận đúng 10, không trùng. **Chủ dự án duyệt biên bản và xác nhận Done ngày 12/12/2026.**
 
 Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, enrollment HTTPS qua tray mở thành công; thử lại mã cũ trả HTTP 409 `pairing_code_consumed` (INT-01 replay PASS). INT-05 đã xác nhận đủ 4/4 kết quả tray: phụ huynh đồng ý xem lại hoặc từ chối báo cáo chặn nhầm, và duyệt hoặc từ chối yêu cầu thêm giờ. Ba kết quả được quan sát dưới 1 giây; nhánh duyệt thêm giờ được chủ dự án xác nhận hiện “ngay lập tức”, chưa đo bằng đồng hồ. Còn xác nhận persistence sau reload trong lượt tích hợp này. VM tải policy và giữ cache version 25 khi ngắt mạng; sau nối mạng nhận version 26 trong 15,26 giây. Sau khi dừng agent, kiểm tra read-only xác nhận cache policy version 26 còn nguyên (INT-02 PASS). Ngày 10/12/2026, probe tổng hợp được giữ trong outbox khi offline (1/PASS) và outbox về 0/PASS sau reconnect; probe đã được sao lưu và sửa device scope sau khi phát hiện ID không khớp. Uploader chỉ xóa sự kiện sau ACK đủ; transcript ACK/truy vấn idempotency server chưa được lưu nên không kết luận độc lập số bản ghi server. Luồng HTTPS request → phụ huynh duyệt → WebSocket `add_time_15m` đã chạy dưới 1 giây; agent xác nhận 15 phút ghi một lần vào quota cache lab. Grant chưa nối tray timer hoặc Windows enforcement. Luật vẫn chưa thực thi offline. Bản cá nhân chỉ nghiệm thu Windows 11 theo quyết định ngày 08/12/2026; xem `decisions/TASK-078-integration-acceptance.md` và `evidence/TASK-078-integration-acceptance.md`.
 
@@ -1254,23 +1302,30 @@ Phụ thuộc: TASK-012, TASK-013, TASK-015, TASK-016, TASK-018, TASK-020, TASK-
 
 ### TASK-080 — Ngân sách nhóm ứng dụng
 
-Mã yêu cầu: F1-07 | Nguồn: tr.5 | Mức: Nên có theo nguồn | Ưu tiên: Medium (trung bình) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F1-07 | Nguồn: tr.5 | Mức: Nên có theo nguồn | Ưu tiên: Medium (trung bình) | Trạng thái: Done (hoàn thành 11/12/2026).
 
-Thực hiện: Đã thêm gán luật ứng dụng vào hai nhóm (`study`, `games`), ngân sách theo ngày (học mặc định không giới hạn, trò chơi mặc định 45 phút), bộ đếm SQLite độc lập và UI cấu hình trong trang ứng dụng. Verifier nhóm, retention TASK-071 và deletion TASK-072 PASS ngày 2026-12-06. TASK-049 Done sau bài lab Notepad thật. Portal reload và phụ thuộc TASK-045/077 còn chờ; xem `decisions/TASK-080-application-group-budgets.md`.
+Thực hiện: Đã thêm gán luật ứng dụng vào hai nhóm (`study`, `games`), ngân sách theo ngày (học mặc định không giới hạn, trò chơi mặc định 45 phút), bộ đếm SQLite độc lập và UI cấu hình trong trang ứng dụng. Verifier nhóm, retention TASK-071 và deletion TASK-072 PASS ngày 2026-12-06. TASK-049 Done sau bài lab Notepad thật. Ngày 11/12/2026, `scripts/verify_task080_portal_reload.py` PASS: nhóm và hai ngân sách còn nguyên sau lưu, tải lại và sau khi sửa quota tạo version mới. TASK-045 và TASK-077 Done nên TASK-080 Done; xem `decisions/TASK-080-application-group-budgets.md`.
 
 Lý do: Đáp ứng F1-07 và bảo đảm hai bộ đếm độc lập có thể kiểm chứng độc lập. Đầu ra: Hai bộ đếm độc lập.
 
+Bổ sung 12/12/2026 (mã và kiểm thử host PASS; VM NOT RUN): Agent thực thi ngân sách nhóm, có 60 giây lưu bài. Xem `evidence/assignment-gaps-20261212.md`.
 Kiểm thử: Dùng hai nhóm ứng dụng; thời lượng một nhóm không trừ nhầm nhóm kia.
 
 Điều kiện hoàn thành: verifier nhóm PASS; verifier retention/deletion PASS sau cập nhật; portal giữ group assignment/ngân sách sau reload; TASK-045, TASK-049, TASK-077 được nghiệm thu. Không tuyên bố enforcement Windows thật từ counter logic. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-045, TASK-049, TASK-077. Người thực hiện: Chủ dự án + Codex | Bằng chứng: `decisions/TASK-080-application-group-budgets.md`, `evidence/TASK-080-application-group-budgets.md` | Ngày nghiệm thu: Chờ verifier, portal và các task phụ thuộc.
+Phụ thuộc: TASK-045, TASK-049, TASK-077. Người thực hiện: Chủ dự án + Codex | Bằng chứng: `decisions/TASK-080-application-group-budgets.md`, `evidence/TASK-080-application-group-budgets.md` | Ngày nghiệm thu: 2026-12-11 (verifier nhóm, portal reload và TASK-045/049/077 Done).
 
 ### TASK-081 — Thưởng giờ
 
-Mã yêu cầu: F1-08 | Nguồn: tr.5 | Mức: Điểm thưởng theo nguồn | Ưu tiên: Low (thấp) | Trạng thái: In Progress (đang thực hiện).
+Mã yêu cầu: F1-08 | Nguồn: tr.5 | Mức: Điểm thưởng theo nguồn | Ưu tiên: Low (thấp) | Trạng thái: Done (hoàn thành).
 
 Thực hiện: Đã triển khai nhiệm vụ phụ huynh giao, thiết bị báo hoàn thành, phụ huynh duyệt/từ chối, grant SQLite local theo task ID và cộng phút một lần vào quota logic. Verifier TASK-081 và các verifier TASK-043/071/072 PASS ngày 2026-12-06. Chờ kiểm tra luồng browser/agent lab và xác nhận quy tắc; xem `decisions/TASK-081-reward-tasks.md`.
+
+Ngày 11/12/2026: Windows Service (`AgentRuntime`) đã cộng thưởng đã duyệt đúng một lần và Tray managed có nút báo hoàn thành nhiệm vụ; `scripts/verify_task081_managed_reward.py` và hồi quy PASS. Còn chờ lượt VM với gói mới.
+
+Ngày 11/12/2026 tối: PASS trên VM. Cài gói `task081-reward-sync`, Tray báo hoàn thành khi đang hết hạn mức, phụ huynh duyệt → agent ghi đúng một grant 900 giây sau 2 giây, Tray mở lại quota; giới hạn 2880 = 1980 + 900; restart service không cộng lặp; nhiệm vụ bị từ chối không cộng. Bước phụ huynh dùng lớp dịch vụ của portal qua `scripts/lab_reward_task.py`, không thao tác trang portal trên trình duyệt. **Chủ dự án rà soát và xác nhận Done ngày 11/12/2026.** Xem `evidence/TASK-081-reward-tasks.md`.
+
+Ngày 12/12/2026: sửa P2, Tray thay dòng "Chờ phụ huynh duyệt" bằng kết quả duyệt (kèm số phút đã cộng) hoặc từ chối; kiểm trên VM PASS cả hai ca.
 
 Lý do: Đáp ứng F1-08 và bảo đảm luồng giao nhiệm vụ và thưởng có thể kiểm chứng độc lập. Đầu ra: Luồng giao nhiệm vụ và thưởng.
 
@@ -1278,7 +1333,7 @@ Kiểm thử: Đề xuất nghiệm thu: hoàn thành nhiệm vụ hợp lệ, c
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-063, TASK-043. Người thực hiện: Codex (triển khai), Chủ dự án (lab và duyệt quy tắc) | Bằng chứng: `app/models.py`, `app/services/reward_tasks.py`, `app/routes/reward_tasks.py`, `app/local_store.py`, `app/daily_quota.py`, `app/policy_lab_agent.py`, `templates/parent_reward_tasks.html`, `scripts/verify_task081_reward_tasks.py`, `decisions/TASK-081-reward-tasks.md`, `evidence/TASK-081-reward-tasks.md` | Ngày nghiệm thu: Chờ lab đầu cuối.
+Phụ thuộc: TASK-063, TASK-043. Người thực hiện: Codex (triển khai), Chủ dự án (lab và duyệt quy tắc) | Bằng chứng: `app/models.py`, `app/services/reward_tasks.py`, `app/routes/reward_tasks.py`, `app/local_store.py`, `app/daily_quota.py`, `app/policy_lab_agent.py`, `templates/parent_reward_tasks.html`, `scripts/verify_task081_reward_tasks.py`, `decisions/TASK-081-reward-tasks.md`, `evidence/TASK-081-reward-tasks.md` | Ngày nghiệm thu: 2026-12-11 (VM, chủ dự án xác nhận).
 
 ### TASK-082 — Xác thực hai yếu tố
 
@@ -1298,7 +1353,7 @@ Phụ thuộc: TASK-011, TASK-014. Người thực hiện: Codex (triển khai v
 
 ### TASK-083 — Báo cáo và bộ hồ sơ
 
-Mã yêu cầu: H01 | Nguồn: tr.1,4,6–8 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: H01 | Nguồn: tr.1,4,6–8 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành).
 
 Thực hiện: Hoàn thiện báo cáo kiến trúc, vòng đời giao thức, lựa chọn ngoại tuyến, bảng phân loại, bộ thử và PRIVACY.md; nêu phạm vi hợp pháp.
 
@@ -1308,11 +1363,11 @@ Kiểm thử: Đối chiếu các phần bắt buộc với tài liệu nguồn;
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-075, TASK-077, TASK-078, TASK-079, TASK-073. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-075, TASK-077, TASK-078, TASK-079, TASK-073. Người thực hiện: Codex | Bằng chứng: `evidence/TASK-083-project-report.md` | Ngày nghiệm thu: 2026-12-12 (chủ dự án xác nhận). Ngày 12/12/2026: mọi phụ thuộc (073, 075, 077, 078, 079) Done, báo cáo cập nhật, hồi quy 72 verifier: 70 PASS, 2 NOT RUN, 0 FAIL.
 
 ### TASK-084 — Bàn giao và vấn đáp
 
-Mã yêu cầu: H02 | Nguồn: tr.1 | Mức: Đề xuất triển khai / phụ lục gợi ý | Ưu tiên: Medium (trung bình) | Trạng thái: Not Started (chưa bắt đầu).
+Mã yêu cầu: H02 | Nguồn: tr.1 | Mức: Đề xuất triển khai / phụ lục gợi ý | Ưu tiên: Medium (trung bình) | Trạng thái: In Progress (đang thực hiện).
 
 Thực hiện: Chuẩn bị hướng dẫn cài/chạy/gỡ minh bạch, sản phẩm và phân công trình bày cá nhân.
 
@@ -1322,7 +1377,7 @@ Kiểm thử: Người khác làm theo hướng dẫn trên máy lab; mỗi thà
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-083. Người thực hiện: ______ | Bằng chứng: ______ | Ngày nghiệm thu: ______.
+Phụ thuộc: TASK-083. Người thực hiện: Codex (chuẩn bị), chủ dự án (xác nhận) | Bằng chứng: `evidence/TASK-084-handoff.md`, `evidence/TASK-084-independent-run.md` | Ngày nghiệm thu: Chờ lượt chạy độc lập. Ngày 12/12/2026: đã có phiếu chạy từng bước (thông số lượt 18444, mã ghim chứng chỉ công khai, cách đưa VM về chưa cài và khôi phục checkpoint) và mẫu biên bản; hướng dẫn bàn giao đã sửa ngày và câu lỗi. Cùng ngày: làm lại bộ cài sạch (SHA-256 `559C237F…064F`, có Khoá ngay, tên thiết bị, lịch mẫu, mã thoát, báo cáo tên miền), thêm bước 15–17 vào phiếu; Codex đã thử các chức năng này trên VM (`evidence/manual-lock-ui-vm.md`). Vẫn chờ người khác chạy độc lập.
 
 # 5. Ma trận liên kết yêu cầu và nhiệm vụ
 
@@ -1468,7 +1523,7 @@ Mã ca thử KT (kiểm thử) trùng số nhiệm vụ để dễ tra cứu. C�
 | KT-045 / TASK-045 | Đo một giờ bằng đồng hồ độc lập, gồm đoạn khóa và không thao tác; sai số tuyệt đối không quá 30 giây | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
 | KT-046 / TASK-046 | Chạy kịch bản đủ thời lượng; thấy đủ ba mốc, ghi thời điểm | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
 | KT-047 / TASK-047 | Đo đủ 60 giây và quan sát hành vi khóa; đối chiếu demo D1 (mã kịch bản trình diễn số 1, nội dung chưa được cung cấp) đã chốt | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
-| KT-048 / TASK-048 | Lùi đồng hồ 3 giờ trong máy lab; quota không tăng, có bản ghi | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
+| KT-048 / TASK-048 | Theo phạm vi đã duyệt, mô phỏng nguồn thời gian lùi 3 giờ; quota không tăng, có bản ghi | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
 | KT-049 / TASK-049 | Đổi tên bản sao notepad.exe thành game.exe; nhận diện vẫn đúng | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
 | KT-050 / TASK-050 | Mở ứng dụng thử bị chặn; tiến trình kết thúc và lý do hiển thị; ứng dụng miễn chặn không bị ảnh hưởng | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
 | KT-051 / TASK-051 | Thử miền gốc, miền con, miền cho phép; theo bộ 50 đã duyệt đạt ít nhất 95% chặn, 0 chặn nhầm trên 20 miền giáo dục | Bất kỳ điều kiện đạt nào sai hoặc thiếu bằng chứng. |
@@ -1631,16 +1686,16 @@ Trạng thái các quyết định: Cần xác nhận. Trong giai đoạn hiện
 | Giai đoạn | Tổng | Done | In Progress | Blocked | Not Started | Tiến độ |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1. Phân tích và chốt phạm vi | 3 | 3 | 0 | 0 | 0 | 100% |
-| 2. Kiến trúc, môi trường và dữ liệu | 7 | 6 | 1 | 0 | 0 | 86% |
+| 2. Kiến trúc, môi trường và dữ liệu | 7 | 7 | 0 | 0 | 0 | 100% |
 | 3. Máy chủ và bảo mật nền tảng | 14 | 14 | 0 | 0 | 0 | 100% |
 | 4. Agent Windows và minh bạch | 7 | 7 | 0 | 0 | 0 | 100% |
-| 5. Ghép đôi, chính sách và đồng bộ | 10 | 9 | 1 | 0 | 0 | 90% |
-| 6. Quản lý thời gian và lọc nội dung | 14 | 7 | 7 | 0 | 0 | 50% |
-| 7. Giao diện, báo cáo và quyền riêng tư | 18 | 0 | 0 | 0 | 18 | 0% |
-| 8. Kiểm thử tích hợp và nghiệm thu | 6 | 0 | 0 | 0 | 6 | 0% |
-| 9. Chức năng mở rộng (không bắt buộc) | 3 | 0 | 0 | 0 | 3 | 0% |
-| 10. Báo cáo và bàn giao | 2 | 0 | 0 | 0 | 2 | 0% |
-| Tổng | 84 | 46 | 9 | 0 | 29 | 55% |
+| 5. Ghép đôi, chính sách và đồng bộ | 10 | 10 | 0 | 0 | 0 | 100% |
+| 6. Quản lý thời gian và lọc nội dung | 14 | 14 | 0 | 0 | 0 | 100% |
+| 7. Giao diện, báo cáo và quyền riêng tư | 18 | 18 | 0 | 0 | 0 | 100% |
+| 8. Kiểm thử tích hợp và nghiệm thu | 6 | 6 | 0 | 0 | 0 | 100% |
+| 9. Chức năng mở rộng (không bắt buộc) | 3 | 3 | 0 | 0 | 0 | 100% |
+| 10. Báo cáo và bàn giao | 2 | 1 | 1 | 0 | 0 | 50% |
+| Tổng | 84 | 83 | 1 | 0 | 0 | 99% |
 
 Done (hoàn thành), In Progress (đang thực hiện), Blocked (bị chặn), Not Started (chưa bắt đầu). Tiến độ = số Done / tổng số nhiệm vụ × 100%. Bảng Word/Markdown cập nhật thủ công; không tự tính. Theo dõi riêng phần bắt buộc để tránh điểm thưởng làm sai lệch khả năng nghiệm thu.
 

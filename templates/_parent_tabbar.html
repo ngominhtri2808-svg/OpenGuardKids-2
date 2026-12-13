@@ -1,0 +1,28 @@
+{#- Phone bottom bar. On a child's page the tabs stay with that child. On the
+    dashboard (`children` passed) one child links directly, several open a chooser. -#}
+{%- from "_ui.html" import icon -%}
+{%- set _active = nav_active if nav_active is defined else 'dashboard' -%}
+{%- set _kids = children if children is defined and children else [] -%}
+{%- set _one = child_id if child_id is defined and child_id else (_kids[0].id if _kids | length == 1 else none) -%}
+{%- set _tabs = [
+  ('requests', 'bell', 'Yêu cầu', ['requests', 'false_block']),
+  ('schedule', 'calendar', 'Lịch', ['schedule']),
+  ('usage', 'chart', 'Báo cáo', ['usage', 'top_apps', 'top_domains', 'blocks']),
+] -%}
+<nav class="og-tabbar" aria-label="Điều hướng nhanh trên điện thoại">
+  <a class="og-tab{% if _active == 'dashboard' %} on{% endif %}" href="/parent/dashboard">{{ icon('home') }}Tổng quan</a>
+  {%- for path, icon_name, label, pages in _tabs %}
+  {%- set _count = overview.pending if path == 'requests' and overview is defined and overview else 0 %}
+  {%- if path == 'requests' and tab_requests is defined and tab_requests %}
+  <a class="og-tab" href="{{ tab_requests }}">{{ icon(icon_name) }}{{ label }}{% if _count %}<b class="og-tab-count" data-pending-count>{{ _count }}</b>{% endif %}</a>
+  {%- elif _one %}
+  <a class="og-tab{% if _active in pages %} on{% endif %}" href="/parent/children/{{ _one }}/{{ path }}">{{ icon(icon_name) }}{{ label }}</a>
+  {%- elif _kids %}
+  <details class="og-tab-pick" name="og-tab"><summary class="og-tab">{{ icon(icon_name) }}{{ label }}</summary>
+    <div class="og-tab-menu"><strong>{{ label }} của bé nào?</strong>{% for kid in _kids %}<a href="/parent/children/{{ kid.id }}/{{ path }}">{{ kid.name }}</a>{% endfor %}</div></details>
+  {%- endif %}
+  {%- endfor %}
+  {%- if not _one and not _kids %}
+  <a class="og-tab{% if _active == 'security' %} on{% endif %}" href="/auth/totp">{{ icon('shield') }}Bảo mật</a>
+  {%- endif %}
+</nav>

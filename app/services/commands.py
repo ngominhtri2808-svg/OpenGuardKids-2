@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.models import Command, Device
@@ -14,6 +14,34 @@ from app.schemas.commands import CommandAckStatus, CommandMessage
 
 COMMAND_POLL_INTERVAL_SECONDS = 0.5
 MAX_COMMANDS_PER_DELIVERY = 50
+MANUAL_LOCK_COMMAND_TTL = timedelta(days=7)
+
+
+def latest_manual_lock(session: Session, child_id: str) -> Command | None:
+    """Return the parent's newest "Khoá ngay"/"Mở khoá" command for a paired computer."""
+    return session.scalar(
+        select(Command)
+        .join(Device, Device.id == Command.device_id)
+        .where(
+            Command.child_id == child_id, Command.command_type.in_(("lock", "unlock")),
+            Device.revoked_at.is_(None),  # A removed computer no longer says anything about the lock.
+        )
+        .order_by(desc(Command.created_at), desc(Command.id))
+        .limit(1)
+    )
+
+
+def queue_current_lock(session: Session, device: Device, *, now: datetime) -> bool:
+    """Lock a computer paired while the child's games are locked; return whether it was needed."""
+    latest = latest_manual_lock(session, device.child_id)
+    if latest is None or latest.command_type != "lock":
+        return False
+    session.add(Command(
+        child_id=device.child_id, device_id=device.id, command_type="lock", payload={},
+        status="pending", created_at=now, expires_at=now + MANUAL_LOCK_COMMAND_TTL,
+    ))
+    session.flush()
+    return True
 
 
 class CommandDeviceUnavailable(LookupError):

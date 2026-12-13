@@ -15,7 +15,6 @@ import sys
 import time
 import argparse
 import threading
-import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -74,8 +73,8 @@ def _local_store_path() -> Path:
     return Path(local_app_data) / "OpenGuardKids" / "lab-agent-state.sqlite3"
 
 
-def _load_trust() -> tuple[str, Ed25519PublicKey]:
-    path = _trust_file()
+def _load_trust(path: Path | None = None) -> tuple[str, Ed25519PublicKey]:
+    path = path or _trust_file()
     document = json.loads(path.read_text(encoding="utf-8"))
     key_id = document.get("key_id")
     encoded = document.get("public_key_b64")
@@ -89,7 +88,7 @@ def _load_trust() -> tuple[str, Ed25519PublicKey]:
     return key_id, public_key
 
 
-def _fetcher(base_url: str, token: str):
+def _fetcher(base_url: str, token: str, *, open_api=_open_api):
     def fetch(known_version: int | None):
         query = urlencode({"known_version": known_version}) if known_version is not None else ""
         url = f"{base_url}/policy" + (f"?{query}" if query else "")
@@ -99,7 +98,7 @@ def _fetcher(base_url: str, token: str):
             method="GET",
         )
         try:
-            with _open_api(request) as response:
+            with open_api(request) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             if exc.code == 304:
@@ -109,13 +108,13 @@ def _fetcher(base_url: str, token: str):
     return fetch
 
 
-def _pending_deletion(base_url: str, token: str) -> dict[str, str] | None:
+def _pending_deletion(base_url: str, token: str, *, open_api=_open_api) -> dict[str, str] | None:
     request = Request(
         f"{base_url}/device/deletion-status",
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         method="GET",
     )
-    with _open_api(request) as response:
+    with open_api(request) as response:
         result = json.loads(response.read().decode("utf-8"))
     if not isinstance(result, dict) or result.get("wipe_required") is not True:
         return None
@@ -181,30 +180,40 @@ def _queue_extra_time_request(
     return store.enqueue_event(event)
 
 
-def _sync_pending_events(base_url: str, token: str, store: LocalStateStore) -> int:
+def _sync_pending_events(base_url: str, token: str, store: LocalStateStore, *, open_api=_open_api) -> int:
     """Upload a stable local batch; remove it only after a complete server ACK."""
-    rows = store.pending_events(limit=100)
-    if not rows:
+    batch = store.claim_event_batch()
+    if batch is None:
         return 0
+    batch_id, original_size, rows = batch
     event_ids = [str(row["event_id"]) for row in rows]
     events = [row["payload"] for row in rows]
-    # The exact same queued rows produce the exact same key and request body on retry.
-    digest = hashlib.sha256("\n".join(event_ids).encode("ascii")).hexdigest()
     request = Request(
         f"{base_url}/events",
         data=json.dumps({"events": events}, separators=(",", ":")).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {token}",
-            "Idempotency-Key": f"ogk-lab-outbox:{digest}",
+            "Idempotency-Key": f"ogk-outbox:{batch_id}",
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
         method="POST",
     )
-    with _open_api(request) as response:
-        if response.status != 202:
-            raise RuntimeError(f"Event batch returned HTTP {response.status}")
-        result = json.loads(response.read().decode("utf-8"))
+    try:
+        with open_api(request) as response:
+            if response.status != 202:
+                raise RuntimeError(f"Event batch returned HTTP {response.status}")
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        if exc.code != 409 or len(rows) >= original_size:
+            raise
+        with exc:
+            detail = json.load(exc)
+        if detail != {"detail": "idempotency_key_reused_with_different_batch"}:
+            raise
+        # Retention can remove members of a claimed batch but never adds any.
+        # This conflict confirms the server already committed the original batch.
+        result = {"accepted": 0, "duplicates": len(rows), "rejected": []}
     if (
         not isinstance(result, dict)
         or isinstance(result.get("accepted"), bool)
@@ -221,14 +230,14 @@ def _sync_pending_events(base_url: str, token: str, store: LocalStateStore) -> i
     return removed
 
 
-def _acknowledge_deletion(base_url: str, token: str, deletion_id: str) -> None:
+def _acknowledge_deletion(base_url: str, token: str, deletion_id: str, *, open_api=_open_api) -> None:
     request = Request(
         f"{base_url}/device/deletions/{deletion_id}/ack",
         data=b"",
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         method="POST",
     )
-    with _open_api(request) as _response:
+    with open_api(request) as _response:
         return
 
 

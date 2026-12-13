@@ -15,6 +15,7 @@ from app.local_store import LocalStateStore  # noqa: E402
 from app.save_grace import evaluate_quota_gate  # noqa: E402
 from app.schemas.quota import DailyQuotaPolicy  # noqa: E402
 from app.schemas.safety import SafetyExceptionPolicy  # noqa: E402
+from app.tray_agent import TrayApplication  # noqa: E402
 
 
 def require(condition: bool, message: str) -> None:
@@ -101,6 +102,19 @@ def main() -> None:
         require(final["locked"] and final["used_seconds"] == 240,
                 "Persisted usage did not transition to locked at the deadline")
     print("Grace progress and locked state persist across SQLite reopen: PASS")
+
+    tray = TrayApplication.__new__(TrayApplication)
+    tray._save_grace_visible = False
+    notices = []
+    tray._show_time_notice = lambda title, message: notices.append(message)
+    for grace, schedule_locked in ((0, False), (60, False), (59, False), (1, False), (0, False),
+                                   (60, True), (45, False), (44, False)):
+        tray._update_save_grace_notice({
+            "quota_warnings_enabled": True, "grace_seconds": grace, "schedule_lock_due": schedule_locked,
+        })
+    require(len(notices) == 2 and "60 giây" in notices[0] and "45 giây" in notices[1],
+            "Tray should warn on entry to available grace without repeating each poll")
+    print("Managed tray notifies once when usable grace starts: PASS")
     print("TASK-047 save-grace verification: PASS (simulated 60 seconds; no Windows lock performed)")
 
 

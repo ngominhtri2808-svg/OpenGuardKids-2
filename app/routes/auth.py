@@ -4,22 +4,31 @@ from __future__ import annotations
 
 import hmac
 import secrets
+from datetime import datetime, timezone
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database_dependencies import get_db
 from app.models import Parent, ParentTotp
-from app.schemas.auth import LoginCsrfResponse, ParentLoginRequest, ParentLoginResponse, ParentSessionResponse
+from app.schemas.auth import (
+    LoginCsrfResponse,
+    ParentLoginRequest,
+    ParentLoginResponse,
+    ParentRegistrationRequest,
+    ParentRegistrationResponse,
+    ParentSessionResponse,
+)
 from app.security.data_cipher import DataCipher
 from app.security.login_attempts import authenticate_parent
-from app.security.parent_identity import parent_email_lookup_hash
+from app.security.parent_identity import normalize_parent_email, parent_email_lookup_hash
+from app.security.passwords import hash_parent_password
 from app.security.totp import TotpError, verify_and_consume
-from datetime import datetime, timezone
 from app.security.sessions import (
     SESSION_COOKIE_NAME,
     clear_session_cookie,
@@ -75,6 +84,19 @@ def parent_login_page() -> HTMLResponse:
     )
 
 
+@router.get("/auth/register", response_class=HTMLResponse, include_in_schema=False)
+def parent_registration_page() -> HTMLResponse:
+    from pathlib import Path
+
+    from app.deployment import render_static_page
+
+    template_path = Path(__file__).resolve().parents[2] / "templates" / "parent_register.html"
+    return HTMLResponse(
+        render_static_page(template_path.read_text(encoding="utf-8")),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.get("/auth/csrf", response_model=LoginCsrfResponse)
 def bootstrap_login_csrf(request: Request, response: Response) -> LoginCsrfResponse:
     _require_secure_transport(request)
@@ -91,6 +113,71 @@ def bootstrap_login_csrf(request: Request, response: Response) -> LoginCsrfRespo
     )
     response.headers["Cache-Control"] = "no-store"
     return LoginCsrfResponse(csrf_token=token)
+
+
+@router.post(
+    "/auth/register",
+    response_model=ParentRegistrationResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def register_parent(
+    payload: ParentRegistrationRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> ParentRegistrationResponse:
+    _require_secure_transport(request)
+    _require_same_origin(request)
+    csrf_cookie = request.cookies.get(_LOGIN_CSRF_COOKIE, "")
+    if not csrf_cookie or not hmac.compare_digest(csrf_cookie, payload.csrf_token):
+        raise HTTPException(status_code=403, detail="registration_csrf_validation_failed")
+    if payload.password != payload.password_confirmation:
+        raise HTTPException(status_code=400, detail="password_confirmation_mismatch")
+
+    try:
+        normalized_email = normalize_parent_email(payload.email)
+        cipher = DataCipher.from_environment()
+        email_hash = parent_email_lookup_hash(cipher, normalized_email)
+        encrypted_email = cipher.encrypt_text(normalized_email, purpose="parents.email")
+        password_hash = hash_parent_password(payload.password)
+    except ValueError as exc:
+        if str(exc) == "invalid_email":
+            raise HTTPException(status_code=400, detail="invalid_registration_request") from exc
+        raise HTTPException(status_code=503, detail="authentication_security_configuration_unavailable") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="authentication_security_configuration_unavailable") from exc
+
+    # Keep the response indistinguishable for new and existing addresses so this
+    # public endpoint cannot be used to enumerate registered parent accounts.
+    existing = db.scalar(select(Parent).where(Parent.email_lookup_hash == email_hash))
+    if existing is None:
+        parent = Parent(
+            email_lookup_hash=email_hash,
+            email_ciphertext=encrypted_email.ciphertext,
+            email_nonce=encrypted_email.nonce,
+            email_key_id=encrypted_email.key_id,
+            password_hash=password_hash,
+        )
+        db.add(parent)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            # A concurrent registration may win the unique email-digest race.
+            # Keep the same public response used for an already-existing account.
+        except Exception:
+            db.rollback()
+            raise
+    else:
+        db.rollback()
+
+    response.headers["Cache-Control"] = "no-store"
+    return ParentRegistrationResponse(
+        message=(
+            "Nếu email chưa được đăng ký, tài khoản đã sẵn sàng để đăng nhập. "
+            "Nếu email đã có tài khoản, hãy dùng tài khoản hiện có hoặc nhờ quản trị viên lab đặt lại mật khẩu."
+        )
+    )
 
 
 @router.post("/auth/login", response_model=ParentLoginResponse)

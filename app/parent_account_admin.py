@@ -1,4 +1,4 @@
-"""Locally provision a parent account; never exposes public account signup."""
+"""Locally provision or recover a parent account and create a lab child profile."""
 
 from __future__ import annotations
 

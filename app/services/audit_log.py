@@ -6,10 +6,10 @@ import json
 from datetime import datetime, timezone
 
 from fastapi import Request
-from sqlalchemy import desc, select
+from sqlalchemy import ColumnElement, desc, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import AuditRecord, Policy
+from app.models import AuditRecord, Device, FalseBlockReport, Policy, UsageEvent
 from app.security.data_cipher import DataCipher, EncryptedValue
 from app.services.policies import decode_policy_payload
 
@@ -19,6 +19,8 @@ POLICY_SECTIONS = {
     "schedule": "weekly_schedule",
     "applications": "application_policy",
     "domains": "domain_filter_policy",
+    "categories": "category_filter",
+    "safety": "safety_exception_policy",
 }
 
 
@@ -82,6 +84,18 @@ def record_change(
     session.add(record)
     session.flush()
     return record
+
+
+def child_audit_scope(parent_id: str, child_id: str) -> ColumnElement[bool]:
+    """Select every change about one child: the profile, its devices and its answered requests."""
+    return (AuditRecord.parent_id == parent_id) & or_(
+        AuditRecord.object_id == child_id,
+        AuditRecord.object_id.in_(select(Device.id).where(Device.child_id == child_id)),
+        AuditRecord.object_id.in_(
+            select(UsageEvent.id).where(UsageEvent.child_id == child_id, UsageEvent.event_type == "unlock_request")
+        ),
+        AuditRecord.object_id.in_(select(FalseBlockReport.id).where(FalseBlockReport.child_id == child_id)),
+    )
 
 
 def decrypt_audit_value(cipher: DataCipher, ciphertext: bytes, nonce: bytes, key_id: str, *, field: str) -> str:

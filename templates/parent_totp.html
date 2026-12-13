@@ -1,170 +1,134 @@
 <!doctype html>
+<!-- Served without Jinja by app/routes/parent_totp.py. The menu and the phone bar
+     repeat _parent_sidebar.html and _parent_tabbar.html as plain HTML;
+     scripts/verify_parent_navigation.py fails when they differ. -->
 <html lang="vi">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f0f7ff">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xác thực hai bước — OpenGuard Kids</title>
-  <style>
-    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dbe7f5;--primary:#6366f1;--bg:#f0f7ff;--surface:#fff}
-    *{box-sizing:border-box}
-    body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 58%,#eef4ff 100%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-    header{background:rgba(255,255,255,.9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
-    .bar,main{width:min(calc(100% - 32px),760px);margin:auto}
-    .bar{height:68px;display:flex;align-items:center;justify-content:space-between}
-    .brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:18px;font-weight:850;text-decoration:none}
-    .brand::before{content:"O";width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}
-    .account,.back{color:#4f46e5;font-weight:800;text-decoration:none}
-    main{padding:25px 0 46px}
-    .back{display:inline-flex;align-items:center;min-height:40px;margin-bottom:14px}
-    .hero{position:relative;overflow:hidden;padding:22px 24px;margin-bottom:15px;border:1px solid var(--line);border-radius:23px;background:linear-gradient(135deg,#fff,#f7faff)}
-    .hero::after{content:"🔐";position:absolute;right:26px;top:50%;transform:translateY(-50%);font-size:46px;opacity:.8}
-    .eyebrow{margin:0 0 4px;color:#4f46e5;font-size:12px;font-weight:850;letter-spacing:.08em}
-    h1{margin:0;font-size:clamp(27px,5vw,34px);line-height:1.15;letter-spacing:-.04em}
-    .hero-copy{max-width:620px;margin:8px 55px 0 0;color:var(--muted)}
-    .status{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:5px 10px;border:1px solid #dfe5ff;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:12px;font-weight:850}
-    .status.enabled{border-color:#ccebd6;background:#e8f8ee;color:#16803c}
-    .notice{display:flex;align-items:flex-start;gap:11px;padding:14px 15px;margin:0 0 16px;border:1px solid #f3dfa5;border-radius:15px;background:#fff8e6;color:#74500a;font-size:13px}
-    .notice-icon{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:#ffedc2;color:#805500;font-weight:900}
-    .card{padding:21px;margin:14px 0;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 12px 28px #6366f10d}
-    .card-head{margin-bottom:15px}
-    h2{margin:0;font-size:19px;letter-spacing:-.02em}
-    .card-copy{margin:5px 0 0;color:var(--muted);font-size:13px}
-    label{display:grid;gap:6px;margin:14px 0;color:#344054;font-size:13px;font-weight:800}
-    input{width:100%;min-height:47px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:var(--ink);font:inherit}
-    input:focus{outline:3px solid #6366f126;border-color:#6366f1}
-    input.code{max-width:260px;letter-spacing:.24em;font-variant-numeric:tabular-nums}
-    button{min-height:46px;padding:10px 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);box-shadow:0 7px 15px #6366f121;color:#fff;font:inherit;font-weight:850;cursor:pointer}
-    .secondary{border:1px solid #dbe3ee;background:#fff;box-shadow:none;color:#475569}
-    .secret-help{margin:12px 0 8px;color:var(--muted);font-size:13px}
-    .secret{padding:14px;border:1px dashed #c7d2fe;border-radius:14px;background:#f4f7ff;color:#3730a3;font:700 20px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.08em;overflow-wrap:anywhere;user-select:all}
-    .secret-label{margin:0 0 8px;color:#45546a;font-size:12px;font-weight:850}
-    #message{min-height:24px;margin:0 2px;color:#9b2c22;font-size:13px}
-    #setup[hidden],#disable[hidden],#secret-panel[hidden]{display:none}
-    .footer{margin:16px 2px 0;color:var(--muted);font-size:12px}
-    @media(max-width:640px){
-      .bar,main{width:min(calc(100% - 24px),760px)}
-      .bar{height:62px}.brand{font-size:16px}
-      main{padding-top:18px}
-      .hero{padding:19px;border-radius:20px}
-      .hero::after{display:none}
-      .hero-copy{margin-right:0}
-      .card{padding:17px;border-radius:17px}
-    }
-    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
-  </style>
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
+  <link rel="stylesheet" href="/static/css/parent.css?v=20261213t">
+  <script src="/static/js/ui.js?v=20261213t"></script>
+  <script src="/static/js/shell.js?v=20261213t"></script>
+  <script src="/static/js/notify.js?v=20261213t"></script>
 </head>
-<body>
-  <header><div class="bar"><a class="brand" href="/parent/dashboard">OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
-  <main>
-    <a class="back" href="/auth/login">← Tài khoản</a>
-    <section class="hero">
-      <p class="eyebrow">BẢO VỆ TÀI KHOẢN PHỤ HUYNH</p>
-      <h1>Xác thực hai bước</h1>
-      <p class="hero-copy">Thêm một lớp bảo vệ bằng mã dùng một lần từ ứng dụng xác thực trên điện thoại.</p>
-      <span class="status" id="totp-status" aria-live="polite">Đang kiểm tra trạng thái…</span>
-    </section>
-    <p class="notice"><span class="notice-icon" aria-hidden="true">!</span><span>Chưa có mã khôi phục. Trước khi bật, hãy lưu bản sao cấu hình trong ứng dụng xác thực; nếu mất thiết bị xác thực, tài khoản lab có thể không đăng nhập được.</span></p>
-
-    <section class="card" id="setup" aria-labelledby="setup-heading">
-      <div class="card-head"><h2 id="setup-heading">Bật xác thực hai bước</h2><p class="card-copy">Mỗi lần đăng nhập sẽ cần mật khẩu và mã 6 số, thay đổi sau mỗi 30 giây.</p></div>
-      <label for="setup-password">Xác nhận mật khẩu
-        <input id="setup-password" type="password" autocomplete="current-password" maxlength="256" required>
-      </label>
-      <button id="begin" type="button">Tạo khóa cài đặt</button>
-      <div id="secret-panel" hidden>
-        <p class="secret-help">Nhập khóa này vào ứng dụng xác thực theo chuẩn TOTP. Khóa chỉ hiển thị tại đây và hết hạn sau 10 phút:</p>
-        <p class="secret-label">KHÓA CÀI ĐẶT RIÊNG TƯ</p>
-        <div class="secret" id="secret" aria-label="Khóa cài đặt TOTP"></div>
-        <label for="confirm-code">Mã 6 số đang hiện trên điện thoại
-          <input class="code" id="confirm-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-        </label>
-        <button id="confirm" type="button">Xác nhận và bật</button>
-      </div>
-    </section>
-
-    <section class="card" id="disable" hidden aria-labelledby="disable-heading">
-      <div class="card-head"><h2 id="disable-heading">Tắt xác thực hai bước</h2><p class="card-copy">Bạn cần xác nhận mật khẩu và mã hiện tại. Thao tác này sẽ đăng xuất mọi phiên đang hoạt động.</p></div>
-      <label for="disable-password">Mật khẩu
-        <input id="disable-password" type="password" autocomplete="current-password" maxlength="256" required>
-      </label>
-      <label for="disable-code">Mã xác thực 6 số
-        <input class="code" id="disable-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-      </label>
-      <button class="secondary" id="disable-button" type="button">Tắt xác thực hai bước</button>
-    </section>
-
-    <p id="message" role="status" aria-live="polite"></p>
-    <p class="footer">Mã xác thực không được gửi cho người khác. OpenGuard Kids không hiển thị lại khóa sau khi bạn rời khỏi trang này.</p>
-  </main>
+<body class="with-sidebar">
+  <a class="skip" href="#content">Bỏ qua menu</a>
+  <aside class="og-sidebar" id="og-sidebar" aria-label="Menu phụ huynh">
+  <a class="og-brand" href="/parent/dashboard" aria-label="OpenGuard Kids, về tổng quan"><img src="/static/favicon.svg" alt="" width="28" height="28"><span>OpenGuard Kids</span></a>
+  <nav class="og-nav" aria-label="Điều hướng phụ huynh">
+    <a href="/parent/dashboard"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#home"></use></svg><span class="nav-text">Tổng quan gia đình</span></a>
+    <a href="/auth/totp" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#shield"></use></svg><span class="nav-text">Bảo mật tài khoản</span></a>
+  </nav>
+  <div class="og-tools" id="og-tools">
+    <button class="og-tool" type="button" data-notify-toggle="1" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#bell-off"></use></svg><span data-notify-label>Báo khi có yêu cầu mới</span></button>
+    <button class="og-tool" type="button" data-theme-toggle aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"></use></svg><span data-theme-label>Giao diện tối</span></button>
+    <button class="og-tool og-collapse" type="button" data-nav-collapse aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#panel"></use></svg><span>Thu gọn menu</span></button>
+    <button class="og-tool" type="button" id="dashboard-logout"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logout"></use></svg><span>Đăng xuất</span></button>
+    <p id="dashboard-logout-status" role="status" aria-live="polite"></p>
+  </div>
+</aside>
+  <div class="og-page">
+    <header class="og-topbar">
+      <button class="og-more" type="button" data-tools-toggle aria-expanded="false" aria-controls="og-sidebar" aria-label="Mở menu"><svg class="icon lg" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg></button>
+      <div class="og-context"><strong>Tài khoản phụ huynh</strong></div>
+    </header>
+    <main class="content narrow" id="content" tabindex="-1">
+      <div class="page-head"><div><h1>Xác thực hai bước</h1><p>Mỗi lần đăng nhập cần thêm mã 6 số từ ứng dụng xác thực trên điện thoại của bạn.</p></div><span class="tag" id="totp-status" aria-live="polite">Đang kiểm tra…</span></div>
+      <p class="note warn page-note"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#alert"></use></svg><span><strong>Chưa có mã khôi phục.</strong> Trước khi bật, hãy lưu bản sao cấu hình trong ứng dụng xác thực. Nếu mất điện thoại, bạn có thể không đăng nhập được.</span></p>
+      <section class="card" id="setup" hidden aria-labelledby="setup-heading">
+        <div class="card-head"><h2 id="setup-heading">Bật xác thực hai bước</h2></div>
+        <div class="form-narrow">
+          <form class="form-narrow" id="begin-form">
+            <div class="field"><label for="setup-password">Mật khẩu hiện tại</label><input class="input" id="setup-password" type="password" autocomplete="current-password" maxlength="256" required></div>
+            <button class="btn btn-primary" id="begin" type="submit">Tạo khoá cài đặt</button>
+          </form>
+          <div id="secret-panel" hidden>
+            <form class="form-narrow" id="confirm-form">
+              <p>Nhập khoá này vào ứng dụng xác thực. Khoá chỉ hiện ở đây và hết hạn sau 10 phút.</p>
+              <div class="secret" id="secret" role="group" aria-label="Khoá cài đặt TOTP"></div>
+              <div class="field"><label for="confirm-code">Mã 6 số đang hiện trên điện thoại</label><input class="input code" id="confirm-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" required></div>
+              <button class="btn btn-primary" id="confirm" type="submit">Xác nhận và bật</button>
+            </form>
+          </div>
+        </div>
+      </section>
+      <section class="card" id="disable" hidden aria-labelledby="disable-heading">
+        <div class="card-head"><div><h2 id="disable-heading">Tắt xác thực hai bước</h2><p>Sau khi tắt, mọi phiên đang đăng nhập đều bị đăng xuất.</p></div></div>
+        <form class="form-narrow" id="disable-form">
+          <div class="field"><label for="disable-password">Mật khẩu hiện tại</label><input class="input" id="disable-password" type="password" autocomplete="current-password" maxlength="256" required></div>
+          <div class="field"><label for="disable-code">Mã xác thực 6 số</label><input class="input code" id="disable-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" required></div>
+          <button class="btn btn-danger-quiet" id="disable-button" type="submit">Tắt xác thực hai bước</button>
+        </form>
+      </section>
+      <p class="status-line" id="message" role="status" aria-live="polite"></p>
+      <p class="foot">Đừng gửi mã xác thực cho ai. OpenGuard Kids không hiện lại khoá sau khi bạn rời trang này.</p>
+    </main>
+  </div>
+  <nav class="og-tabbar" aria-label="Điều hướng nhanh trên điện thoại">
+  <a class="og-tab" href="/parent/dashboard"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#home"></use></svg>Tổng quan</a>
+  <a class="og-tab on" href="/auth/totp"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#shield"></use></svg>Bảo mật</a>
+</nav>
   <script>
-    const message=document.getElementById("message");
-    const demoMode=location.pathname==="/totp-preview";
-    const demoEnabled=new URLSearchParams(location.search).get("enabled")==="true";
-    let csrf="";
-
-    async function post(path,body){
-      const response=await fetch(path,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body)});
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.detail||`HTTP ${response.status}`);
-      return data;
-    }
-
-    async function boot(){
-      const setup=document.getElementById("setup");
-      const disable=document.getElementById("disable");
-      const status=document.getElementById("totp-status");
-      if(demoMode){
-        setup.hidden=demoEnabled;
-        disable.hidden=!demoEnabled;
-        status.textContent=demoEnabled?"Đang bật":"Chưa bật";
-        status.classList.toggle("enabled",demoEnabled);
-        message.textContent="Bản xem thử chỉ minh họa; không gửi yêu cầu xác thực.";
+  (() => {
+    const { api, say, busy, confirm } = window.OGK;
+    const at = id => document.getElementById(id), message = at("message"), status = at("totp-status");
+    const demoMode = location.pathname === "/totp-preview";
+    const errors = { invalid_credentials: "Mật khẩu hoặc mã xác thực không đúng." };
+    // Each page load rotates the CSRF token, so read a fresh one before every change.
+    const post = async (path, body) => {
+      const { csrf_token: csrf } = await api("/auth/session", { method: "GET" });
+      return api(path, { csrf, body, errors });
+    };
+    const show = enabled => {
+      at("setup").hidden = enabled;
+      at("disable").hidden = !enabled;
+      status.textContent = enabled ? "Đang bật" : "Chưa bật";
+      status.className = enabled ? "tag ok" : "tag";
+    };
+    const boot = async () => {
+      if (demoMode) {
+        show(new URLSearchParams(location.search).get("enabled") === "true");
+        say(message, "Bản xem thử chỉ minh hoạ; không gửi yêu cầu xác thực.");
         return;
       }
-      const session=await fetch("/auth/session",{credentials:"same-origin",cache:"no-store"});
-      if(!session.ok){location.assign("/auth/login");return;}
-      csrf=(await session.json()).csrf_token;
-      const response=await fetch("/auth/totp/status",{credentials:"same-origin",cache:"no-store"});
-      if(!response.ok)throw new Error(`HTTP ${response.status}`);
-      const enabled=(await response.json()).enabled;
-      setup.hidden=enabled;
-      disable.hidden=!enabled;
-      status.textContent=enabled?"Đang bật":"Chưa bật";
-      status.classList.toggle("enabled",enabled);
-    }
-
-    document.getElementById("begin").onclick=async()=>{
-      if(demoMode){message.textContent="Bản xem thử không tạo khóa thật.";return;}
-      try{
-        const result=await post("/auth/totp/setup",{password:document.getElementById("setup-password").value});
-        document.getElementById("setup-password").value="";
-        document.getElementById("secret").textContent=result.secret_base32;
-        document.getElementById("secret-panel").hidden=false;
-        message.textContent="Khóa cài đặt đã tạo. Hãy nhập mã đang hiện để xác nhận.";
-      }catch(error){message.textContent=`Không tạo được: ${error.message}`;}
+      const session = await fetch("/auth/session", { credentials: "same-origin", cache: "no-store" });
+      if (!session.ok) { location.assign("/auth/login"); return; }
+      show((await api("/auth/totp/status", { method: "GET" })).enabled);
     };
-
-    document.getElementById("confirm").onclick=async()=>{
-      if(demoMode){message.textContent="Bản xem thử không bật xác thực.";return;}
-      try{
-        await post("/auth/totp/confirm",{code:document.getElementById("confirm-code").value});
-        document.getElementById("secret").textContent="";
-        message.textContent="Đã bật xác thực hai bước. Hãy đợi mã kế tiếp rồi đăng nhập lại.";
-        setTimeout(()=>location.assign("/auth/login"),1800);
-      }catch(error){message.textContent=`Không xác nhận được: ${error.message}`;}
-    };
-
-    document.getElementById("disable-button").onclick=async()=>{
-      if(demoMode){message.textContent="Bản xem thử không tắt xác thực.";return;}
-      try{
-        await post("/auth/totp/disable",{password:document.getElementById("disable-password").value,code:document.getElementById("disable-code").value});
-        message.textContent="Đã tắt xác thực hai bước và đăng xuất mọi phiên.";
-        setTimeout(()=>location.assign("/auth/login"),1200);
-      }catch(error){message.textContent=`Không tắt được: ${error.message}`;}
-    };
-
-    boot().catch(error=>{message.textContent=`Không tải được trạng thái: ${error.message}`;});
+    const onSubmit = (form, button, demoText, failure, work) => at(form).addEventListener("submit", async event => {
+      event.preventDefault();
+      if (demoMode) { say(message, demoText); return; }
+      busy(at(button), true); say(message, "Đang xử lý…");
+      try { await work(); }
+      catch (error) { say(message, `${failure}: ${error.message}`, "error"); }
+      finally { busy(at(button), false); }
+    });
+    onSubmit("begin-form", "begin", "Bản xem thử không tạo khoá thật.", "Không tạo được", async () => {
+      const result = await post("/auth/totp/setup", { password: at("setup-password").value });
+      at("setup-password").value = "";
+      at("secret").textContent = result.secret_base32;
+      at("secret-panel").hidden = false;
+      say(message, "Đã tạo khoá. Nhập mã đang hiện trên điện thoại để xác nhận.", "ok");
+      at("confirm-code").focus();
+    });
+    onSubmit("confirm-form", "confirm", "Bản xem thử không bật xác thực.", "Không xác nhận được", async () => {
+      await post("/auth/totp/confirm", { code: at("confirm-code").value });
+      at("secret").textContent = "";
+      say(message, "Đã bật xác thực hai bước. Hãy đợi mã kế tiếp rồi đăng nhập lại.", "ok");
+      setTimeout(() => location.assign("/auth/login"), 1800);
+    });
+    onSubmit("disable-form", "disable-button", "Bản xem thử không tắt xác thực.", "Không tắt được", async () => {
+      const sure = await confirm({ title: "Tắt xác thực hai bước?", message: "Tài khoản chỉ còn được bảo vệ bằng mật khẩu.", confirm: "Tắt xác thực", danger: true });
+      if (!sure) { say(message, ""); return; }
+      await post("/auth/totp/disable", { password: at("disable-password").value, code: at("disable-code").value });
+      say(message, "Đã tắt xác thực hai bước và đăng xuất mọi phiên.", "ok");
+      setTimeout(() => location.assign("/auth/login"), 1200);
+    });
+    boot().catch(error => { status.textContent = "Không rõ"; say(message, `Không tải được trạng thái: ${error.message}`, "error"); });
+  })();
   </script>
 </body>
 </html>

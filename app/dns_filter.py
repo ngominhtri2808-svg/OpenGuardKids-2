@@ -6,8 +6,9 @@ import ipaddress
 import socket
 import socketserver
 import struct
+import time
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, BinaryIO
 
 from app.schemas.domains import DomainFilterPolicy
 from app.schemas.safe_search import SafeSearchPolicy
@@ -96,8 +97,12 @@ def decide_domain(
         if isinstance(safety_policy, SafetyExceptionPolicy)
         else SafetyExceptionPolicy.model_validate(safety_policy or {})
     )
-    if is_safety_exception("school_portal", host, policy=safe_policy) or is_safety_exception(
-        "rescue_service", host, policy=safe_policy
+    labels = host.split(".")
+    # A school or rescue entry names a registrable domain; its sites, such as www, are the service itself.
+    if any(
+        is_safety_exception(kind, ".".join(labels[index:]), policy=safe_policy)
+        for index in range(len(labels) - 1)
+        for kind in ("school_portal", "rescue_service")
     ):
         return {"hostname": host, "action": "allow", "reason": "safety_exception", "matched_domain": host}
 
@@ -140,105 +145,175 @@ def blocked_dns_response(query: bytes) -> bytes:
     return _response_header(query, rcode=5) + query[12:question_end]
 
 
-def cname_dns_response(query: bytes, target: str, *, ttl: int = 60) -> bytes:
-    """Return a DNS CNAME answer for an approved SafeSearch rewrite."""
+def _encode_name(hostname: str) -> bytes:
+    return b"".join(
+        bytes((len(label),)) + label.encode("ascii") for label in _canonical_hostname(hostname).split(".")
+    ) + b"\x00"
+
+
+def _read_name(message: bytes, offset: int) -> tuple[str, int]:
+    """Decode a possibly compressed DNS name; return it and the offset after it."""
+    labels: list[str] = []
+    end: int | None = None
+    for _ in range(128):
+        if offset >= len(message):
+            raise DnsQueryError("truncated DNS name")
+        size = message[offset]
+        if size & 0xC0 == 0xC0:
+            if offset + 1 >= len(message):
+                raise DnsQueryError("truncated DNS name pointer")
+            if end is None:
+                end = offset + 2
+            offset = ((size & 0x3F) << 8) | message[offset + 1]
+            continue
+        if size & 0xC0:
+            raise DnsQueryError("unsupported DNS label type")
+        offset += 1
+        if size == 0:
+            return ".".join(labels), end if end is not None else offset
+        if offset + size > len(message):
+            raise DnsQueryError("truncated DNS label")
+        labels.append(message[offset : offset + size].decode("ascii", "replace"))
+        offset += size
+    raise DnsQueryError("DNS name compression loop")
+
+
+def _address_records(response: bytes, *, max_records: int = 16) -> list[bytes]:
+    """Re-encode A, AAAA and CNAME answers of an upstream reply without compression."""
+    if len(response) < 12:
+        raise DnsQueryError("DNS reply is too short")
+    _tid, flags, qd_count, an_count = struct.unpack("!HHHH", response[:8])
+    if not flags & 0x8000 or flags & 0x000F:
+        return []
+    offset = 12
+    for _ in range(qd_count):
+        _name, offset = _read_name(response, offset)
+        offset += 4
+    records: list[bytes] = []
+    for _ in range(an_count):
+        name, offset = _read_name(response, offset)
+        if offset + 10 > len(response):
+            raise DnsQueryError("truncated DNS record")
+        rtype, rclass, ttl, rd_length = struct.unpack("!HHIH", response[offset : offset + 10])
+        offset += 10
+        rdata = response[offset : offset + rd_length]
+        if len(rdata) != rd_length:
+            raise DnsQueryError("truncated DNS record data")
+        rdata_offset = offset
+        offset += rd_length
+        if rclass != 1 or len(records) >= max_records:
+            continue
+        if rtype == 5:
+            rdata = _encode_name(_read_name(response, rdata_offset)[0])
+        elif not ((rtype == 1 and rd_length == 4) or (rtype == 28 and rd_length == 16)):
+            continue
+        records.append(_encode_name(name) + struct.pack("!HHIH", rtype, 1, ttl, len(rdata)) + rdata)
+    return records
+
+
+def _target_query(query: bytes, target: str, qtype: int) -> bytes:
+    transaction, request_flags = struct.unpack("!HH", query[:4])
+    return (
+        struct.pack("!HHHHHH", transaction, request_flags & 0x0100, 1, 0, 0, 0)
+        + _encode_name(target) + struct.pack("!HH", qtype, 1)
+    )
+
+
+def cname_dns_response(
+    query: bytes, target: str, *, ttl: int = 60, target_records: list[bytes] | None = None,
+) -> bytes:
+    """Return a DNS CNAME answer for an approved SafeSearch rewrite.
+
+    ``target_records`` are uncompressed A/AAAA/CNAME records for the rewrite target, so
+    stub resolvers that do not chase CNAMEs (such as the Windows DNS client) still get
+    an address for the SafeSearch endpoint.
+    """
     _hostname, question_end, qtype, qclass = _parse_dns_question_details(query)
     if qclass != 1:
         raise DnsQueryError("SafeSearch CNAME applies only to the IN DNS class")
     if not 0 <= ttl <= 86400:
         raise ValueError("DNS TTL must be between 0 and one day")
-    canonical_target = _canonical_hostname(target)
-    encoded_target = b"".join(
-        bytes((len(label),)) + label.encode("ascii")
-        for label in canonical_target.split(".")
-    ) + b"\x00"
+    encoded_target = _encode_name(target)
+    extra = list(target_records or [])
     transaction, request_flags, question_count = struct.unpack("!HHH", query[:6])
     response_flags = 0x8000 | 0x0080 | (request_flags & 0x0100)
-    header = struct.pack("!HHHHHH", transaction, response_flags, question_count, 1, 0, 0)
+    header = struct.pack("!HHHHHH", transaction, response_flags, question_count, 1 + len(extra), 0, 0)
     answer = (
         b"\xc0\x0c"
         + struct.pack("!HHIH", 5, 1, ttl, len(encoded_target))
         + encoded_target
     )
-    return header + query[12:question_end] + answer
+    return header + query[12:question_end] + answer + b"".join(extra)
 
 
 def _formerr_response(query: bytes) -> bytes:
     return _response_header(query, rcode=1) + query[12:]
 
 
+def _servfail_response(query: bytes) -> bytes:
+    """SERVFAIL that keeps the question section so stub resolvers can parse it."""
+    _hostname, question_end = parse_dns_question(query)
+    return _response_header(query, rcode=2) + query[12:question_end]
+
+
+def _read_tcp_message(stream: BinaryIO) -> bytes:
+    header = stream.read(2)
+    if len(header) != 2:
+        raise EOFError("Missing DNS message length")
+    length = int.from_bytes(header, "big")
+    message = stream.read(length)
+    if length < 12 or len(message) != length:
+        raise EOFError("Incomplete DNS message")
+    return message
+
+
+def _write_tcp_message(stream: BinaryIO, message: bytes) -> None:
+    stream.write(len(message).to_bytes(2, "big") + message)
+    stream.flush()
+
+
 class _FilteringDnsHandler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         query, client_socket = self.request
-        if len(query) < 12:
-            return
+        if len(query) >= 12:
+            response = self.server.resolve_dns(query)
+            client_socket.sendto(response, self.client_address)
+
+
+class _TcpDnsHandler(socketserver.StreamRequestHandler):
+    timeout = 3
+
+    def handle(self) -> None:
         try:
-            hostname, _question_end = parse_dns_question(query)
-            decision = decide_domain(hostname, self.server.policy, safety_policy=self.server.safety_policy)
-        except (DnsQueryError, ValueError):
-            client_socket.sendto(_formerr_response(query), self.client_address)
-            return
-        _hostname, _question_end, qtype, qclass = _parse_dns_question_details(query)
-        if self.server.debug:
-            print(
-                f"DNS query from {self.client_address[0]}: {hostname} type={qtype} class={qclass}",
-                flush=True,
-            )
-        if decision["reason"] != "safety_exception":
-            target = safe_search_cname_target(hostname, self.server.safe_search_policy)
-            if target is not None and qclass == 1:
-                try:
-                    response = cname_dns_response(query, target)
-                except (DnsQueryError, ValueError):
-                    client_socket.sendto(_formerr_response(query), self.client_address)
-                    return
-                client_socket.sendto(response, self.client_address)
-                if self.server.debug:
-                    print(f"SafeSearch CNAME: {hostname} -> {target}", flush=True)
-                return
-        if decision["action"] == "block":
-            callback = self.server.on_blocked_domain
-            if self.server.debug:
-                print(
-                    f"Blocked domain: {decision['matched_domain']} by {self.server.block_rule_set_by}; "
-                    f"reason={self.server.block_reason}",
-                    flush=True,
-                )
-            if callback is not None:
-                try:
-                    callback(
-                        str(decision["matched_domain"]),
-                        self.server.block_reason,
-                        self.server.block_rule_set_by,
-                    )
-                except Exception as exc:
-                    if self.server.debug:
-                        print(f"Block notice callback failed: {type(exc).__name__}", flush=True)
-            client_socket.sendto(blocked_dns_response(query), self.client_address)
+            while True:
+                query = _read_tcp_message(self.rfile)
+                answer = self.server.resolver.resolve_dns(query, tcp=True)
+                _write_tcp_message(self.wfile, answer)
+        except (EOFError, OSError):
             return
 
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as upstream_socket:
-                upstream_socket.settimeout(self.server.upstream_timeout)
-                upstream_socket.sendto(query, self.server.upstream)
-                response, _address = upstream_socket.recvfrom(4096)
-            client_socket.sendto(response, self.client_address)
-        except OSError:
-            client_socket.sendto(_response_header(query, rcode=2), self.client_address)
+
+class _TcpDnsListener(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+
+    def __init__(self, resolver: LocalDnsFilteringProxy) -> None:
+        self.resolver = resolver
+        super().__init__(resolver.server_address, _TcpDnsHandler)
 
 
 class LocalDnsFilteringProxy(socketserver.ThreadingUDPServer):
-    """UDP DNS proxy fixed to loopback; never binds to a LAN/public interface."""
+    """Loopback DNS resolver with an optional TCP listener on the same port."""
 
     # Avoid silently sharing UDP DNS ports with wildcard listeners such as mDNS.
     allow_reuse_address = False
     daemon_threads = True
+    max_packet_size = 65535
 
     def __init__(
         self,
         *,
         policy: DomainFilterPolicy,
-        upstream_ip: str,
+        upstream_ip: str | None,
         upstream_port: int = 53,
         safety_policy: SafetyExceptionPolicy | None = None,
         safe_search_policy: SafeSearchPolicy | None = None,
@@ -247,17 +322,19 @@ class LocalDnsFilteringProxy(socketserver.ThreadingUDPServer):
         upstream_timeout: float = 2.0,
         debug: bool = False,
         on_blocked_domain: Callable[[str, str, str], None] | None = None,
+        on_resolved_domain: Callable[[str], None] | None = None,
         block_reason: str = "Tên miền này nằm trong danh sách bị chặn.",
         block_rule_set_by: str = "Phụ huynh",
+        policy_provider: Callable[[], tuple[DomainFilterPolicy, SafetyExceptionPolicy, SafeSearchPolicy]] | None = None,
     ) -> None:
         try:
             bind_address = ipaddress.ip_address(bind_ip)
-            upstream_address = ipaddress.ip_address(upstream_ip)
+            upstream_address = None if upstream_ip is None else ipaddress.ip_address(upstream_ip)
         except ValueError as exc:
             raise ValueError("bind_ip and upstream_ip must be IP addresses") from exc
         if bind_address.version != 4 or not bind_address.is_loopback:
             raise ValueError("DNS proxy may bind only to a loopback address")
-        if upstream_address.version != 4:
+        if upstream_address is not None and upstream_address.version != 4:
             raise ValueError("this prototype requires an IPv4 upstream resolver")
         if not 1 <= bind_port <= 65535 or not 1 <= upstream_port <= 65535:
             raise ValueError("DNS ports must be between 1 and 65535")
@@ -270,10 +347,112 @@ class LocalDnsFilteringProxy(socketserver.ThreadingUDPServer):
             if isinstance(safe_search_policy, SafeSearchPolicy)
             else SafeSearchPolicy.model_validate(safe_search_policy or {})
         )
-        self.upstream = (str(upstream_address), upstream_port)
+        # None answers SERVFAIL until use_upstream() supplies the resolver of the current network.
+        self.upstream = None if upstream_address is None else (str(upstream_address), upstream_port)
+        self._upstream_port = upstream_port
         self.upstream_timeout = upstream_timeout
         self.debug = debug
         self.on_blocked_domain = on_blocked_domain
+        self.on_resolved_domain = on_resolved_domain
         self.block_reason = block_reason
         self.block_rule_set_by = block_rule_set_by
+        self.policy_provider = policy_provider
+        self._upstream_tcp_retry_at = 0.0
         super().__init__((str(bind_address), bind_port), _FilteringDnsHandler)
+
+    def current_policies(self) -> tuple[DomainFilterPolicy, SafetyExceptionPolicy, SafeSearchPolicy]:
+        if self.policy_provider is not None:
+            return self.policy_provider()
+        return self.policy, self.safety_policy, self.safe_search_policy
+
+    def use_upstream(self, upstream_ip: str) -> None:
+        """Follow the resolver of the current network; loopback would loop back here."""
+        address = ipaddress.IPv4Address(upstream_ip)
+        if address.is_loopback or address.is_unspecified:
+            raise ValueError("upstream_ip must be another IPv4 resolver")
+        self.upstream = (str(address), self._upstream_port)
+        self._upstream_tcp_retry_at = 0.0
+
+    def tcp_listener(self) -> socketserver.ThreadingTCPServer:
+        return _TcpDnsListener(self)
+
+    def _note_resolved(self, hostname: str, qtype: int, qclass: int, decision: Mapping[str, object]) -> None:
+        """Report an answered address lookup, never one for a school or rescue service."""
+        if (
+            self.on_resolved_domain is None or qtype not in {1, 28} or qclass != 1
+            or decision["reason"] == "safety_exception"
+        ):
+            return
+        try:
+            self.on_resolved_domain(hostname)
+        except Exception as exc:
+            if self.debug:
+                print(f"Resolved-domain callback failed: {type(exc).__name__}", flush=True)
+
+    def resolve_dns(self, query: bytes, *, tcp: bool = False) -> bytes:
+        try:
+            hostname, _, qtype, qclass = _parse_dns_question_details(query)
+            policy, safety, safe_search = self.current_policies()
+            decision = decide_domain(hostname, policy, safety_policy=safety)
+        except (DnsQueryError, ValueError):
+            return _formerr_response(query)
+        if self.debug:
+            print(f"DNS query: {hostname} type={qtype} class={qclass}", flush=True)
+        if decision["action"] == "block":
+            if self.on_blocked_domain is not None:
+                try:
+                    self.on_blocked_domain(str(decision["matched_domain"]), self.block_reason, self.block_rule_set_by)
+                except Exception as exc:
+                    if self.debug:
+                        print(f"Block notice callback failed: {type(exc).__name__}", flush=True)
+            return blocked_dns_response(query)
+        if decision["reason"] != "safety_exception" and qclass == 1:
+            target = safe_search_cname_target(hostname, safe_search)
+            if target is not None:
+                records: list[bytes] = []
+                if qtype in {1, 28}:
+                    try:
+                        target_query = _target_query(query, target, qtype)
+                        reply = self._forward(target_query, tcp=tcp)
+                        if len(reply) >= 12 and reply[:2] == target_query[:2]:
+                            records = _address_records(reply)
+                    except (OSError, EOFError, DnsQueryError, UnicodeError):
+                        records = []
+                if records:
+                    self._note_resolved(hostname, qtype, qclass, decision)
+                return cname_dns_response(query, target, target_records=records)
+        try:
+            response = self._forward(query, tcp=tcp)
+            if len(response) < 12 or response[:2] != query[:2] or not (response[2] & 0x80):
+                raise OSError("Invalid DNS upstream reply")
+            if not response[3] & 0x0F and response[6:8] != b"\x00\x00":
+                self._note_resolved(hostname, qtype, qclass, decision)
+            return response
+        except (OSError, EOFError):
+            return _servfail_response(query)
+
+    def _forward(self, query: bytes, *, tcp: bool) -> bytes:
+        upstream = self.upstream
+        if upstream is None:
+            raise OSError("No DNS upstream is known yet")
+        if tcp and time.monotonic() >= self._upstream_tcp_retry_at:
+            try:
+                upstream_socket = socket.create_connection(upstream, timeout=self.upstream_timeout)
+            except OSError:
+                # Some lab resolvers (e.g. Hyper-V Default Switch/ICS) serve UDP only.
+                self._upstream_tcp_retry_at = time.monotonic() + 300
+            else:
+                with upstream_socket, upstream_socket.makefile("rwb") as stream:
+                    _write_tcp_message(stream, query)
+                    return _read_tcp_message(stream)
+        if tcp:
+            # A UDP answer is complete unless it is truncated; then report failure.
+            reply = self._forward(query, tcp=False)
+            if len(reply) >= 4 and reply[2] & 0x02:
+                raise OSError("Upstream answer truncated and TCP is unavailable")
+            return reply
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as upstream_socket:
+            upstream_socket.settimeout(self.upstream_timeout)
+            upstream_socket.connect(upstream)
+            upstream_socket.send(query)
+            return upstream_socket.recv(self.max_packet_size)

@@ -18,12 +18,14 @@ from app.repositories import get_child_for_parent
 PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 PAIRING_CODE_LENGTH = 8
 PAIRING_CODE_TTL = timedelta(minutes=10)
-CONSENT_STATEMENT_VERSION = "device-pairing-v1"
+CONSENT_STATEMENT_VERSION = "device-pairing-v3"
 CONSENT_STATEMENT = (
     "Tôi xác nhận mình là cha, mẹ hoặc người giám hộ có quyền quản lý hồ sơ trẻ đang chọn, "
     "và đồng ý ghép nối một thiết bị với hồ sơ đó. Tôi hiểu mã ghép đôi chỉ dùng một lần "
-    "và hết hạn sau 10 phút. Bản thử nghiệm học tập hiện không giám sát hoạt động thiết bị "
-    "và không chặn website hoặc ứng dụng."
+    "và hết hạn sau 10 phút. Sau khi ghép, OpenGuard Kids tính thời gian dùng máy, ghi tên "
+    "ứng dụng con đang dùng và tên miền đã mở để làm báo cáo, và chặn theo luật tôi đặt. Phần mềm "
+    "không ghi địa chỉ trang đầy đủ, nội dung, tin nhắn, phím gõ hay ảnh màn hình. Con thấy biểu "
+    "tượng trên khay và xem được báo cáo của mình; tôi sẽ nói cho con biết."
 )
 _PAIRING_CODE_PATTERN = re.compile(rf"\A[{PAIRING_CODE_ALPHABET}]{{{PAIRING_CODE_LENGTH}}}\Z")
 

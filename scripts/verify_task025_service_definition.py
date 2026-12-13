@@ -27,7 +27,9 @@ def main() -> None:
 
     if not SERVICE_NAME or not SERVICE_DISPLAY_NAME or "Learning" not in SERVICE_DISPLAY_NAME:
         raise RuntimeError("Service identity is missing or not transparent")
-    if "does not monitor" not in SERVICE_DESCRIPTION:
+    # Current scope (since TASK-029/039): policy sync plus active-time counting only while the
+    # visible tray runs. The description must say both so the service is never hidden monitoring.
+    if not all(phrase in SERVICE_DESCRIPTION for phrase in ("policy", "visible tray")):
         raise RuntimeError("Service description does not state its current scope")
     if len(RECOVERY_ACTIONS) != 3 or any(delay <= 0 for _action, delay in RECOVERY_ACTIONS):
         raise RuntimeError("SCM restart policy must contain three finite delayed retries")
@@ -46,13 +48,30 @@ def main() -> None:
     keywords = {item.arg: item.value for item in install_calls[0].keywords}
     if "userName" not in keywords or not isinstance(keywords["userName"], ast.Constant) or keywords["userName"].value is not None:
         raise RuntimeError("Service install must explicitly use pywin32's LocalSystem default")
-    if "SERVICE_DEMAND_START" not in ast.unparse(keywords.get("startType", ast.Constant(None))):
-        raise RuntimeError("Service must use Manual (demand) startup")
+    if "SERVICE_AUTO_START" not in ast.unparse(keywords.get("startType", ast.Constant(None))):
+        raise RuntimeError("Service must start with Windows (Automatic startup)")
     if "exeName" not in keywords:
         raise RuntimeError("Service installer must use the project-local pywin32 host executable")
     if "bRunInteractive=True" in source or "SERVICE_INTERACTIVE_PROCESS" in source:
         raise RuntimeError("Service must not interact with or hide in the desktop session")
-    print("LocalSystem/Manual install and non-interactive service: PASS")
+    print("LocalSystem/Automatic install and non-interactive service: PASS")
+
+    updates = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+               and isinstance(node.func, ast.Attribute) and node.func.attr == "ChangeServiceConfig"]
+    if len(updates) != 1 or "SERVICE_AUTO_START" not in ast.unparse(updates[0].args[2]):
+        raise RuntimeError("Updating an older service must switch it to Automatic startup")
+    installer = (ROOT / "scripts" / "install_agent.ps1").read_text(encoding="utf-8-sig")
+    paired_branch = installer[installer.index("if ($paired) {"):installer.index("New-Item -ItemType Directory -Path $installRoot")]
+    if "Set-Service -Name $serviceName -StartupType Automatic" not in paired_branch:
+        raise RuntimeError("The prepared upgrade must switch the service to Automatic startup")
+    if installer.count("Register-TrayAtSignIn -Account $ChildAccount") != 2 or "Register-TrayAtSignIn" not in paired_branch:
+        raise RuntimeError("Both install paths must open the visible tray when the child signs in")
+    if "-LogonType Interactive -RunLevel Limited" not in installer:
+        raise RuntimeError("The sign-in tray must run visibly with the child's normal rights")
+    uninstaller = (ROOT / "scripts" / "uninstall_agent.ps1").read_text(encoding="utf-8-sig")
+    if "Get-ScheduledTask -TaskName 'OpenGuard Kids Tray'" not in uninstaller or "Unregister-ScheduledTask" not in uninstaller:
+        raise RuntimeError("Uninstall must remove the sign-in tray task")
+    print("Update and prepared upgrade switch older installs to Automatic: PASS")
 
     runtime_exe = prepare_service_runtime()
     expected_service_dir = Path(sys.prefix).resolve() / "Scripts"

@@ -10,28 +10,38 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import desc, or_, select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.database_dependencies import get_db
-from app.models import AuditRecord, AuthSession, Device
+from app.models import AuditRecord, AuthSession
 from app.repositories import get_child_for_parent
-from app.security.data_cipher import CiphertextIntegrityError, DataCipher
+from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import SESSION_COOKIE_NAME, get_active_session
-from app.services.audit_log import decrypt_audit_value
+from app.services.audit_log import child_audit_scope, decrypt_audit_value
 from app.services.usage_reports import REPORT_TZ
+from app.deployment import install_template_globals
 
 
 router = APIRouter(tags=["parent audit history"])
 _templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+install_template_globals(_templates)
 _ACTION_LABELS = {
     "device.enroll": "Ghép thiết bị",
     "policy.quota.update": "Thay đổi hạn mức",
     "policy.weekly_schedule.update": "Thay đổi lịch tuần",
     "policy.applications.update": "Thay đổi luật ứng dụng",
-    "policy.domains.update": "Thay đổi luật tên miền",
+    "policy.domains.update": "Thay đổi danh sách trang web",
     "request.extra_time.decision": "Quyết định yêu cầu thêm giờ",
     "request.false_block.decision": "Quyết định báo chặn nhầm",
+    "child.manual_lock": "Khoá ngay / mở khoá trò chơi",
+    "device.rename": "Đổi tên thiết bị",
+    "device.remove": "Gỡ thiết bị",
+    "child.exit_code": "Đặt / đổi / xoá mã thoát agent",
+    "child.profile.create": "Tạo hồ sơ",
+    "policy.protection.update": "Thay đổi lọc theo nhóm và trang luôn mở",
+    "reward.assign": "Giao nhiệm vụ thưởng giờ",
+    "reward.decision": "Duyệt / từ chối nhiệm vụ thưởng giờ",
 }
 
 
@@ -69,13 +79,13 @@ def get_child_audit_page(
 
     try:
         cipher = DataCipher.from_environment()
-        device_ids = select(Device.id).where(Device.child_id == child_id)
+        child_name = cipher.decrypt_text(
+            EncryptedValue(child.display_name_ciphertext, child.display_name_nonce, child.display_name_key_id),
+            purpose="children.display_name",
+        )
         rows = db.scalars(
             select(AuditRecord)
-            .where(
-                AuditRecord.parent_id == auth_session.parent_id,
-                or_(AuditRecord.object_id == child_id, AuditRecord.object_id.in_(device_ids)),
-            )
+            .where(child_audit_scope(auth_session.parent_id, child_id))
             .order_by(desc(AuditRecord.created_at), desc(AuditRecord.id))
             .limit(100)
         ).all()
@@ -125,6 +135,7 @@ def get_child_audit_page(
         name="parent_audit.html",
         context={
             "child_id": child_id,
+            "child_name": child_name,
             "entries": entries,
             "has_entries": bool(entries),
             "report_timezone": "Giờ Việt Nam (UTC+7)",

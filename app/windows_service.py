@@ -1,8 +1,4 @@
-"""Visible, manually started Windows service shell for the lab prototype.
-
-This service only reports its lifecycle and waits for stop. It does not monitor
-users, enforce policies, read browser data, or perform hidden activity.
-"""
+"""Windows service for the visible OpenGuard Kids agent."""
 
 from __future__ import annotations
 
@@ -18,25 +14,33 @@ import servicemanager
 import win32api
 import win32con
 import win32event
+import win32security
 import win32service
 import win32serviceutil
+import win32ts
 
 from app.local_channel import LocalControlChannel
-from app.local_store import LocalStateStore
+from app.local_store import data_directory
+from app.agent_runtime import AgentRuntime, DeviceEnrollment, pair_device, set_dns_upstream
+from app.dns_switch import AUTO_UPSTREAM, BACKUP_NAME, LOCK_NAME, DnsSwitch, restore_quickly
 from app.services.retention import RETENTION_INTERVAL_SECONDS
 
 
 SERVICE_NAME = "OpenGuardKidsLearningService"
+SERVICE_CLASS = "app.windows_service.OpenGuardKidsService"
 SERVICE_DISPLAY_NAME = "OpenGuard Kids Learning Service"
 SERVICE_DESCRIPTION = (
-    "Visible learning prototype service. Provides loopback status to the tray app and "
-    "stops if tray presence is lost; it does not monitor or enforce device policies."
+    "Synchronizes OpenGuard Kids device policy and counts active time while the "
+    "visible tray is present."
 )
 RECOVERY_RESET_SECONDS = 24 * 60 * 60
+# Windows uses the local DNS filter while the child is signed in, so a crashed
+# service leaves the machine without name lookup until it restarts. SCM repeats
+# the last delay for later failures.
 RECOVERY_ACTIONS = (
+    (win32service.SC_ACTION_RESTART, 5_000),
+    (win32service.SC_ACTION_RESTART, 30_000),
     (win32service.SC_ACTION_RESTART, 60_000),
-    (win32service.SC_ACTION_RESTART, 5 * 60_000),
-    (win32service.SC_ACTION_RESTART, 15 * 60_000),
 )
 
 
@@ -119,6 +123,53 @@ def configure_service_recovery() -> None:
         win32service.CloseServiceHandle(scm)
 
 
+def run_lab_dns(mode: str, interface_index: int | None = None) -> None:
+    """Run the installed DNS script; it refuses to act outside the Hyper-V lab guest."""
+    if mode == "Restore" and restore_quickly(data_directory()):
+        return
+    script = Path(os.environ["ProgramFiles"]) / "OpenGuardKids" / "lab_dns.ps1"
+    powershell = Path(win32api.GetSystemDirectory()) / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    command = [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+               "-File", str(script), "-Mode", mode]
+    if interface_index is not None:
+        command += ["-ExpectedGuestName", win32api.GetComputerName(), "-InterfaceIndex", str(interface_index)]
+    subprocess.run(
+        command, check=True, timeout=30, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+
+
+def restore_lab_dns() -> None:
+    root = data_directory()
+    if not any((root / name).is_file() for name in (BACKUP_NAME, LOCK_NAME)):
+        return
+    try:
+        run_lab_dns("Restore")
+    except (OSError, subprocess.SubprocessError) as exc:
+        servicemanager.LogErrorMsg(f"Lab IPv4 DNS restore requires attention ({type(exc).__name__})")
+
+
+def child_signed_in() -> bool:
+    """Whether the configured child account has a Windows session.
+
+    Any lookup failure counts as signed in, so the no-tray deadline still
+    stops the service instead of leaving it running without a visible icon.
+    """
+    try:
+        text = (data_directory() / "child-account.sid").read_text(encoding="utf-8-sig").strip()
+        name, domain, _kind = win32security.LookupAccountSid(None, win32security.ConvertStringSidToSid(text))
+        wanted = (name.casefold(), domain.casefold())
+        server = win32ts.WTS_CURRENT_SERVER_HANDLE
+        for session in win32ts.WTSEnumerateSessions(server):
+            session_id = session["SessionId"]
+            user = win32ts.WTSQuerySessionInformation(server, session_id, win32ts.WTSUserName) or ""
+            user_domain = win32ts.WTSQuerySessionInformation(server, session_id, win32ts.WTSDomainName) or ""
+            if (user.casefold(), user_domain.casefold()) == wanted:
+                return True
+        return False
+    except (OSError, ValueError, pywintypes.error):
+        return True
+
+
 class OpenGuardKidsService(win32serviceutil.ServiceFramework):
     _svc_name_ = SERVICE_NAME
     _svc_display_name_ = SERVICE_DISPLAY_NAME
@@ -132,12 +183,35 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
         self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
         win32event.SetEvent(self.stop_event)
 
+    def SvcShutdown(self):
+        """Windows allows only a few seconds here, so give the DNS back before the normal cleanup."""
+        self.SvcStop()
+        restore_quickly(data_directory())
+
     def SvcDoRun(self):
+        try:
+            self._serve()
+        except Exception:
+            # Also covers a start that fails before the normal cleanup is in place.
+            if (data_directory() / BACKUP_NAME).is_file():
+                restore_lab_dns()
+            raise
+
+    def _serve(self):
         pid = os.getpid()
         process_name = Path(sys.executable).name
-        channel = LocalControlChannel()
+        channel = LocalControlChannel(managed=True, tray_active_timeout=8)
         store = channel.store
-        store.initialize_demo_policy()
+        enrollment = DeviceEnrollment(data_directory())
+        runtime = None
+        if enrollment.path.is_file():
+            runtime = AgentRuntime(
+                store, enrollment, tray_present=channel.tray_active, log=servicemanager.LogInfoMsg,
+            )
+            channel.activity_handler = runtime.observe_activity
+            channel.request_handler = runtime.tray_request
+        else:
+            channel.activity_handler = lambda _idle, _locked, _foreground: {"device_status": "unpaired"}
         try:
             local_retention_counts = store.purge_expired_data()
             servicemanager.LogInfoMsg(
@@ -148,6 +222,18 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
                 f"Local 90-day retention failed at startup: {type(exc).__name__}"
             )
         channel.start()
+        if runtime is not None:
+            runtime.start()
+        dns_switch = None
+        if runtime is not None and runtime.dns_server is not None and runtime.state.get("dns_upstream") == AUTO_UPSTREAM:
+            dns_switch = DnsSwitch(
+                data_directory(), use_upstream=runtime.dns_server.use_upstream,
+                run_script=run_lab_dns, log=servicemanager.LogInfoMsg,
+            )
+            dns_switch.start()
+        elif runtime is None or runtime.dns_server is None:
+            # Nothing answers on loopback, so never leave Windows pointing there.
+            restore_lab_dns()
         servicemanager.LogInfoMsg(
             f"{SERVICE_DISPLAY_NAME} started (pid={pid}, process={process_name}, "
             f"channel=127.0.0.1:{channel.port})"
@@ -171,17 +257,34 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
                             f"Local 90-day retention failed: {type(exc).__name__}"
                         )
                         next_retention_run = time.monotonic() + 60 * 60
-                if not channel.tray_present():
+                # The service starts with Windows, before anyone signs in. Until the
+                # child signs in it only waits: no counting and no blocking. Once
+                # the child is signed in, the no-tray deadline applies (F5-15).
+                if not channel.tray_active() and not child_signed_in():
+                    channel.wait_for_tray()
+                    if dns_switch is not None:
+                        dns_switch.update(filtering=False)
+                elif not channel.tray_present():
                     servicemanager.LogInfoMsg(
                         f"{SERVICE_DISPLAY_NAME} stopping because the visible tray heartbeat is unavailable"
                     )
                     break
+                elif dns_switch is not None and channel.tray_active():
+                    dns_switch.update(filtering=True)
+                if runtime is not None and not runtime.thread.is_alive():
+                    if runtime.stop_event.is_set():
+                        break
+                    raise RuntimeError("Device synchronization worker stopped unexpectedly")
         except Exception as exc:
             service_failed = True
             servicemanager.LogErrorMsg(f"{SERVICE_DISPLAY_NAME} stopped unexpectedly: {type(exc).__name__}")
             raise
         finally:
+            self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING, waitHint=35_000)
             channel.stop()
+            restore_lab_dns()
+            if runtime is not None:
+                runtime.close()
             if service_failed:
                 self.ReportServiceStatus(
                     win32service.SERVICE_STOPPED,
@@ -196,15 +299,27 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
 def main() -> None:
     if sys.platform != "win32":
         raise SystemExit("The Windows service can only be managed on Windows")
+    if len(sys.argv) > 1 and sys.argv[1].lower() == "pair":
+        if len(sys.argv) not in {4, 5}:
+            raise SystemExit("Usage: python -m app.windows_service pair HTTPS_ORIGIN CERTIFICATE_SHA256 [auto|off|DNS_UPSTREAM_IPV4]")
+        pair_device(*sys.argv[2:])
+        print("Device paired. Start the service after opening the tray in the lab account.")
+        return
+    if len(sys.argv) > 1 and sys.argv[1].lower() == "set-dns-upstream":
+        if len(sys.argv) != 3:
+            raise SystemExit("Usage: python -m app.windows_service set-dns-upstream auto|off|default|DNS_UPSTREAM_IPV4")
+        value = set_dns_upstream(sys.argv[2])
+        print(f"DNS upstream set to {value}. Restart the service to apply.")
+        return
     if len(sys.argv) > 1 and sys.argv[1].lower() == "install":
         if len(sys.argv) > 2:
-            raise SystemExit("Install takes no options; it always uses LocalSystem and Manual startup")
+            raise SystemExit("Install takes no options; it always uses LocalSystem and Automatic startup")
         service_exe = prepare_service_runtime()
         win32serviceutil.InstallService(
-            win32serviceutil.GetServiceClassString(OpenGuardKidsService),
+            SERVICE_CLASS,
             SERVICE_NAME,
             SERVICE_DISPLAY_NAME,
-            startType=win32service.SERVICE_DEMAND_START,
+            startType=win32service.SERVICE_AUTO_START,
             errorControl=win32service.SERVICE_ERROR_NORMAL,
             userName=None,  # pywin32 default: LocalSystem
             exeName=str(service_exe),
@@ -219,7 +334,7 @@ def main() -> None:
                 python_class_key,
                 None,
                 win32con.REG_SZ,
-                win32serviceutil.GetServiceClassString(OpenGuardKidsService),
+                SERVICE_CLASS,
             )
         finally:
             win32api.RegCloseKey(python_class_key)
@@ -244,28 +359,30 @@ def main() -> None:
             print(
                 "Retry in Administrator PowerShell: "
                 f"sc.exe failure {SERVICE_NAME} reset= 86400 "
-                "actions= restart/60000/restart/300000/restart/900000"
+                "actions= restart/5000/restart/30000/restart/60000"
             )
             raise SystemExit(1) from exc
-        print(f"Installed {SERVICE_DISPLAY_NAME} as LocalSystem with Manual startup.")
-        print("The service is not started automatically; use the explicit 'start' command.")
+        print(f"Installed {SERVICE_DISPLAY_NAME} as LocalSystem with Automatic startup.")
+        print("It starts with Windows. To use it now, open the tray and run the 'start' command.")
         return
     if len(sys.argv) > 1 and sys.argv[1].lower() == "update":
         service_exe = prepare_service_runtime()
-        service_class = win32serviceutil.GetServiceClassString(OpenGuardKidsService)
         scm = win32service.OpenSCManager(None, None, win32service.SC_MANAGER_CONNECT)
         try:
             service = win32service.OpenService(
                 scm,
                 SERVICE_NAME,
-                win32service.SERVICE_CHANGE_CONFIG | win32service.SERVICE_QUERY_CONFIG,
+                win32service.SERVICE_CHANGE_CONFIG | win32service.SERVICE_QUERY_CONFIG
+                | win32service.SERVICE_QUERY_STATUS,
             )
             try:
+                if win32service.QueryServiceStatus(service)[1] != win32service.SERVICE_STOPPED:
+                    raise RuntimeError("Stop the OpenGuard Kids service before updating it.")
                 command_line = f'"{service_exe}"'
                 win32service.ChangeServiceConfig(
                     service,
                     win32service.SERVICE_NO_CHANGE,
-                    win32service.SERVICE_NO_CHANGE,
+                    win32service.SERVICE_AUTO_START,
                     win32service.SERVICE_NO_CHANGE,
                     command_line,
                     None,
@@ -289,7 +406,7 @@ def main() -> None:
                         python_class_key,
                         None,
                         win32con.REG_SZ,
-                        service_class,
+                        SERVICE_CLASS,
                     )
                 finally:
                     win32api.RegCloseKey(python_class_key)
@@ -312,7 +429,7 @@ def main() -> None:
         finally:
             win32service.CloseServiceHandle(scm)
         configure_service_recovery()
-        print(f"Updated {SERVICE_DISPLAY_NAME} runtime path, Python module registration, and recovery settings.")
+        print(f"Updated {SERVICE_DISPLAY_NAME} runtime path, Automatic startup, Python module registration, and recovery settings.")
         return
     win32serviceutil.HandleCommandLine(OpenGuardKidsService)
 

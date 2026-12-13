@@ -67,6 +67,7 @@ class IPRateLimitMiddleware:
         *,
         general_limit: int = 120,
         auth_limit: int = 30,
+        registration_limit: int = 5,
         window_seconds: int = 60,
         max_tracked_ips: int = 10_000,
         clock: Callable[[], float] = time.monotonic,
@@ -74,6 +75,7 @@ class IPRateLimitMiddleware:
         self.app = app
         self.general_limit = general_limit
         self.auth_limit = auth_limit
+        self.registration_limit = registration_limit
         self.limiter = SlidingWindowIPLimiter(
             window_seconds=window_seconds,
             max_tracked_ips=max_tracked_ips,
@@ -88,7 +90,8 @@ class IPRateLimitMiddleware:
         client = scope.get("client")
         ip_address = str(client[0]) if client else "unknown"
         path = scope.get("path", "")
-        is_auth = (
+        is_poll = scope["method"] == "GET" and path in {"/policy", "/requests/responses"}
+        is_auth = not is_poll and (
             path == "/auth"
             or path.startswith("/auth/")
             or path.startswith("/commands/")
@@ -97,8 +100,10 @@ class IPRateLimitMiddleware:
             or path.startswith("/requests/")
             or path in {"/enroll", "/enroll/codes", "/heartbeat", "/policy", "/device/refresh"}
         )
-        limit = self.auth_limit if is_auth else self.general_limit
-        bucket = f"{ip_address}\x1f{'auth' if is_auth else 'general'}"
+        is_registration = path == "/auth/register"
+        limit = self.registration_limit if is_registration else self.auth_limit if is_auth else self.general_limit
+        bucket_name = "registration" if is_registration else "auth" if is_auth else "general"
+        bucket = f"{ip_address}\x1f{bucket_name}"
         decision = await self.limiter.consume(bucket, limit)
 
         if not decision.allowed:

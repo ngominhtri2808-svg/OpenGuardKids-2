@@ -53,8 +53,8 @@ def _decision_message(
     if domain is None:
         raise HTTPException(status_code=503, detail="request_response_data_unavailable")
     if decision.decision == "approved":
-        return f"Phụ huynh đồng ý xem lại miền {domain}. Chính sách chưa thay đổi."
-    return f"Phụ huynh từ chối xem lại miền {domain}. Chính sách chưa thay đổi."
+        return f"Phụ huynh đã cho phép trang web {domain}. Em thử mở lại sau khoảng một phút nhé."
+    return f"Phụ huynh chưa đồng ý mở trang web {domain}."
 
 
 @router.get("/requests/responses", response_model=DeviceRequestResponses)

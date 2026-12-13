@@ -84,6 +84,16 @@ def main() -> None:
         locked_state = stored_daily_usage(reopened, monday)
         require(locked_state is not None and locked_state["locked"] is True,
                 "Daily lock state was not persisted")
+        raised = record_daily_usage(
+            reopened, policy.model_copy(update={"weekday_minutes": 6}), local_day=monday, additional_seconds=10,
+        )
+        require(raised["used_seconds"] == 250 and not raised["locked"],
+                "Raising the policy limit did not resume usage accounting")
+        lowered = record_daily_usage(
+            reopened, policy, local_day=monday, additional_seconds=10,
+        )
+        require(lowered["used_seconds"] == 250 and lowered["locked"],
+                "Lowering the policy limit erased prior usage or missed the limit")
         next_day = record_daily_usage(reopened, policy, local_day=saturday, additional_seconds=0)
         require(next_day["used_seconds"] == 0 and not next_day["locked"],
                 "A new day inherited the previous day's usage or lock")

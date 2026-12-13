@@ -1,6 +1,6 @@
 # Quyết định TASK-078 — Nghiệm thu luồng tích hợp
 
-- Trạng thái: Ma trận nghiệm thu và runbook đã lập; lượt Windows 11 đang thực hiện. Chủ dự án loại Windows 10 khỏi phạm vi hoàn thành bản cá nhân ngày 08/12/2026.
+- Trạng thái: Ma trận nghiệm thu và runbook đã lập; Done — mọi ca INT-01…07 PASS trên VM Windows 11, chủ dự án xác nhận ngày 12/12/2026 (xem `evidence/TASK-078-integration-acceptance.md`). Chủ dự án loại Windows 10 khỏi phạm vi hoàn thành bản cá nhân ngày 08/12/2026.
 - Phạm vi nguồn: ghép đôi, thay policy, lệnh/ACK, ngoại tuyến và khôi phục mạng, yêu cầu phụ huynh, xóa dữ liệu; tài liệu gốc yêu cầu Windows 10 và Windows 11. Phạm vi nghiệm thu bản cá nhân hiện tại: Windows 11 x64.
 - Người quyết định cuối cùng: Chủ dự án.
 

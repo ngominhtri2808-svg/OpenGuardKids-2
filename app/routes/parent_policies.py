@@ -9,16 +9,16 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import policy_signing_key_from_environment
 from app.database_dependencies import get_db
-from app.models import AuthSession, ChildDeletionDevice, ChildDeletionRequest, Command, Device, FalseBlockReport, Policy, RequestDecision, UsageEvent
+from app.models import AuthSession, Child, ChildDeletionDevice, ChildDeletionRequest, ChildExitCode, Command, Device, DeviceHeartbeat, DeviceLabel, FalseBlockReport, Policy, RequestDecision, RewardTask, UsageEvent
 from app.repositories import get_child_for_parent, list_children_for_parent, list_devices_for_parent
 from app.schemas.request_decisions import RequestDecisionResponse
 from app.schemas.parent_policies import (
@@ -28,36 +28,52 @@ from app.schemas.parent_policies import (
     DomainFilterPolicyWriteResponse,
     DomainPreviewResponse,
     ParentChildSummary,
+    ProtectionWriteRequest,
+    ParentChildCreateRequest,
+    ParentChildCreateResponse,
     WeeklyScheduleWriteResponse,
 )
 from app.schemas.applications import ApplicationPolicy
+from app.schemas.category_filter import CATEGORY_FIELDS, CategoryFilterPolicy
 from app.schemas.domains import DomainFilterPolicy
 from app.schemas.quota import DailyQuotaPolicy
 from app.schemas.schedule import WeeklySchedule
 from app.schemas.safety import SafetyExceptionPolicy
+from app.category_filter import effective_domain_policy
 from app.dns_filter import DnsQueryError, decide_domain
 from app.security.csrf import require_csrf
+from app.security.device_tokens import revoke_device
 from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import (
     SESSION_COOKIE_NAME,
     get_active_session,
     issue_csrf_token,
 )
+from app.services.commands import MANUAL_LOCK_COMMAND_TTL, latest_manual_lock
 from app.services.policies import (
     InvalidPolicyPayload,
     PolicyChildNotFound,
     decode_policy_payload,
+    default_child_policy,
     save_daily_quota_version,
     save_weekly_schedule_version,
     save_application_policy_version,
     save_domain_filter_policy_version,
+    save_policy_version,
+    save_protection_version,
 )
 from app.services.audit_log import latest_policy_snapshot, record_change
+from app.services.heartbeats import HEARTBEAT_INTERVAL_SECONDS
+from app.services.parent_overview import clean_device_name, device_names, latest_policy_figures, pending_request_counts, pending_request_items
+from app.services.reward_tasks import task_view
+from app.services.usage_reports import REPORT_TZ
+from app.deployment import install_template_globals
 
 
 router = APIRouter(tags=["parent dashboard and policies"])
 _require_parent_csrf = require_csrf(get_db)
 _templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+install_template_globals(_templates)
 
 
 def _require_parent_transport(request: Request) -> None:
@@ -87,6 +103,50 @@ def _parent_session(request: Request, db: Session) -> AuthSession | None:
     return get_active_session(db, token)
 
 
+@router.get("/parent/pending-summary", include_in_schema=False)
+def parent_pending_summary(request: Request, db: Session = Depends(get_db)) -> JSONResponse:
+    """How many child requests wait for this parent, for the opt-in browser notice.
+
+    Counts only: no child names, domains or app names, so the browser
+    notification cannot show anything private. Reading it does not extend the
+    sign-in session.
+    """
+    _require_parent_transport(request)
+    auth_session = _parent_session(request, db)
+    if auth_session is None:
+        return JSONResponse({"detail": "not_authenticated"}, status_code=401, headers={"Cache-Control": "no-store"})
+    totals = {"extra_time": 0, "false_block": 0, "reward": 0, "total": 0}
+    for child in list_children_for_parent(db, auth_session.parent_id):
+        for key, value in pending_request_counts(db, child.id).items():
+            totals[key] = totals.get(key, 0) + value
+    return JSONResponse(totals, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/parent/child-names", include_in_schema=False)
+def parent_child_names(request: Request, db: Session = Depends(get_db)) -> JSONResponse:
+    """The signed-in parent's own children, for the child switcher in the menu."""
+    _require_parent_transport(request)
+    auth_session = _parent_session(request, db)
+    if auth_session is None:
+        return JSONResponse({"detail": "not_authenticated"}, status_code=401, headers={"Cache-Control": "no-store"})
+    try:
+        cipher = DataCipher.from_environment()
+        children = [
+            {
+                "id": child.id,
+                "name": cipher.decrypt_text(
+                    EncryptedValue(child.display_name_ciphertext, child.display_name_nonce, child.display_name_key_id),
+                    purpose="children.display_name",
+                ),
+                "pending": pending_request_counts(db, child.id)["total"],
+            }
+            for child in list_children_for_parent(db, auth_session.parent_id)
+        ]
+    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+        raise HTTPException(status_code=503, detail="child_names_unavailable") from exc
+    return JSONResponse({"children": children}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/parent/dashboard", response_class=HTMLResponse, include_in_schema=False)
 def parent_dashboard(request: Request, db: Session = Depends(get_db)) -> Response:
     _require_parent_transport(request)
@@ -96,6 +156,8 @@ def parent_dashboard(request: Request, db: Session = Depends(get_db)) -> Respons
     try:
         cipher = DataCipher.from_environment()
         children = []
+        recent_heartbeat = datetime.now(timezone.utc) - timedelta(seconds=2 * HEARTBEAT_INTERVAL_SECONDS)
+        today = datetime.now(REPORT_TZ).date()
         for child in list_children_for_parent(db, auth_session.parent_id):
             name = cipher.decrypt_text(
                 EncryptedValue(
@@ -105,8 +167,61 @@ def parent_dashboard(request: Request, db: Session = Depends(get_db)) -> Respons
                 ),
                 purpose="children.display_name",
             )
-            devices = list_devices_for_parent(db, auth_session.parent_id, child_id=child.id)
-            children.append({"id": child.id, "name": name, "device_count": len(devices)})
+            devices = sorted(
+                list_devices_for_parent(db, auth_session.parent_id, child_id=child.id),
+                key=lambda device: (_aware(device.enrolled_at), device.id),
+            )
+            heartbeats = {
+                beat.device_id: beat for beat in db.scalars(
+                    select(DeviceHeartbeat).where(DeviceHeartbeat.device_id.in_([device.id for device in devices]))
+                )
+            }
+            names = device_names(db, cipher, devices)
+            policy = latest_policy_figures(db, cipher, child.id, today)
+            device_states = []
+            for index, device in enumerate(devices, start=1):
+                beat = heartbeats.get(device.id)
+                received_at = _aware(beat.received_at) if beat else None
+                recent = device.revoked_at is None and received_at is not None and received_at >= recent_heartbeat
+                reported = beat.reported_policy_version if recent else None
+                if device.revoked_at is not None:
+                    continue  # Removed by the parent; the history page keeps the record.
+                device_states.append({
+                    "id": device.id,
+                    "label": device.id[:8],
+                    "name": names.get(device.id) or f"Máy tính {index}",
+                    "custom_name": names.get(device.id),
+                    "enrolled_on": _aware(device.enrolled_at).astimezone(REPORT_TZ).strftime("%d/%m/%Y"),
+                    "revoked": device.revoked_at is not None,
+                    "recent": recent,
+                    "quota_seconds": beat.quota_used_seconds if recent else None,
+                    "policy_version": reported,
+                    "settings_current": (
+                        None if reported is None or policy["version"] is None
+                        else reported >= policy["version"]
+                    ),
+                    "received": received_at is not None,
+                })
+            used = [state["quota_seconds"] for state in device_states if state["quota_seconds"] is not None]
+            limit = policy["limit_seconds"]
+            used_seconds = max(used) if used else None
+            children.append({
+                "id": child.id, "name": name, "device_count": len(device_states), "devices": device_states,
+                "manual_lock": _manual_lock_state(db, child.id),
+                "has_games": _has_game_rules(db, child.id, cipher),
+                "exit_code_set": db.get(ChildExitCode, child.id) is not None,
+                "pending": pending_request_counts(db, child.id),
+                "pending_items": pending_request_items(db, cipher, child.id),
+                "today": {
+                    "used_minutes": used_seconds // 60 if used_seconds is not None else None,
+                    "limit_minutes": limit // 60 if limit is not None else None,
+                    "percent": (
+                        min(100, round(100 * used_seconds / limit))
+                        if used_seconds is not None and limit else None
+                    ),
+                    "online": sum(1 for state in device_states if state["recent"]),
+                },
+            })
         pending_deletions = []
         for deletion in db.scalars(
             select(ChildDeletionRequest).where(
@@ -126,7 +241,18 @@ def parent_dashboard(request: Request, db: Session = Depends(get_db)) -> Respons
     response = _templates.TemplateResponse(
         request=request,
         name="parent_dashboard_real.html",
-        context={"children": children, "pending_deletions": pending_deletions, "csrf_token": issue_csrf_token(db, auth_session)},
+        context={
+            "children": children,
+            "pending_deletions": pending_deletions,
+            "overview": {
+                "children": len(children),
+                "devices": sum(1 for child in children for device in child["devices"] if not device["revoked"]),
+                "online": sum(child["today"]["online"] for child in children),
+                "pending": sum(child["pending"]["total"] for child in children),
+                "locked": sum(1 for child in children if child["manual_lock"]["locked"]),
+            },
+            "csrf_token": issue_csrf_token(db, auth_session),
+        },
     )
     db.commit()
     response.headers["Cache-Control"] = "no-store"
@@ -155,12 +281,64 @@ def list_parent_children(request: Request, db: Session = Depends(get_db)) -> lis
                 ParentChildSummary(
                     child_id=child.id,
                     display_name=name,
-                    device_count=len(list_devices_for_parent(db, auth_session.parent_id, child_id=child.id)),
+                    device_count=sum(
+                        device.revoked_at is None
+                        for device in list_devices_for_parent(db, auth_session.parent_id, child_id=child.id)
+                    ),
                 )
             )
         return result
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="parent_children_unavailable") from exc
+
+
+@router.post("/parent/children", response_model=ParentChildCreateResponse, status_code=status.HTTP_201_CREATED)
+def create_parent_child(
+    payload: ParentChildCreateRequest,
+    request: Request,
+    auth_session: AuthSession = Depends(_require_parent_csrf),
+    db: Session = Depends(get_db),
+) -> ParentChildCreateResponse:
+    _require_parent_transport(request)
+    _require_same_origin(request)
+    display_name = payload.display_name.strip()
+    if not display_name or len(display_name) > 80:
+        raise HTTPException(status_code=422, detail="display_name_must_be_1_to_80_characters")
+    try:
+        cipher = DataCipher.from_environment()
+        encrypted_name = cipher.encrypt_text(display_name, purpose="children.display_name")
+        child = Child(
+            parent_id=auth_session.parent_id,
+            display_name_ciphertext=encrypted_name.ciphertext,
+            display_name_nonce=encrypted_name.nonce,
+            display_name_key_id=encrypted_name.key_id,
+        )
+        db.add(child)
+        db.flush()
+        record_change(
+            db,
+            cipher=cipher,
+            request=request,
+            parent_id=auth_session.parent_id,
+            action="child.profile.create",
+            object_type="child",
+            object_id=child.id,
+            before=None,
+            after={"display_name": display_name},
+        )
+        signing_key, signing_key_id = policy_signing_key_from_environment()
+        save_policy_version(
+            db, parent_id=auth_session.parent_id, child_id=child.id, payload=default_child_policy(),
+            data_cipher=cipher, signing_key=signing_key, signing_key_id=signing_key_id,
+        )
+        db.commit()
+        return ParentChildCreateResponse(child_id=child.id, display_name=display_name)
+    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="child_profile_create_unavailable") from exc
+    except Exception:
+        db.rollback()
+        raise
 
 
 @router.get(
@@ -526,12 +704,17 @@ def get_child_domains_page(
             select(Policy).where(Policy.child_id == child_id).order_by(Policy.version.desc()).limit(1)
         )
         domain_policy = DomainFilterPolicy()
+        category_filter = None
+        safety_policy = SafetyExceptionPolicy()
         policy_version = None
         if policy is not None:
             decoded = decode_policy_payload(policy, data_cipher=cipher)
             policy_version = policy.version
             if "domain_filter_policy" in decoded:
                 domain_policy = DomainFilterPolicy.model_validate(decoded["domain_filter_policy"])
+            if "category_filter" in decoded:
+                category_filter = CategoryFilterPolicy.model_validate(decoded["category_filter"])
+            safety_policy = SafetyExceptionPolicy.model_validate(decoded.get("safety_exception_policy", {}))
     except (RuntimeError, ValueError, CiphertextIntegrityError, InvalidPolicyPayload, ValidationError) as exc:
         raise HTTPException(status_code=503, detail="domain_policy_unavailable") from exc
     csrf_token = issue_csrf_token(db, auth_session)
@@ -545,6 +728,12 @@ def get_child_domains_page(
             "csrf_token": csrf_token,
             "blocked_domains": domain_policy.blocked_domains,
             "allowed_domains": domain_policy.allowed_domains,
+            "category_enabled": category_filter is not None,
+            "categories": [
+                {"code": code, "label": label, "help": note, "access": getattr(category_filter or CategoryFilterPolicy(), code)}
+                for code, label, note in CATEGORY_FIELDS
+            ],
+            "safety": safety_policy,
             "policy_version": policy_version,
         },
     )
@@ -608,6 +797,69 @@ def put_child_domains(
     )
 
 
+@router.put(
+    "/parent/children/{child_id}/protection",
+    response_model=DomainFilterPolicyWriteResponse,
+)
+def put_child_protection(
+    child_id: str,
+    payload: ProtectionWriteRequest,
+    request: Request,
+    auth_session: AuthSession = Depends(_require_parent_csrf),
+    db: Session = Depends(get_db),
+) -> DomainFilterPolicyWriteResponse:
+    """Save the default category rules and the school and rescue sites that always stay open."""
+    _require_parent_transport(request)
+    _require_same_origin(request)
+    if get_child_for_parent(db, auth_session.parent_id, child_id) is None:
+        raise HTTPException(status_code=404, detail="child_not_found")
+    try:
+        cipher = DataCipher.from_environment()
+        signing_key, signing_key_id = policy_signing_key_from_environment()
+        before_category, before_version = latest_policy_snapshot(db, child_id, "categories", cipher)
+        before_safety, _ = latest_policy_snapshot(db, child_id, "safety", cipher)
+        # Numbers have no form field, so a value stored earlier is kept.
+        stored = SafetyExceptionPolicy.model_validate(before_safety or {})
+        safety = SafetyExceptionPolicy(
+            school_portal_domains=payload.school_portal_domains,
+            rescue_service_domains=payload.rescue_service_domains,
+            rescue_service_numbers=stored.rescue_service_numbers,
+        )
+        policy = save_protection_version(
+            db, parent_id=auth_session.parent_id, child_id=child_id,
+            category_filter=payload.category_filter, safety_exceptions=safety,
+            data_cipher=cipher, signing_key=signing_key, signing_key_id=signing_key_id,
+        )
+        record_change(
+            db, cipher=cipher, request=request, parent_id=auth_session.parent_id,
+            action="policy.protection.update", object_type="child_policy", object_id=child_id,
+            before={
+                "value": {"category_filter": before_category, "safety_exception_policy": before_safety},
+                "policy_version": before_version,
+            },
+            after={
+                "value": {
+                    "category_filter": payload.category_filter.model_dump() if payload.category_filter else None,
+                    "safety_exception_policy": safety.model_dump(),
+                },
+                "policy_version": policy.version,
+            },
+        )
+        db.commit()
+    except PolicyChildNotFound as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="child_not_found") from exc
+    except (RuntimeError, ValueError, CiphertextIntegrityError, InvalidPolicyPayload, ValidationError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="protection_save_unavailable") from exc
+    except Exception:
+        db.rollback()
+        raise
+    return DomainFilterPolicyWriteResponse(
+        policy_id=policy.id, policy_version=policy.version, issued_at=policy.issued_at,
+    )
+
+
 @router.get(
     "/parent/children/{child_id}/domains/preview",
     response_model=DomainPreviewResponse,
@@ -631,14 +883,65 @@ def preview_child_domain(
             select(Policy).where(Policy.child_id == child_id).order_by(Policy.version.desc()).limit(1)
         )
         payload = decode_policy_payload(policy, data_cipher=cipher) if policy is not None else {}
-        domain_policy = DomainFilterPolicy.model_validate(payload.get("domain_filter_policy", {}))
+        # Time limits live on the child's device; the preview shows the rules while time remains.
+        domain_policy, category_reasons = effective_domain_policy(payload, None)
         safety_policy = SafetyExceptionPolicy.model_validate(payload.get("safety_exception_policy", {}))
         result = decide_domain(hostname, domain_policy, safety_policy=safety_policy)
+        if result["matched_domain"] in category_reasons:
+            result["reason"] = "category_rule"
     except DnsQueryError as exc:
         raise HTTPException(status_code=422, detail="invalid_hostname") from exc
     except (RuntimeError, ValueError, CiphertextIntegrityError, InvalidPolicyPayload, ValidationError) as exc:
         raise HTTPException(status_code=503, detail="domain_policy_unavailable") from exc
     return DomainPreviewResponse(**result)
+
+
+def _false_block_rows(db: Session, cipher: DataCipher, child_id: str) -> list[dict[str, object]]:
+    """Newest false-block reports of one (already owner-scoped) child."""
+    rows = db.execute(
+        select(FalseBlockReport, Device.fingerprint_minimal, RequestDecision)
+        .join(Device, (Device.id == FalseBlockReport.device_id) & (Device.child_id == FalseBlockReport.child_id))
+        .outerjoin(RequestDecision, RequestDecision.false_block_report_id == FalseBlockReport.id)
+        .where(FalseBlockReport.child_id == child_id)
+        .order_by(desc(FalseBlockReport.created_at), desc(FalseBlockReport.id))
+        .limit(100)
+    ).all()
+    reports = []
+    for report, fingerprint, review in rows:
+        domain = cipher.decrypt_text(
+            EncryptedValue(report.domain_ciphertext, report.domain_nonce, report.domain_key_id),
+            purpose="false_block_reports.domain",
+        )
+        created_at = report.created_at
+        if created_at.tzinfo is None or created_at.utcoffset() is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        reports.append(
+            {
+                "report_id": report.id,
+                "domain": domain,
+                "status": report.status,
+                "created_at": created_at.isoformat(),
+                "device_id": report.device_id,
+                "platform": fingerprint.get("platform", "không rõ"),
+                "agent_version": fingerprint.get("agent_version", "không rõ"),
+                "decision_id": review.id if review is not None else None,
+            }
+        )
+    return reports
+
+
+def _finished_task_rows(db: Session, cipher: DataCipher, child_id: str) -> list[dict[str, object]]:
+    """Reward tasks the child reported as done, waiting or already decided."""
+    tasks = db.scalars(
+        select(RewardTask)
+        .where(RewardTask.child_id == child_id, RewardTask.status.in_(("submitted", "approved", "rejected")))
+        .order_by(desc(RewardTask.submitted_at), desc(RewardTask.id))
+        .limit(100)
+    )
+    return [
+        {**task_view(task, cipher), "submitted_at": _aware(task.submitted_at or task.created_at).isoformat()}
+        for task in tasks
+    ]
 
 
 @router.get(
@@ -698,6 +1001,8 @@ def get_child_requests_page(
                     "decision_id": review.id if review is not None else None,
                 }
             )
+        reports = _false_block_rows(db, cipher, child_id)
+        tasks = _finished_task_rows(db, cipher, child_id)
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="parent_requests_unavailable") from exc
     csrf_token = issue_csrf_token(db, auth_session)
@@ -709,6 +1014,8 @@ def get_child_requests_page(
             "child_id": child_id,
             "child_name": child_name,
             "requests": requests,
+            "reports": reports,
+            "tasks": tasks,
             "csrf_token": csrf_token,
         },
     )
@@ -740,35 +1047,7 @@ def get_child_false_block_reports_page(
             EncryptedValue(child.display_name_ciphertext, child.display_name_nonce, child.display_name_key_id),
             purpose="children.display_name",
         )
-        rows = db.execute(
-            select(FalseBlockReport, Device.fingerprint_minimal, RequestDecision)
-            .join(Device, (Device.id == FalseBlockReport.device_id) & (Device.child_id == FalseBlockReport.child_id))
-            .outerjoin(RequestDecision, RequestDecision.false_block_report_id == FalseBlockReport.id)
-            .where(FalseBlockReport.child_id == child_id)
-            .order_by(desc(FalseBlockReport.created_at), desc(FalseBlockReport.id))
-            .limit(100)
-        ).all()
-        reports = []
-        for report, fingerprint, review in rows:
-            domain = cipher.decrypt_text(
-                EncryptedValue(report.domain_ciphertext, report.domain_nonce, report.domain_key_id),
-                purpose="false_block_reports.domain",
-            )
-            created_at = report.created_at
-            if created_at.tzinfo is None or created_at.utcoffset() is None:
-                created_at = created_at.replace(tzinfo=timezone.utc)
-            reports.append(
-                {
-                    "report_id": report.id,
-                    "domain": domain,
-                    "status": report.status,
-                    "created_at": created_at.isoformat(),
-                    "device_id": report.device_id,
-                    "platform": fingerprint.get("platform", "không rõ"),
-                    "agent_version": fingerprint.get("agent_version", "không rõ"),
-                    "decision_id": review.id if review is not None else None,
-                }
-            )
+        reports = _false_block_rows(db, cipher, child_id)
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="false_block_reports_unavailable") from exc
     csrf_token = issue_csrf_token(db, auth_session)
@@ -780,6 +1059,221 @@ def get_child_false_block_reports_page(
     )
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _aware(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None or value.utcoffset() is None else value
+
+
+@router.put("/parent/devices/{device_id}/name")
+def rename_device(
+    device_id: str,
+    payload: dict[str, object],
+    request: Request,
+    auth_session: AuthSession = Depends(_require_parent_csrf),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Let the parent give a paired device a friendly, encrypted display name."""
+    _require_parent_transport(request)
+    _require_same_origin(request)
+    device = next((d for d in list_devices_for_parent(db, auth_session.parent_id) if d.id == device_id), None)
+    if device is None or device.revoked_at is not None:
+        raise HTTPException(status_code=404, detail="device_not_found")
+    if set(payload) != {"name"}:
+        raise HTTPException(status_code=422, detail="device_name_required")
+    try:
+        name = clean_device_name(payload["name"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        cipher = DataCipher.from_environment()
+        previous = device_names(db, cipher, [device]).get(device.id)
+        encrypted = cipher.encrypt_text(name, purpose="device_labels.name")
+        label = db.get(DeviceLabel, device.id)
+        if label is None:
+            label = DeviceLabel(device_id=device.id, name_ciphertext=b"", name_nonce=b"", name_key_id="")
+            db.add(label)
+        label.name_ciphertext = encrypted.ciphertext
+        label.name_nonce = encrypted.nonce
+        label.name_key_id = encrypted.key_id
+        label.updated_at = datetime.now(timezone.utc)
+        record_change(
+            db, cipher=cipher, request=request, parent_id=auth_session.parent_id,
+            action="device.rename", object_type="device", object_id=device.id,
+            before={"name": previous}, after={"name": name},
+        )
+        db.commit()
+    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="device_rename_unavailable") from exc
+    return {"device_id": device.id, "name": name}
+
+
+@router.post("/parent/devices/{device_id}/remove")
+def remove_device(
+    device_id: str,
+    request: Request,
+    auth_session: AuthSession = Depends(_require_parent_csrf),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Unpair one computer: its tokens stop working at once, its past reports stay."""
+    _require_parent_transport(request)
+    _require_same_origin(request)
+    device = next((d for d in list_devices_for_parent(db, auth_session.parent_id) if d.id == device_id), None)
+    if device is None or device.revoked_at is not None:
+        raise HTTPException(status_code=404, detail="device_not_found")
+    try:
+        cipher = DataCipher.from_environment()
+        name = device_names(db, cipher, [device]).get(device.id)
+        revoke_device(db, device.id)
+        db.execute(
+            update(Command)
+            .where(Command.device_id == device.id, Command.status.in_(("pending", "received")))
+            .values(status="expired", acknowledged_at=datetime.now(timezone.utc))
+        )
+        record_change(
+            db, cipher=cipher, request=request, parent_id=auth_session.parent_id,
+            action="device.remove", object_type="device", object_id=device.id,
+            before={"name": name, "paired": True}, after={"name": name, "paired": False},
+        )
+        db.commit()
+    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="device_remove_unavailable") from exc
+    return {"device_id": device.id, "removed": True}
+
+
+_MANUAL_LOCK_STATUS_TEXT = {
+    "pending": "đang chờ máy của trẻ nhận lệnh",
+    "received": "máy của trẻ đã nhận lệnh",
+    "applied": "máy của trẻ đã áp dụng",
+    "failed": "máy của trẻ không áp dụng được",
+    "expired": "lệnh đã hết hạn trước khi máy của trẻ kết nối",
+}
+
+
+_NO_GAMES_WARNING = (
+    "Chưa có ứng dụng nào được xếp vào nhóm Trò chơi nên khoá chưa chặn gì."
+)
+
+
+def _has_game_rules(db: Session, child_id: str, cipher: DataCipher) -> bool:
+    """Whether the lock has anything to act on: it only blocks apps classified as games."""
+    value, _ = latest_policy_snapshot(db, child_id, "applications", cipher)
+    return value is not None and any(
+        rule.group_id == "games" for rule in ApplicationPolicy.model_validate(value).rules
+    )
+
+
+def _manual_lock_state(db: Session, child_id: str) -> dict[str, object]:
+    """The parent's latest "Khoá ngay"/"Mở khoá" choice and its delivery state."""
+    latest = latest_manual_lock(db, child_id)
+    if latest is None:
+        return {"locked": False, "status": None, "status_text": None}
+    return {
+        "locked": latest.command_type == "lock",
+        "status": latest.status,
+        "status_text": _MANUAL_LOCK_STATUS_TEXT.get(latest.status, latest.status),
+    }
+
+
+@router.post("/parent/children/{child_id}/manual-lock/{action}")
+def set_manual_lock(
+    child_id: str,
+    action: Literal["lock", "unlock"],
+    request: Request,
+    auth_session: AuthSession = Depends(_require_parent_csrf),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Queue an immediate games lock (or its release) for every paired device of the child.
+
+    The agent applies it like an exhausted quota: games are closed and blocked,
+    study apps, the desktop and the NT6 safety exceptions stay available.
+    """
+    _require_parent_transport(request)
+    _require_same_origin(request)
+    if get_child_for_parent(db, auth_session.parent_id, child_id) is None:
+        raise HTTPException(status_code=404, detail="child_not_found")
+    try:
+        cipher = DataCipher.from_environment()
+        has_games = _has_game_rules(db, child_id, cipher)
+        before = _manual_lock_state(db, child_id)
+        if before["locked"] == (action == "lock") and before["status"] in {"pending", "received", "applied"}:
+            return {**before, "devices": None, "message": (
+                ("Trò chơi đang được khoá." if has_games else _NO_GAMES_WARNING)
+                if action == "lock" else "Trò chơi đang mở theo chính sách."
+            )}
+        devices = [
+            device for device in list_devices_for_parent(db, auth_session.parent_id, child_id=child_id)
+            if device.revoked_at is None
+        ]
+        if not devices:
+            raise HTTPException(status_code=409, detail="no_paired_device")
+        current = datetime.now(timezone.utc)
+        for device in devices:
+            db.add(Command(
+                child_id=child_id,
+                device_id=device.id,
+                command_type=action,
+                payload={},
+                status="pending",
+                created_at=current,
+                expires_at=current + MANUAL_LOCK_COMMAND_TTL,
+            ))
+        record_change(
+            db,
+            cipher=cipher,
+            request=request,
+            parent_id=auth_session.parent_id,
+            action="child.manual_lock",
+            object_type="child",
+            object_id=child_id,
+            before={"locked": bool(before["locked"])},
+            after={"locked": action == "lock", "devices": len(devices)},
+            created_at=current,
+        )
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="manual_lock_unavailable") from exc
+    state = _manual_lock_state(db, child_id)
+    message = (
+        "Đã gửi lệnh khoá trò chơi. Máy của trẻ đóng trò chơi trong vài giây khi đang kết nối; "
+        "ứng dụng học tập và đường cứu hộ vẫn dùng được."
+        if action == "lock"
+        else "Đã gửi lệnh mở khoá. Trò chơi dùng lại được theo hạn mức và lịch tuần."
+    )
+    if action == "lock" and not has_games:
+        message = f"Đã gửi lệnh khoá. {_NO_GAMES_WARNING}"
+    return {**state, "devices": len(devices), "message": message}
+
+
+def _open_reported_domain(
+    db: Session, *, cipher: DataCipher, request: Request, parent_id: str, child_id: str, domain: str,
+) -> None:
+    """Move a wrongly blocked site to the always-allowed list as a new signed, audited policy."""
+    value, version = latest_policy_snapshot(db, child_id, "domains", cipher)
+    current = DomainFilterPolicy.model_validate(value or {})
+    if domain in current.allowed_domains:
+        return
+    updated = DomainFilterPolicy(
+        blocked_domains=[item for item in current.blocked_domains if item != domain],
+        allowed_domains=[*current.allowed_domains, domain],
+    )
+    signing_key, signing_key_id = policy_signing_key_from_environment()
+    policy = save_domain_filter_policy_version(
+        db, parent_id=parent_id, child_id=child_id, domain_policy=updated,
+        data_cipher=cipher, signing_key=signing_key, signing_key_id=signing_key_id,
+    )
+    record_change(
+        db, cipher=cipher, request=request, parent_id=parent_id,
+        action="policy.domains.update", object_type="child_policy", object_id=child_id,
+        before={"value": value, "policy_version": version},
+        after={"value": updated.model_dump(mode="json"), "policy_version": policy.version},
+    )
 
 
 @router.post(
@@ -795,7 +1289,7 @@ def decide_child_request(
     auth_session: AuthSession = Depends(_require_parent_csrf),
     db: Session = Depends(get_db),
 ) -> RequestDecisionResponse:
-    """Record one parent decision; approvals never modify a false-block policy."""
+    """Record one parent decision; approving a false-block report also opens that site."""
     _require_parent_transport(request)
     _require_same_origin(request)
     if get_child_for_parent(db, auth_session.parent_id, child_id) is None:
@@ -853,7 +1347,7 @@ def decide_child_request(
                         else "Phụ huynh chưa duyệt thêm 15 phút."
                     )
                 else:
-                    message = "Phụ huynh đã ghi nhận quyết định xem lại báo chặn nhầm. Chính sách không đổi."
+                    message = "Quyết định này đã được lưu trước đó."
                 return RequestDecisionResponse(
                     decision_id=existing.id,
                     decision=existing.decision,
@@ -877,12 +1371,18 @@ def decide_child_request(
         db.add(review)
         if internal_type == "false_block":
             report.status = decision
-            domain_message = (
-                "Phụ huynh đồng ý xem lại miền. Chính sách chưa thay đổi."
-                if decision == "approved"
-                else "Phụ huynh từ chối xem lại miền. Chính sách chưa thay đổi."
-            )
-            message = domain_message
+            if decision == "approved":
+                domain = cipher.decrypt_text(
+                    EncryptedValue(report.domain_ciphertext, report.domain_nonce, report.domain_key_id),
+                    purpose="false_block_reports.domain",
+                )
+                _open_reported_domain(
+                    db, cipher=cipher, request=request, parent_id=auth_session.parent_id,
+                    child_id=child_id, domain=domain,
+                )
+                message = f"Đã cho phép {domain}. Máy của trẻ mở được trang này khi nhận cài đặt mới."
+            else:
+                message = "Đã từ chối. Trang web vẫn bị chặn."
         elif decision == "approved":
             command = Command(
                 child_id=child_id,
@@ -914,7 +1414,7 @@ def decide_child_request(
     except HTTPException:
         db.rollback()
         raise
-    except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
+    except (RuntimeError, ValueError, CiphertextIntegrityError, InvalidPolicyPayload) as exc:
         db.rollback()
         raise HTTPException(status_code=503, detail="request_decision_unavailable") from exc
     except IntegrityError as exc:

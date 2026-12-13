@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from ipaddress import ip_address
 from pathlib import Path
 
@@ -16,17 +16,21 @@ from app.models import AuthSession
 from app.repositories import get_child_for_parent
 from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import SESSION_COOKIE_NAME, get_active_session
+from app.services.parent_overview import latest_policy_figures
 from app.services.usage_reports import (
     build_block_request_report,
     build_top_apps_report,
     build_top_domains_report,
     build_usage_report,
+    daily_columns,
     REPORT_TZ,
 )
+from app.deployment import install_template_globals
 
 
 router = APIRouter(tags=["parent usage reports"])
 _templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+install_template_globals(_templates)
 
 
 def build_child_report_context(db: Session, child_id: str, child_name: str, cipher: DataCipher) -> dict[str, object]:
@@ -122,6 +126,11 @@ def get_child_usage_report(
         )
 
         report = build_usage_report(db, child_id)
+        limits = {
+            str(item["date"]): latest_policy_figures(db, cipher, child_id, date.fromisoformat(str(item["date"])))["limit_seconds"]
+            for item in report["daily"]
+        }
+        columns = daily_columns(report["daily"], limits)
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="usage_report_unavailable") from exc
 
@@ -132,6 +141,8 @@ def get_child_usage_report(
             "child_id": child_id,
             "child_name": child_name,
             "daily": report["daily"],
+            "daily_columns": columns,
+            "has_limits": any(value for value in limits.values()),
             "weekly": report["weekly"],
             "daily_total": report["daily_total"],
             "weekly_total": report["weekly_total"],
@@ -310,6 +321,7 @@ def get_child_block_request_report(
             "blocked_domain_count": report["blocked_domain_count"],
             "blocked_total": report["blocked_total"],
             "blocks": report["blocks"],
+            "time_events": report["time_events"],
             "requests": report["requests"],
             "has_blocks": report["has_blocks"],
             "has_requests": report["has_requests"],

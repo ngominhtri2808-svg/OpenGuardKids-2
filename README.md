@@ -1,13 +1,51 @@
 ﻿# OpenGuard Kids — bản học cá nhân
 
-Bản thử nghiệm để học kiến trúc; chưa phải sản phẩm dùng để quản lý thiết bị thật. Có API, service Windows, giao diện khay và kho cục bộ minh họa; chưa giám sát hoạt động máy tính hay thực thi chính sách.
+Bản lab có backend FastAPI, dashboard phụ huynh và Windows Service dùng chung dữ liệu với tray. Xem [PROGRESS.md](PROGRESS.md) để biết kết quả kiểm thử và các bước nghiệm thu đang mở.
+
+> **Trạng thái ngày 12/12/2026:** 83/84 TASK Done; chỉ còn TASK-084 (một người khác chạy cài sạch theo [hướng dẫn bàn giao](evidence/TASK-084-handoff.md)). Windows Service + Tray thực thi quota, lịch, khóa ứng dụng theo policy, lọc DNS/SafeSearch và thưởng giờ trên VM Windows 11, kể cả khi mất kết nối máy chủ. Bộ cài sạch: `dist/OpenGuardKids-Agent-Lab-Setup.exe` (SHA-256 ghi trong `evidence/TASK-084-independent-run.md`). Hồi quy mã cuối: 80 PASS, 0 FAIL, 2 NOT RUN (`031_service_store`, `032_http_csrf`) trong 82 bài. Các mục theo TASK bên dưới là nhật ký phát triển; câu “còn In Progress/chưa nối” trong đó phản ánh thời điểm viết — trạng thái hiện hành nằm ở [Checklist](Checklist_OpenGuard_Kids.md) và [PROGRESS.md](PROGRESS.md).
 
 Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài liệu nguồn yêu cầu thêm Windows 10 x64, nhưng chủ dự án đã loại hệ điều hành đó khỏi cổng hoàn thành bản cá nhân ngày 08/12/2026. Dự án chưa có bằng chứng tương thích Windows 10.
+
+> **Giao diện (13/12/2026):** màu, cỡ chữ, khoảng cách và chế độ tối nằm ở `static/css/tokens.css`; thành phần chung và bố cục phụ huynh ở `static/css/parent.css`; trang trẻ em ở `static/css/child.css`. Template không có khối `<style>` riêng. Macro biểu tượng và trạng thái trống ở `templates/_ui.html`, biểu tượng ở `static/icons.svg`. Xem thử bằng bản demo `app.dashboard_demo` (`/parent-preview`, `/login-preview`, `/register-preview`, `/quota-preview`…). Khi sửa CSS/JS, tăng tham số `?v=` trong link để trình duyệt tải bản mới. Báo cáo đầy đủ: `UI_UX_REDESIGN_REPORT.md`.
+>
+> **Môi trường và chữ "lab":** đặt biến `OGK_ENVIRONMENT=production` cho backend để ẩn nhãn "Môi trường lab" và các ghi chú lab ở trang đăng ký. Không đặt, hoặc đặt giá trị khác, thì giữ chữ lab (mặc định an toàn vì sản phẩm mới nghiệm thu trong lab). Trang Jinja dùng `{% if ogk_is_lab() %}`; trang trả nguyên tệp dùng `<!--ogk:lab-->…<!--ogk:else-->…<!--/ogk:lab-->` (xem `app/deployment.py`).
+>
+> **Thông báo yêu cầu mới (tuỳ chọn):** nút "Báo khi có yêu cầu mới" trong menu trái. Chỉ bật khi phụ huynh bấm và trình duyệt cho phép; khi trang phụ huynh đang mở, `static/js/notify.js` hỏi `/parent/pending-summary` mỗi phút. API chỉ trả số đếm, không có tên con hay trang web, và không gia hạn phiên đăng nhập.
+>
+> **Điều hướng phụ huynh:** mọi trang phụ huynh kế thừa `templates/_parent_base.html` (đặt `nav_active`; trang của một trẻ cần `child_id`, `child_name`), gồm menu trái `_parent_sidebar.html` và thanh dưới trên điện thoại `_parent_tabbar.html`. `parent_login.html`, `parent_register.html` và `parent_totp.html` được trả nguyên tệp, không qua Jinja: khi sửa menu chung phải chép lại vào `parent_totp.html`, `scripts/verify_parent_navigation.py` sẽ báo nếu lệch. `static/js/ui.js` lo chế độ tối (`ogk-theme`), gọi API kèm CSRF, hộp xác nhận và thông báo nổi; `shell.js` lo menu, thu gọn (`ogk-nav`), đổi trẻ và đăng xuất.
+
+## Sơ đồ thư mục
+
+| Thư mục hoặc file | Nội dung |
+| --- | --- |
+| `tai-lieu-goc/` | Đề bài, phạm vi, quy tắc an toàn, checklist bản Word, danh mục phân loại 240 mục |
+| `Checklist_OpenGuard_Kids.md`, `PROGRESS.md` | Checklist 84 TASK và tiến độ |
+| `PRIVACY.md`, `LAB_WINDOWS_VM.md` | Quyền riêng tư và hướng dẫn máy ảo |
+| `decisions/`, `evidence/` | Quyết định thiết kế và biên bản kiểm thử, tên file theo số TASK |
+| `app/`, `templates/`, `static/`, `catalogs/` | Mã nguồn, giao diện và danh mục |
+| `scripts/` | Script chạy, đóng gói, cài đặt và kiểm thử; xem `scripts/README.md` |
+| `dist/` | Bộ cài đã đóng gói |
+| `data/`, `.local-certs/`, `.venv/` | Dữ liệu, khoá và môi trường Python của máy này; không chia sẻ |
 
 ## Yêu cầu
 
 - CPython 3.11 trở lên trên Windows (bản cài từ python.org hoặc Microsoft Store). Tránh Python MSYS2/MinGW cho virtualenv này vì một số phụ thuộc cần wheel ABI Windows chuẩn.
-- Chỉ chạy trên máy do bạn kiểm soát; agent hiện chỉ hiển thị trạng thái/timer demo, nhận heartbeat cục bộ và lưu dữ liệu thử.
+- Chạy agent trong VM Hyper-V được cấp phép, dưới tài khoản Windows chuẩn đã chỉ định.
+
+## Cài và chạy bản tích hợp trong lab
+
+1. Trên máy chủ lab, cài phụ thuộc bằng lệnh trong mục dưới. Nạp khóa dữ liệu, khóa thiết bị và khóa ký chính sách bằng các script `scripts/initialize_parent_lab_secret.ps1`, `scripts/initialize_device_token_key.ps1` và `scripts/initialize_policy_signing_key.ps1`. Giữ cùng bộ khóa giữa các lần mở cơ sở dữ liệu đó. Tạo chứng chỉ HTTPS cho IP lab theo TASK-017/078. Khởi động backend với `scripts/start_lab_backend.ps1 -Certificate <PEM> -PrivateKey <KEY> -ListenAddress <IP-lab>`. Dùng cơ sở dữ liệu thử riêng qua `-DatabasePath` khi chạy nghiệm thu.
+2. Mở `/auth/register` qua HTTPS và tạo tài khoản thử, ví dụ `parent.lab@example.test`, với mật khẩu riêng từ 10 ký tự do người thử chọn. Đăng nhập, tạo hồ sơ trẻ tổng hợp, lưu quota hoặc lịch, xác nhận đồng ý ghép đôi và tạo mã mới. Xuất khóa công khai bằng `scripts/export_policy_trust.py`, lấy SHA-256 chứng chỉ bằng `scripts/certificate_pin.py`, rồi chuyển khóa công khai và CA/chứng chỉ lab sang VM.
+   Từ 13/12/2026, phụ huynh không cần chuyển file bằng tay: ở thẻ của trẻ bấm **Cài lên máy của …** (`/parent/children/<id>/install`) để xem từng bước, mã chứng chỉ và tạo mã ghép. Trên máy của trẻ mở `/install`, không cần đăng nhập, để tải `OpenGuardKids-Setup.zip` gồm bộ cài, `policy-trust.json` và `server-cert.pem`. Máy chủ lấy bộ cài từ `dist/`. Trang chỉ hoạt động khi backend chạy qua `scripts/run_https.py`. Bộ cài vẫn chỉ chạy trong VM Hyper-V. Kiểm bằng `scripts/verify_install_guide.py`.
+3. Trong VM có checkpoint và CPython x64 + Tkinter đã cài cho mọi người dùng trong `Program Files`, đặt `policy-trust.json` và `server-cert.pem` cạnh `dist/OpenGuardKids-Agent-Lab-Setup.exe` rồi chạy EXE từ PowerShell Administrator. Bộ cài hỏi bằng tiếng Việt, tự tìm Python và hai file đó, hiện mã chứng chỉ để đối chiếu, kiểm tra kết nối máy chủ và cho nhập lại khi sai. EXE là bộ cài lab chưa ký số. Phương án ZIP chạy `scripts/install_agent.ps1` với `-ChildAccount`, `-ServerOrigin`, `-CertificatePin`, `-PolicyTrustFile` và `-PythonExecutable`. Dùng `-ServerCaFile` khi CA lab chưa có trong kho tin cậy. Nhập mã ghép tại prompt. Để tạo lại EXE và ZIP, chạy `python scripts/build_agent_package.py --exe` trên Windows x64.
+4. Trong phiên Windows chuẩn đã chọn, mở tray bằng `& "$env:ProgramFiles\OpenGuardKids\.venv\Scripts\pythonw.exe" "$env:ProgramFiles\OpenGuardKids\app\tray_agent.py"`. Từ PowerShell Administrator của VM, chạy `Start-Service OpenGuardKidsLearningService`. Xác nhận icon và số phiên bản chính sách trên service. Có thể đăng ký tray khi đăng nhập bằng `--enable-startup` trong đúng tài khoản chuẩn. Từ bản 12/12/2026, bộ cài đặt service tự khởi động cùng Windows và tạo tác vụ `OpenGuard Kids Tray` mở tray khi tài khoản trẻ đăng nhập, nên không cần chạy lại hai lệnh này sau khi khởi động lại máy. Trước khi trẻ đăng nhập, service chỉ chờ, không tính giờ hay chặn. Khi trẻ đã đăng nhập mà không có tray, service vẫn tự dừng (90 giây lúc đầu, 30 giây khi mất tray). Phụ huynh có thể đặt **mã thoát** 4–8 chữ số ở thẻ của trẻ trên dashboard; khi đó "Tắt OpenGuard" trên tray phải có mã, kể cả khi mất mạng. Sai 5 lần thì phải chờ 5 phút. Quên mã thì đặt mã mới trên dashboard. Để bật proxy DNS cho máy đã ghép đôi, chạy `python -m app.windows_service set-dns-upstream <IPv4>` (hoặc `off`) bằng Administrator rồi khởi động lại service.
+5. Khi muốn gỡ service, chạy `& "$env:ProgramFiles\OpenGuardKids\uninstall_agent.ps1"` từ PowerShell Administrator trong VM. Chạy tray với `--disable-startup` ở tài khoản đã đăng ký nếu cần gỡ tự khởi động. Dữ liệu phục vụ nghiệm thu được giữ sau gỡ service. Để thử xóa theo yêu cầu, dùng hồ sơ tổng hợp riêng và thực hiện từ dashboard khi agent còn kết nối được.
+
+Proxy DNS UDP/TCP trên `127.0.0.1:53` tự bật sau khi cài. Khi trẻ đăng nhập và biểu tượng khay hoạt động, service chuyển DNS IPv4 của Windows sang proxy và dùng DNS của mạng hiện tại làm upstream. Service trả DNS cũ khi trẻ đăng xuất, khi dừng và khi gỡ. Quản trị viên tắt bằng `python -m app.windows_service set-dns-upstream off`. Script `lab_dns.ps1` sao lưu, đổi và khôi phục cấu hình, chỉ chạy trong VM lab. DNS IPv6 và DNS mã hóa của trình duyệt chưa được lọc. App Controller xét mọi ứng dụng chạy dưới tài khoản trẻ đã chọn, khớp theo SHA-256 hoặc theo tên file khi luật không có SHA-256. Thành phần giao diện Windows và chính agent không bao giờ bị đóng. Lọc theo nhóm 6–11 tuổi, ngân sách nhóm và trang luôn mở được mô tả trong [biên bản bổ sung](evidence/assignment-gaps-20261212.md); các phần này có trong mã nhưng chưa có trong bộ cài hiện tại. Xem thêm [runbook VM](LAB_WINDOWS_VM.md).
+
+Tray hiện hiển thị hạn mức, ân hạn và trạng thái kết nối, đồng thời gửi yêu cầu thêm giờ và báo chặn nhầm qua service. Theo quyết định đã duyệt ở TASK-077, bản này khóa ứng dụng theo policy thay vì khóa toàn phiên Windows. Phụ huynh có thể bấm **Khoá ngay** trên thẻ hồ sơ trẻ ở `/parent/dashboard` để đóng và chặn nhóm Trò chơi ngay (ứng dụng học tập và đường cứu hộ vẫn dùng được), bấm **Mở khoá** để trả về hạn mức/lịch; kiểm tra bằng `scripts/verify_manual_lock.py`. Phần còn lại của README ghi các phép thử thành phần từ những mốc trước.
+
+Sau khi hết ân hạn hoặc ngoài ô lịch cho phép, service áp hạn mức với ứng dụng được phụ huynh xếp nhóm trò chơi và với các nhóm đặt “Theo hạn mức và lịch”. Khi phụ huynh duyệt thêm 15 phút, agent tính lại hạn mức trên cùng bộ đếm ngày. Thời lượng có tiêu điểm của mọi ứng dụng trong tài khoản trẻ đi vào biểu đồ ngày/tuần và báo cáo ứng dụng sau khi đồng bộ. Có thể chạy `scripts/verify_task077_managed.py` để mô phỏng D1 và `scripts/verify_task078_loopback.py` để chạy ma trận tích hợp trên HTTPS/WSS loopback dùng dữ liệu tạm.
 
 ## Cài đặt trên Windows PowerShell
 
@@ -29,9 +67,11 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Mở `http://127.0.0.1:8000/health` để xem trạng thái API, hoặc `http://127.0.0.1:8000/docs` để xem tài liệu tương tác tự tạo bởi FastAPI. Máy chủ chỉ lắng nghe trên máy cục bộ.
 
-## Đăng nhập phụ huynh cục bộ (lab)
+## Đăng ký và đăng nhập phụ huynh cục bộ (lab)
 
-Route đăng nhập dùng Argon2id, khóa tài khoản sau 5 lần sai trong 15 phút, phiên server-side 12 giờ, cookie HttpOnly/SameSite=Lax, token CSRF và giới hạn IP của `/auth`. Cờ Secure được bật trên HTTPS; chỉ tắt ở HTTP loopback để thử cục bộ. HTTP từ peer ngoài loopback bị từ chối. Không có đăng ký công khai. Trước khi tạo tài khoản đầu tiên, mở PowerShell thường tại thư mục dự án và nạp khóa dữ liệu (lệnh giữ khóa bền ở biến môi trường User, không in khóa):
+Route đăng nhập dùng Argon2id, khóa tài khoản sau 5 lần sai trong 15 phút, phiên server-side 12 giờ, cookie HttpOnly/SameSite=Lax, token CSRF và giới hạn IP của `/auth`. Đã có đăng ký phụ huynh tại `/auth/register`; email được mã hóa, mật khẩu băm Argon2id, đăng ký có CSRF và giới hạn 5 lần/phút theo IP. Đăng ký không tự đăng nhập; sau khi tạo tài khoản, vào `/auth/login`. Tên/email không được in ra log bởi luồng đăng ký.
+
+Đây là bản lab: email chưa được xác minh và chưa có khôi phục mật khẩu qua email. Nếu quên mật khẩu, quản trị viên lab đặt lại bằng công cụ cục bộ. Chỉ sử dụng qua HTTPS; HTTP chỉ được chấp nhận trên loopback. HTTP từ thiết bị khác bị từ chối. Trước khi đăng ký tài khoản đầu tiên, mở PowerShell thường tại thư mục dự án và nạp khóa dữ liệu (lệnh giữ khóa bền ở biến môi trường User, không in khóa):
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "G:\open\scripts\initialize_parent_lab_secret.ps1"
@@ -39,7 +79,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "G:\open\scripts\initial
 
 Sau khi lệnh báo hoàn tất, mở một cửa sổ PowerShell thường mới để nạp biến môi trường User vừa tạo; không cần Administrator.
 
-Tạo một tài khoản lab bằng email và mật khẩu nhập kín (tối thiểu 10 ký tự):
+Mở `http://127.0.0.1:8000/auth/register` trên chính máy đang chạy API, tạo tài khoản rồi đăng nhập tại `http://127.0.0.1:8000/auth/login`. Trong dashboard `/parent/dashboard`, chọn **Thêm hồ sơ trẻ**, nhập tên hiển thị và tạo. Tên được mã hóa trước khi lưu, hồ sơ thuộc tài khoản đang đăng nhập và hành động được ghi trong audit log. Tạo xong, dashboard tự tải lại; sau đó có thể tạo mã ghép thiết bị lab cho hồ sơ đó.
+
+Quản trị viên có thể tạo tài khoản hoặc đặt lại mật khẩu bằng CLI nếu cần (mật khẩu nhập kín, tối thiểu 10 ký tự):
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.parent_account_admin
@@ -243,7 +285,7 @@ Script tạo hai gia đình giả và thử các truy vấn child/device/policy/
 
 ## Windows Service cho TASK-025
 
-Service hiện chỉ là skeleton minh bạch: hiển thị trong Services/Event Log, không giám sát hay áp chính sách. Phần theo dõi vòng đời chỉ dùng thư viện chuẩn Python, tránh extension native trong tiến trình LocalSystem. Trên máy lab do bạn kiểm soát, mở PowerShell **Run as Administrator** để cài (LocalSystem, Manual startup):
+Service hiển thị trong Services/Event Log. Ở TASK-025 nó chỉ là khung; bản tích hợp hiện nay tính giờ, chặn theo chính sách và ghi sự kiện tối thiểu nêu trong `PRIVACY.md`. Phần theo dõi vòng đời chỉ dùng thư viện chuẩn Python, tránh extension native trong tiến trình LocalSystem. Trên máy lab do bạn kiểm soát, mở PowerShell **Run as Administrator** để cài (LocalSystem, Automatic startup):
 
 Trước khi cài LocalSystem, kiểm tra `Get-Content .\.venv\pyvenv.cfg`: Python base phải nằm ở vị trí LocalSystem đọc được và `python314.dll` phải có trong system `PATH`. Python cài riêng dưới `%LOCALAPPDATA%` thường không đọc được bởi LocalSystem; nếu ACL máy bạn cấp quyền đọc cho SYSTEM thì vẫn có thể dùng. Trên máy hiện tại, thư mục Python314 có `SYSTEM: Full Control` và `where.exe python314.dll` tìm thấy DLL.
 
@@ -251,7 +293,7 @@ Trước khi cài LocalSystem, kiểm tra `Get-Content .\.venv\pyvenv.cfg`: Pyth
 .\.venv\Scripts\python.exe -m app.windows_service install
 ```
 
-Nếu service đã được cài nhưng đang dùng runtime host cũ, cập nhật binary/recovery (không đổi LocalSystem hay Manual), rồi chạy từng lệnh sau trong cùng cửa sổ Administrator:
+Nếu service đã được cài nhưng đang dùng runtime host cũ, cập nhật binary/recovery (giữ LocalSystem, chuyển startup sang Automatic), rồi chạy từng lệnh sau trong cùng cửa sổ Administrator:
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.windows_service stop
@@ -276,7 +318,7 @@ SCM restart tối đa ba lần (1, 5, 15 phút), sau đó dừng. Các mốc res
 .\.venv\Scripts\python.exe .\scripts\verify_task025_service_definition.py
 ```
 
-## Những gì có trong bước đầu
+## Những gì có trong bước đầu (lịch sử, không phải hiện trạng)
 
 - `GET /health`: xác nhận tiến trình API đang phản hồi.
 - Service/tray cục bộ và SQLite demo ở TASK-025–031 chỉ cung cấp presence/status, không giám sát hoạt động và không thực thi chính sách.
@@ -333,7 +375,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe -m app.tray_agent --enable-startup
 ```
 
-Kết quả mong đợi: `Tray startup registered for the current user.`. Nếu tray TASK-026 đang chạy, chọn `Thoát agent` trong menu biểu tượng để tránh hai phiên. Đăng xuất tài khoản Windows rồi đăng nhập lại. Xác nhận biểu tượng xuất hiện và thông báo nêu rõ agent đã khởi động. Đây là kiểm tra trực tiếp trên desktop; không cần Administrator, service hay provision TASK-030/031.
+Kết quả mong đợi: `Tray startup registered for the current user.`. Nếu tray TASK-026 đang chạy, chọn `Tắt OpenGuard` trong menu biểu tượng để tránh hai phiên. Đăng xuất tài khoản Windows rồi đăng nhập lại. Xác nhận biểu tượng xuất hiện và thông báo nêu rõ agent đã khởi động. Đây là kiểm tra trực tiếp trên desktop; không cần Administrator, service hay provision TASK-030/031.
 
 Nếu cần gỡ tự khởi động, chạy `.\.venv\Scripts\python.exe -m app.tray_agent --disable-startup` trong PowerShell thường của cùng tài khoản. Nếu không thấy thông báo, kiểm tra Notification Center và cài đặt thông báo/Do not disturb của Windows; ghi lại trường hợp không hiện để xử lý trước khi nghiệm thu.
 
@@ -400,7 +442,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "G:\open\scripts\verify_
 Sau khi service đã được khởi động lại trong PowerShell Administrator, chạy dưới OpenGuardLab để xác nhận service đọc policy đã lưu trong ProgramData:
 
 ```powershell
-.\.venv\Scripts\python.exe .\scripts\verify_task031_service_store.py
+.\.venv\Scripts\python.exe .\scripts\verify_task031_service_store.py --expected-revision <phiên-bản-policy>
 ```
 
 Verifier SQLite/WAL dùng thư mục tạm, không cài service và không thay ACL. Verifier ACL chỉ thử mở database để ghi rồi đóng, không sửa dữ liệu và không thay ACL. Hành vi watchdog của SCM khi tray vắng thuộc bước tích hợp TASK-029.
@@ -599,7 +641,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe .\scripts\verify_task045_usage_counter.py --live-hour
 ```
 
-Làm theo các mốc script: phút 0–15 dùng máy; phút 15–20 khóa máy; phút 20–30 mở khóa rồi để yên; phút 30–60 dùng máy. Mục tiêu khoảng 3000 giây active trong 3600 giây, sai số không quá 30 giây. Chưa cần quyền Administrator. Chưa nối counter vào Windows Service/khóa thực; TASK-045 vẫn In Progress tới khi có kết quả bài lab một giờ. Biên bản: `evidence/TASK-045-real-time-counter-verification.md`.
+Làm theo các mốc script: phút 0–15 dùng máy; phút 15–20 khóa máy; phút 20–30 mở khóa rồi để yên; phút 30–60 dùng máy. Mục tiêu khoảng 3000 giây active trong 3600 giây, sai số không quá 30 giây. Chưa cần quyền Administrator. Chưa nối counter vào Windows Service/khóa thực; (Cập nhật: TASK-045 Done — bài đo 60 phút trên VM sai số ≤30 giây.) Biên bản: `evidence/TASK-045-real-time-counter-verification.md`.
 
 ## TASK-046 — Cảnh báo thời gian
 
@@ -621,7 +663,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe -m app.tray_agent --demo-time-warnings
 ```
 
-Demo chỉ trình diễn giao diện 10/5/1 phút; countdown thật chưa nối với usage counter.
+Demo chỉ trình diễn giao diện 10/5/1 phút. (Cập nhật 11/12/2026: Tray managed hiển thị thời gian còn lại và ân hạn từ bộ đếm của service; xem TASK-046/047.)
 
 ## TASK-047 — Ân hạn lưu bài
 
@@ -634,7 +676,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe .\scripts\verify_task047_save_grace.py
 ```
 
-Verifier mô phỏng đủ 60 giây, kiểm tra mốc khóa, SQLite reopen và ngoại lệ; không chờ thật hay khóa Windows. Verifier logic PASS ngày 2026-12-05, nhưng TASK-047 vẫn In Progress vì chưa đo 60 giây thật/quan sát khóa. Chưa nối vào UsageCounter/Windows lock; kịch bản demo D1 được nhắc trong checklist chưa có trong workspace. Biên bản: `evidence/TASK-047-save-grace-verification.md`.
+Verifier mô phỏng đủ 60 giây, kiểm tra mốc khóa, SQLite reopen và ngoại lệ; không chờ thật hay khóa Windows. Verifier logic PASS ngày 2026-12-05, nhưng (Cập nhật: TASK-047 Done — ân hạn lưu bài và khóa ứng dụng quan sát trên VM ngày 11/12/2026.) Chưa nối vào UsageCounter/Windows lock; kịch bản demo D1 được nhắc trong checklist chưa có trong workspace. Biên bản: `evidence/TASK-047-save-grace-verification.md`.
 
 Muốn quan sát countdown và trạng thái khóa demo trên giao diện trong khoảng 70 giây:
 
@@ -747,7 +789,7 @@ Set-Location G:\open
 .\.venv\Scripts\python.exe -m app.safe_search_dns --upstream-ip 1.1.1.1 --port 15353 --debug
 ```
 
-Trong cửa sổ PowerShell thứ hai chạy `nslookup`, rồi nhập `server 127.0.0.1`, `set port=15353`, `set type=CNAME` và truy vấn `www.google.com.`, `www.bing.com.`, `www.youtube.com.` (có dấu chấm cuối để tránh Windows tự nối hậu tố mạng như `.lan`). Tham số `--debug` in query/đích CNAME ở cửa sổ proxy. Dùng cổng 15353 để tránh chia sẻ cổng với wildcard listeners trên cổng mDNS 5353. Hướng dẫn đầy đủ ở `evidence/TASK-054-safe-search-verification.md`. Chưa kiểm tra trên trình duyệt vì proxy demo không được Windows resolver sử dụng tự động; chưa nối DNS adapter/service. TASK-054 còn In Progress. Quyết định và nguồn chính thức: `decisions/TASK-054-safe-search.md`.
+Trong cửa sổ PowerShell thứ hai chạy `nslookup`, rồi nhập `server 127.0.0.1`, `set port=15353`, `set type=CNAME` và truy vấn `www.google.com.`, `www.bing.com.`, `www.youtube.com.` (có dấu chấm cuối để tránh Windows tự nối hậu tố mạng như `.lan`). Tham số `--debug` in query/đích CNAME ở cửa sổ proxy. Dùng cổng 15353 để tránh chia sẻ cổng với wildcard listeners trên cổng mDNS 5353. Hướng dẫn đầy đủ ở `evidence/TASK-054-safe-search-verification.md`. Chưa kiểm tra trên trình duyệt vì proxy demo không được Windows resolver sử dụng tự động; chưa nối DNS adapter/service. (Cập nhật: TASK-054 Done ngày 11/12/2026 — proxy của service trả CNAME strict kèm địa chỉ; Edge trong VM xác nhận Google/Bing/YouTube ở chế độ an toàn.) Quyết định và nguồn chính thức: `decisions/TASK-054-safe-search.md`.
 
 ## TASK-055 — Giải thích mọi lần chặn
 
@@ -902,7 +944,7 @@ $env:OPENGUARD_LAB_AGENT_API_URL = 'http://127.0.0.1:8000'
 
 Nhập pairing code ẩn. Trong cửa sổ agent bấm **Xin thêm 15 phút**; khi thông báo `blocked-demo.example` xuất hiện, mở cửa sổ agent và bấm **Báo chặn nhầm website này**. Để thử đủ bốn quyết định: gửi thêm một yêu cầu xin giờ bằng nút tương ứng; ở portal duyệt một yêu cầu giờ và từ chối yêu cầu còn lại. Với báo chặn nhầm, dùng hai lần ghép thiết bị riêng (mỗi lần lấy pairing code mới) để tạo hai báo cáo; duyệt một và từ chối báo cáo kia. Có thể đóng tray đầu tiên sau khi đã nhận phản hồi trước khi ghép lần hai.
 
-Trong portal, **Yêu cầu thêm giờ** và **Báo chặn nhầm** đều hiện trạng thái sau khi lưu. Tray lab đang mở sẽ poll phản hồi và hiện notification/label; thiết bị ACK sau khi Windows nhận notification. Tray làm mới access/refresh token trong bộ nhớ mỗi 10 phút để duy trì nhận phản hồi trong phiên chạy dài. Duyệt xin giờ xếp command `add_time_15m` cho thiết bị trong một giờ; đây là hàng đợi lệnh, chưa chứng minh bộ đếm/quota Windows đã áp dụng lệnh. Duyệt báo chặn nhầm chỉ xác nhận sẽ xem lại, không sửa allow-list hay policy. Chủ dự án xác nhận đủ bốn phản hồi trên tray và trạng thái còn sau tải lại portal; TASK-063 Done theo phạm vi này. Chi tiết: `decisions/TASK-063-request-review.md`, `evidence/TASK-063-request-review.md`.
+Trong portal, **Yêu cầu thêm giờ** và **Báo chặn nhầm** đều hiện trạng thái sau khi lưu. Tray lab đang mở sẽ poll phản hồi và hiện notification/label; thiết bị ACK sau khi Windows nhận notification. Tray làm mới access/refresh token trong bộ nhớ mỗi 10 phút để duy trì nhận phản hồi trong phiên chạy dài. Duyệt xin giờ xếp command `add_time_15m` cho thiết bị trong một giờ; đây là hàng đợi lệnh, chưa chứng minh bộ đếm/quota Windows đã áp dụng lệnh. Từ 12/12/2026 (chủ dự án yêu cầu), duyệt báo chặn nhầm đưa trang vào danh sách luôn cho phép bằng một phiên bản chính sách ký mới; trước đó chỉ ghi nhận sẽ xem lại. Chủ dự án xác nhận đủ bốn phản hồi trên tray và trạng thái còn sau tải lại portal; TASK-063 Done theo phạm vi này. Chi tiết: `decisions/TASK-063-request-review.md`, `evidence/TASK-063-request-review.md`.
 
 ## TASK-064 — Thống kê thời lượng
 
@@ -1017,11 +1059,11 @@ TASK-074/075 có năm fixture `doh-endpoint-01.example` đến `doh-endpoint-05.
 
 ## TASK-077 — Nghiệm thu thời gian D1
 
-Đã gom bằng chứng TASK-043–048 vào ma trận tổng hợp và lập runbook đề xuất. TASK-077 còn In Progress: live-hour 60 phút của TASK-045 và lab clock rollback TASK-048 chưa hoàn thành; nội dung kịch bản D1 gốc cũng chưa có trong workspace. TASK-047 chỉ có logic/UI demo, không khóa Windows thật. Xem `decisions/TASK-077-time-demo-acceptance.md` và `evidence/TASK-077-time-demo-acceptance.md`.
+Đã gom bằng chứng TASK-043–048 vào ma trận tổng hợp và lập runbook đề xuất. (Ghi chú cũ, đã được thay thế: TASK-077 Done ngày 11/12/2026 — đo 60 phút trên VM sai số ≤30 giây, khóa ứng dụng theo policy thay cho khóa toàn phiên Windows theo quyết định đã duyệt.) Xem `decisions/TASK-077-time-demo-acceptance.md` và `evidence/TASK-077-time-demo-acceptance.md`.
 
 ## TASK-078 — Nghiệm thu luồng tích hợp
 
-Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Bản cá nhân được chủ dự án giới hạn nghiệm thu trên Windows 11 x64 ngày 08/12/2026; dự án hiện không tuyên bố tương thích Windows 10. TASK-078 còn In Progress vì thực thi luật offline và các lượt tổng hợp còn thiếu bằng chứng. VM Windows 11 đã ghép qua HTTPS, nhận policy và giữ cache khi ngắt mạng; sau khi nối lại đã nhận policy mới trong 15,26 giây. Lab agent có WebSocket command consumer; `add_time_15m` đã nhận và ACK `applied`, grant chỉ ghi quota cache lab, chưa nối tray timer/Windows enforcement. Chưa đo mốc lệnh dưới 5 giây. Uploader SQLite outbox nay được nối vào lab agent: retry dùng khóa idempotency ổn định theo lô và chỉ xóa event sau ACK đầy đủ. `scripts/queue_task078_outbox_probe.py` xếp một event tổng hợp 0 giây, `scripts/inspect_task078_outbox.py` đọc số hàng chờ để xác minh `1 → 0`; lượt VM xác minh chưa chạy. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
+Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Bản cá nhân được chủ dự án giới hạn nghiệm thu trên Windows 11 x64 ngày 08/12/2026; dự án hiện không tuyên bố tương thích Windows 10. (Cập nhật: TASK-078 Done ngày 12/12/2026 — đủ INT-01…07 trên VM, gồm thực thi offline và xóa dữ liệu.) VM Windows 11 đã ghép qua HTTPS, nhận policy và giữ cache khi ngắt mạng; sau khi nối lại đã nhận policy mới trong 15,26 giây. Lab agent có WebSocket command consumer; `add_time_15m` đã nhận và ACK `applied`, grant chỉ ghi quota cache lab, chưa nối tray timer/Windows enforcement. Chưa đo mốc lệnh dưới 5 giây. Uploader SQLite outbox nay được nối vào lab agent: retry dùng khóa idempotency ổn định theo lô và chỉ xóa event sau ACK đầy đủ. `scripts/queue_task078_outbox_probe.py` xếp một event tổng hợp 0 giây, `scripts/inspect_task078_outbox.py` đọc số hàng chờ để xác minh `1 → 0`; lượt VM xác minh chưa chạy. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
 
 ## TASK-079 — Nghiệm thu bảo mật
 
@@ -1029,11 +1071,11 @@ TASK-079 Done ngày 2026-12-06: bộ tổng hợp đạt 16/16 PASS trên Window
 
 ## TASK-080 — Ngân sách nhóm ứng dụng
 
-Đã thêm hai nhóm cố định cho luật ứng dụng: Học tập (mặc định không giới hạn) và Trò chơi (mặc định 45 phút/ngày), dropdown gán nhóm trên portal, cùng SQLite counters độc lập theo ngày. Chỉ app rule được allow và gán nhóm được cộng; app blocked/unknown không được tính. Verifier TASK-080, retention TASK-071 và deletion TASK-072 PASS ngày 2026-12-06 trên database tạm. TASK-049 Done sau bài lab Notepad thật. TASK-080 còn In Progress: portal reload chưa xác nhận; phụ thuộc TASK-045/077 còn chờ phép đo một giờ. Không có Windows process enforcement. Xem `decisions/TASK-080-application-group-budgets.md` và `evidence/TASK-080-application-group-budgets.md`.
+Đã thêm hai nhóm cố định cho luật ứng dụng: Học tập (mặc định không giới hạn) và Trò chơi (mặc định 45 phút/ngày), dropdown gán nhóm trên portal, cùng SQLite counters độc lập theo ngày. Chỉ app rule được allow và gán nhóm được cộng; app blocked/unknown không được tính. Verifier TASK-080, retention TASK-071 và deletion TASK-072 PASS ngày 2026-12-06 trên database tạm. TASK-049 Done sau bài lab Notepad thật. (Cập nhật: TASK-080 Done ngày 11/12/2026; service khóa ứng dụng nhóm Trò chơi trên VM qua TASK-050.) Xem `decisions/TASK-080-application-group-budgets.md` và `evidence/TASK-080-application-group-budgets.md`.
 
 ## TASK-081 — Nhiệm vụ và thưởng giờ
 
-Phụ huynh có trang **Nhiệm vụ và thưởng giờ** từ dashboard để giao nhiệm vụ thử (1–120 phút), xem trạng thái và duyệt/từ chối khi trẻ báo hoàn thành. Agent lab có thể báo hoàn thành qua `--submit-task TASK_ID` sau khi ghép đôi hoặc dùng credential lab đã cấp; agent đọc quyết định duyệt và ghi grant một lần vào SQLite local. Quota logic cộng đúng số phút thưởng; chưa nối với bộ đo/khóa Windows thật. Verifier `scripts/verify_task081_reward_tasks.py` PASS ngày 2026-12-06; TASK-081 vẫn In Progress đến khi chạy luồng browser/agent lab và nghiệm thu quy tắc. Xem `decisions/TASK-081-reward-tasks.md` và `evidence/TASK-081-reward-tasks.md`.
+Phụ huynh có trang **Nhiệm vụ và thưởng giờ** từ dashboard để giao nhiệm vụ thử (1–120 phút), xem trạng thái và duyệt/từ chối khi trẻ báo hoàn thành. Agent lab có thể báo hoàn thành qua `--submit-task TASK_ID` sau khi ghép đôi hoặc dùng credential lab đã cấp; agent đọc quyết định duyệt và ghi grant một lần vào SQLite local. Verifier `scripts/verify_task081_reward_tasks.py` PASS ngày 2026-12-06. (Cập nhật: TASK-081 Done ngày 11/12/2026 — Windows Service cộng thưởng đúng một lần trên VM; nút **Con đã làm xong nhiệm vụ** trên Tray, Tray hiện kết quả duyệt/từ chối.) Xem `decisions/TASK-081-reward-tasks.md` và `evidence/TASK-081-reward-tasks.md`.
 
 ## TASK-082 — TOTP cho phụ huynh
 

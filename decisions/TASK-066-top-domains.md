@@ -19,7 +19,15 @@
 
 ## Giới hạn
 
-Trang chỉ có dữ liệu khi agent gửi event `domain_query`. `blocked_domain` được phân tích riêng và không được xem là lượt sử dụng trong ranking này. Hiện agent lab chưa phát telemetry domain đầy đủ.
+Trang chỉ có dữ liệu khi agent gửi event `domain_query`. `blocked_domain` được phân tích riêng và không được xem là lượt sử dụng trong ranking này. Từ 12/12/2026, Windows Agent tích hợp phát `domain_query` qua DNS proxy.
+
+## Cập nhật 12/12/2026 — nguồn dữ liệu từ agent
+
+- Một lượt = một miền đăng ký trong cửa sổ 5 phút, chỉ khi bộ đếm thời gian xác nhận trẻ đang dùng máy. Nhiều tên miền con và truy vấn A/AAAA của một trang không làm tăng số lượt.
+- Không ghi miền trong danh sách an toàn (trường học, cứu hộ), kể cả khi xem được, để trẻ tìm trợ giúp mà không bị báo lại.
+- Không phân biệt được trang trẻ mở với kết nối nền của Windows/ứng dụng; trang báo cáo ghi rõ điều này.
+- Nội dung đồng ý khi ghép đôi đổi sang `device-pairing-v2` vì v1 nói phần mềm không giám sát và không chặn. Thiết bị ghép trước đó cần ghép lại nếu dùng với gia đình thật.
+- Kiểm bằng `scripts/verify_domain_visits.py`.
 
 ## Nghiệm thu
 

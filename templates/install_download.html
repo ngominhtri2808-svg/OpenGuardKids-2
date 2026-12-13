@@ -1,0 +1,30 @@
+{%- from "_ui.html" import icon -%}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tải bộ cài — OpenGuard Kids</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
+  <link rel="stylesheet" href="/static/css/parent.css?v=20261213t">
+  <script src="/static/js/ui.js?v=20261213t"></script>
+</head>
+<body>
+  <main class="install-page">
+    <div class="auth-brand"><img src="/static/favicon.svg" alt="" width="28" height="28">OpenGuard Kids</div>
+    <div class="page-head"><div><h1>Tải bộ cài cho máy này</h1><p>Trang này dành cho máy tính của con. Phụ huynh làm theo hướng dẫn <strong>Cài lên máy của con</strong> đang mở trên máy của mình.</p></div></div>
+    <div class="note warn page-note">{{ icon('alert') }}<div><strong>Bản thử nghiệm.</strong> Bộ cài hiện chỉ chạy trong máy ảo Hyper-V dùng để thử.</div></div>
+    {% if available %}
+    <ol class="steps">
+      <li class="card"><h2>Tải về</h2><a class="btn btn-primary" href="/install/OpenGuardKids-Setup.zip" download>Tải OpenGuardKids-Setup.zip</a></li>
+      <li class="card"><h2>Giải nén</h2><p>Bấm chuột phải vào file vừa tải, chọn <strong>Extract All</strong>. Giữ cả ba file trong cùng một thư mục.</p></li>
+      <li class="card"><h2>Mở bộ cài</h2><p>Mở <strong>OpenGuardKids-Agent-Lab-Setup.exe</strong>. Phụ huynh nhập mật khẩu quản trị, so mã chứng chỉ và nhập mã ghép lấy từ trang của mình.</p></li>
+    </ol>
+    <p class="foot">OpenGuard Kids luôn hiện biểu tượng trên máy và không chụp màn hình, không ghi phím gõ hay tin nhắn. Đừng đăng nhập tài khoản phụ huynh trên máy này.</p>
+    {% else %}
+    <section class="card"><div class="empty">{{ icon('alert') }}<strong>Chưa tải được bộ cài</strong><div>Máy chủ chưa sẵn sàng. Hãy liên hệ người quản lý máy chủ.</div></div></section>
+    {% endif %}
+  </main>
+</body>
+</html>

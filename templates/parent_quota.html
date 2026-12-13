@@ -1,52 +1,62 @@
-<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Hạn mức — OpenGuard Kids</title>
-  <style>
-    :root{color-scheme:light;--ink:#1e293b;--muted:#64748b;--line:#dde7f5;--primary:#6366f1;--bg:#f0f7ff}
-    *{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f0f7ff 0%,#fbfdff 60%,#eef4ff 100%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-    header{background:rgba(255,255,255,.88);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}.bar,main{width:min(100% - 32px,820px);margin:auto}.bar{height:72px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:850;color:var(--ink);text-decoration:none}.brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff}.account{color:#4f46e5;text-decoration:none;font-weight:750}
-    main{padding:30px 0 48px}.back{display:inline-flex;align-items:center;min-height:40px;color:#4f46e5;font-weight:750;text-decoration:none;margin-bottom:16px}.hero{position:relative;overflow:hidden;margin-bottom:18px;padding:22px 24px;border:1px solid #dbe7f5;border-radius:22px;background:#fff}.hero::after{content:"⏱️";position:absolute;right:24px;top:50%;transform:translateY(-50%);font-size:44px}.hero h1{font-size:30px;line-height:1.15;margin:0;letter-spacing:-.04em}.hero .muted{color:var(--muted);margin:7px 50px 0}.card{background:rgba(255,255,255,.96);border:1px solid #dbe7f5;border-radius:22px;padding:24px;box-shadow:0 14px 36px #6366f10d}
-    .card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.card-heading h2{margin:0;font-size:19px}.card-heading p{margin:4px 0 0;color:var(--muted);font-size:13px}.policy-badge{padding:7px 10px;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:12px;font-weight:850}
-    .fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{padding:16px;border:1.5px solid #e1e8f3;border-radius:17px;background:#fbfdff}.field-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#eef2ff;color:#4f46e5;font-size:19px;margin-bottom:12px}label{display:block;font-size:15px;font-weight:850}.hint{display:block;font-size:13px;color:var(--muted);margin:3px 0 9px}input{width:100%;min-height:52px;border:1.5px solid #d4deec;border-radius:13px;padding:10px 12px;font:inherit;color:var(--ink);background:#fff}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #c7d2fe;outline-offset:3px}.unit{color:var(--muted);font-size:12px;margin:7px 0 0}
-    .note{display:flex;gap:10px;align-items:flex-start;margin:18px 0 0;border-radius:16px;background:#f3f7ff;border:1px solid #dce7fa;color:#455b85;padding:13px 14px;font-size:13px}.note-icon{flex:0 0 24px;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:#e0e7ff;color:#4f46e5;font-weight:850}.buttons{display:flex;justify-content:flex-end;margin-top:20px}button{min-height:50px;border:0;border-radius:14px;padding:11px 18px;font:inherit;font-weight:850;background:linear-gradient(135deg,#6366f1,#818cf8);color:white;cursor:pointer;box-shadow:0 10px 22px #6366f128}button:disabled{opacity:.65;cursor:wait}#save-status{min-height:24px;margin:12px 0 0;color:#08784b;font-weight:650}.error{color:#b42318!important}
-    @media(max-width:560px){.bar{height:64px}.brand{font-size:17px}main{width:min(100% - 24px,820px);padding-top:18px}.hero{padding:18px}.hero::after{display:none}.hero h1{font-size:26px}.hero .muted{margin-right:0}.card{padding:17px;border-radius:18px}.fields{grid-template-columns:1fr;gap:12px}.buttons,button{width:100%}}
-  </style>
-</head>
-<body>
-  <header><div class="bar"><a class="brand" href="/parent/dashboard"><span class="brand-mark" aria-hidden="true">O</span>OpenGuard Kids</a><a class="account" href="/auth/login">Tài khoản</a></div></header>
-  <main>
-    <a class="back" href="/parent/dashboard">← Quay lại bảng điều khiển</a>
-    <section class="hero"><h1>Hạn mức sử dụng</h1><p class="muted">Thiết lập thời gian phù hợp cho {{ child_name }}.</p></section>
-    <section class="card">
-      <form id="quota-form" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/quota">
-        <div class="card-heading"><div><h2>Mỗi ngày con được dùng bao lâu?</h2><p>Chọn thời lượng cho ngày thường và cuối tuần.</p></div><span class="policy-badge">Chính sách cục bộ</span></div>
-        <div class="fields">
-          <div class="field"><div class="field-icon" aria-hidden="true">☀️</div><label for="weekday">Ngày thường</label><span class="hint">Thứ Hai đến thứ Sáu</span><input id="weekday" type="number" min="0" max="1440" step="1" inputmode="numeric" value="{{ quota.weekday_minutes }}" required><p class="unit">phút mỗi ngày (0–1440)</p></div>
-          <div class="field"><div class="field-icon" aria-hidden="true">🌈</div><label for="weekend">Cuối tuần</label><span class="hint">Thứ Bảy và Chủ nhật</span><input id="weekend" type="number" min="0" max="1440" step="1" inputmode="numeric" value="{{ quota.weekend_minutes }}" required><p class="unit">phút mỗi ngày (0–1440)</p></div>
-        </div>
-        <p class="note"><span class="note-icon" aria-hidden="true">i</span><span>Lưu sẽ tạo chính sách mã hóa/ký trên máy chủ. Thiết bị cần ghép nối và đồng bộ để nhận phiên bản mới.</span></p>
-        <div class="buttons"><button id="save" type="submit">Lưu hạn mức</button></div>
-        <p id="save-status" role="status" aria-live="polite"></p>
-      </form>
-    </section>
-  </main>
-  <script>
-    (() => {
-      const form=document.getElementById("quota-form"), button=document.getElementById("save"), status=document.getElementById("save-status");
-      form.addEventListener("submit",async event=>{
-        event.preventDefault(); if(!form.reportValidity())return;
-        button.disabled=true; status.className=""; status.textContent="Đang lưu policy…";
-        try {
-          const response=await fetch(form.dataset.url,{method:"PUT",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":form.dataset.csrf},body:JSON.stringify({weekday_minutes:Number(document.getElementById("weekday").value),weekend_minutes:Number(document.getElementById("weekend").value)})});
-          const body=await response.json();
-          if(!response.ok)throw new Error(body.detail||`HTTP ${response.status}`);
-          status.textContent=`Đã lưu policy phiên bản ${body.policy_version} trên máy chủ. Cần xác minh agent nhận policy.`;
-        } catch(error) { status.textContent=`Không lưu được: ${error.message}`; status.className="error"; }
-        finally { button.disabled=false; }
-      });
-    })();
-  </script>
-</body>
-</html>
+{% extends "_parent_base.html" %}
+{% from "_ui.html" import icon, version %}
+{% set nav_active = "quota" %}
+{% set narrow = true %}
+{% macro day_field(id, label, days, minutes) %}
+<div class="field">
+  <label for="{{ id }}">{{ label }}</label>
+  <span class="help" id="{{ id }}-days">{{ days }}</span>
+  <div class="suffix"><input class="input" id="{{ id }}" type="number" min="0" max="1440" step="1" inputmode="numeric" value="{{ minutes }}" aria-describedby="{{ id }}-days" required><span>phút</span><output for="{{ id }}"></output></div>
+  <div class="presets-row" role="group" aria-label="Chọn nhanh cho {{ label | lower }}">{% for value, text in [(30, '30 phút'), (60, '1 giờ'), (90, '1 giờ 30'), (120, '2 giờ')] %}<button class="btn btn-secondary btn-sm" type="button" data-for="{{ id }}" data-minutes="{{ value }}" aria-pressed="false">{{ text }}</button>{% endfor %}</div>
+</div>
+{% endmacro %}
+{% block title %}Hạn mức{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Hạn mức mỗi ngày</h1><p>{{ child_name }} được dùng máy bao lâu. Áp dụng chung cho mọi máy của trẻ.</p></div></div>
+<form class="card" id="quota-form" data-unsaved="input" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/quota">
+  <div class="quota-fields">
+    {{ day_field('weekday', 'Ngày thường', 'Thứ Hai đến thứ Sáu', quota.weekday_minutes) }}
+    {{ day_field('weekend', 'Cuối tuần', 'Thứ Bảy và Chủ Nhật', quota.weekend_minutes) }}
+  </div>
+  <p class="note">{{ icon('info') }}<span>Nhập từ 0 đến 1440 phút. Sau khi lưu, máy đang kết nối nhận hạn mức mới trong vài giây đến vài phút.</span></p>
+  <div class="form-actions">{{ version(policy_version, '') }}<button class="btn btn-primary" id="save" type="submit">Lưu hạn mức</button></div>
+  <p class="status-line" id="save-status" role="status" aria-live="polite"></p>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const { api, say, busy } = window.OGK;
+  const form = document.getElementById("quota-form"), button = document.getElementById("save"), status = document.getElementById("save-status");
+  const readable = minutes => {
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) return "";
+    if (minutes === 0) return "Không được dùng";
+    if (minutes < 60) return "";
+    return `= ${Math.floor(minutes / 60)} giờ${minutes % 60 ? ` ${minutes % 60} phút` : ""}`;
+  };
+  const paint = () => form.querySelectorAll(".field").forEach(field => {
+    const input = field.querySelector("input"), minutes = input.value === "" ? NaN : Number(input.value);
+    field.querySelector("output").textContent = readable(minutes);
+    field.querySelectorAll("[data-minutes]").forEach(item => item.setAttribute("aria-pressed", String(Number(item.dataset.minutes) === minutes)));
+  });
+  form.addEventListener("input", paint);
+  form.querySelectorAll("[data-minutes]").forEach(item => item.addEventListener("click", () => {
+    const input = document.getElementById(item.dataset.for);
+    input.value = item.dataset.minutes;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }));
+  paint();
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    busy(button, true); say(status, "Đang lưu…");
+    try {
+      await api(form.dataset.url, { method: "PUT", csrf: form.dataset.csrf, body: { weekday_minutes: Number(document.getElementById("weekday").value), weekend_minutes: Number(document.getElementById("weekend").value) } });
+      form.dispatchEvent(new Event("ogk-saved"));
+      say(status, "Đã lưu. Máy của trẻ sẽ nhận ở lần đồng bộ kế tiếp.", "ok");
+    } catch (error) { say(status, `Không lưu được: ${error.message}`, "error"); }
+    finally { busy(button, false); }
+  });
+})();
+</script>
+{% endblock %}

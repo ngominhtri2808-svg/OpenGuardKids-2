@@ -1,6 +1,6 @@
 # Quyết định TASK-077 — Nghiệm thu thời gian D1
 
-- Trạng thái: Chủ dự án duyệt runbook tạm và phạm vi mô phỏng TASK-048 ngày 2026-12-06; nghiệm thu đang chờ bài lab TASK-045.
+- Trạng thái: Chủ dự án duyệt runbook tạm và phạm vi mô phỏng TASK-048 ngày 2026-12-06; ký biên bản nghiệm thu D1 ngày 2026-12-11. TASK-077 Done.
 - Người quyết định cuối cùng: Chủ dự án.
 - Phụ thuộc: TASK-043 đến TASK-048.
 

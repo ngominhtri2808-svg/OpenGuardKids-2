@@ -1,6 +1,6 @@
 # Quyết định TASK-081 — Nhiệm vụ và thưởng giờ
 
-- Trạng thái: Luồng lab đã triển khai; nghiệm thu đầu cuối còn chờ.
+- Trạng thái: Done — nghiệm thu trên VM Windows 11 ngày 11/12/2026, chủ dự án xác nhận. Xem `evidence/TASK-081-reward-tasks.md`.
 - Căn cứ: `Checklist_OpenGuard_Kids.md`, F1-08; phụ thuộc TASK-063 và TASK-043.
 - Người quyết định cuối: Chủ dự án.
 

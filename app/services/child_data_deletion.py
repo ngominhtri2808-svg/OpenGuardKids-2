@@ -15,8 +15,10 @@ from app.models import (
     Child,
     ChildDeletionDevice,
     ChildDeletionRequest,
+    ChildExitCode,
     ChildViewSession,
     Command,
+    DeviceLabel,
     Device,
     DeviceHeartbeat,
     EventBatchKey,
@@ -29,6 +31,7 @@ from app.models import (
     UsageEvent,
 )
 from app.repositories import get_child_for_parent
+from app.services.audit_log import child_audit_scope
 
 
 class ChildDeletionError(LookupError):
@@ -49,6 +52,12 @@ def pending_deletion_for_child(session: Session, child_id: str) -> ChildDeletion
 
 
 def _erase_server_child_records(session: Session, child_id: str, device_ids: list[str]) -> None:
+    # Answered requests are found through their events and reports, so this runs first.
+    session.execute(
+        delete(AuditRecord)
+        .where(child_audit_scope(session.get(Child, child_id).parent_id, child_id))
+        .execution_options(synchronize_session=False)
+    )
     session.execute(delete(RewardTask).where(RewardTask.child_id == child_id))
     session.execute(delete(RequestDecision).where(RequestDecision.child_id == child_id))
     session.execute(delete(UsageEvent).where(UsageEvent.child_id == child_id))
@@ -57,6 +66,7 @@ def _erase_server_child_records(session: Session, child_id: str, device_ids: lis
         session.execute(delete(EventBatchKey).where(EventBatchKey.device_id.in_(device_ids)))
         session.execute(delete(Command).where(Command.child_id == child_id))
         session.execute(delete(DeviceHeartbeat).where(DeviceHeartbeat.device_id.in_(device_ids)))
+        session.execute(delete(DeviceLabel).where(DeviceLabel.device_id.in_(device_ids)))
         session.execute(
             delete(AuditRecord).where(
                 AuditRecord.parent_id == session.get(Child, child_id).parent_id,
@@ -64,6 +74,7 @@ def _erase_server_child_records(session: Session, child_id: str, device_ids: lis
             )
         )
     session.execute(delete(AuditRecord).where(AuditRecord.object_id == child_id))
+    session.execute(delete(ChildExitCode).where(ChildExitCode.child_id == child_id))
     session.execute(delete(Policy).where(Policy.child_id == child_id))
     session.execute(delete(ChildViewSession).where(ChildViewSession.child_id == child_id))
     session.execute(delete(PairingConsent).where(PairingConsent.child_id == child_id))

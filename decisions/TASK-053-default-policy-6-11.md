@@ -2,7 +2,7 @@
 
 - Trạng thái: Chủ dự án đã duyệt mapping và semantics ngày 2026-12-05; verifier PASS cùng ngày. TASK-053 Done theo phạm vi policy/evaluator prototype.
 - Người quyết định cuối cùng: Chủ dự án.
-- Nguồn mapping: `OpenGuardKids_DanhMuc_PhanLoai_240.xlsx`, sheet `ChinhSach_6_11`.
+- Nguồn mapping: `tai-lieu-goc/OpenGuardKids_DanhMuc_PhanLoai_240.xlsx`, sheet `ChinhSach_6_11`.
 - Xác nhận của chủ dự án: `1A, 2A, 3A`.
 
 ## Mapping được duyệt

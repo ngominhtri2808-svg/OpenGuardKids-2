@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import AsyncIterator
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
@@ -25,7 +26,9 @@ from app.routes.parent_usage_reports import router as parent_usage_reports_route
 from app.routes.parent_audit import router as parent_audit_router
 from app.routes.child_view import router as child_view_router
 from app.routes.parent_deletion import router as parent_deletion_router
+from app.routes.exit_codes import router as exit_codes_router
 from app.routes.reward_tasks import router as reward_tasks_router
+from app.routes.install_guide import router as install_guide_router
 from app.routes.parent_totp import router as parent_totp_router
 from app.security.rate_limit import IPRateLimitMiddleware
 from app.database_dependencies import _session_factory
@@ -102,7 +105,15 @@ app.include_router(parent_audit_router)
 app.include_router(child_view_router)
 app.include_router(parent_deletion_router)
 app.include_router(reward_tasks_router)
+app.include_router(exit_codes_router)
 app.include_router(parent_totp_router)
+app.include_router(install_guide_router)
+
+
+@app.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    """Open the parent dashboard, which asks for sign-in when needed."""
+    return RedirectResponse("/parent/dashboard", status_code=303)
 
 
 @app.get("/health", tags=["system"])

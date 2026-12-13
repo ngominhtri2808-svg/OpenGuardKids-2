@@ -23,20 +23,27 @@ from app.security.csrf import require_csrf
 from app.security.data_cipher import DataCipher, EncryptedValue
 from app.security.device_tokens import DeviceTokenError, validate_access_token
 from app.security.sessions import SESSION_COOKIE_NAME, get_active_session, issue_csrf_token
+from app.services.audit_log import record_change
 from app.services.reward_tasks import (
     RewardTaskError, create_reward_task, decide_reward_task, submit_reward_task, task_view,
 )
+from app.deployment import install_template_globals
 
 router = APIRouter(tags=["reward tasks"])
 _parent_csrf = require_csrf(get_db)
 _bearer = HTTPBearer(auto_error=False)
 _templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+install_template_globals(_templates)
 
 
 class NewRewardTask(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=1, max_length=120)
     reward_minutes: int = Field(strict=True, ge=1, le=120)
+
+
+def _audit_view(view: dict[str, object]) -> dict[str, object]:
+    return {key: view[key] for key in ("title", "reward_minutes", "status")}
 
 
 def _parent_transport(request: Request) -> None:
@@ -133,6 +140,10 @@ def assign_parent_reward_task(
             title=payload.title, reward_minutes=payload.reward_minutes, cipher=cipher,
         )
         view = task_view(task, cipher)
+        record_change(
+            db, cipher=cipher, request=request, parent_id=session.parent_id, action="reward.assign",
+            object_type="child", object_id=child_id, before=None, after=_audit_view(view),
+        )
         db.commit()
         return view
     except RewardTaskError as exc:
@@ -163,10 +174,18 @@ def decide_parent_reward_task(
     _parent_transport(request)
     _same_origin(request)
     try:
+        cipher = DataCipher.from_environment()
+        previous = db.scalar(select(RewardTask.status).where(RewardTask.id == task_id, RewardTask.child_id == child_id))
         task = decide_reward_task(
             db, task_id=task_id, parent_id=session.parent_id, child_id=child_id, decision=decision,
         )
-        view = task_view(task, DataCipher.from_environment())
+        view = task_view(task, cipher)
+        if previous != decision:  # A repeated click returns the same decision and changes nothing.
+            record_change(
+                db, cipher=cipher, request=request, parent_id=session.parent_id, action="reward.decision",
+                object_type="child", object_id=child_id,
+                before={**_audit_view(view), "status": previous}, after=_audit_view(view),
+            )
         db.commit()
         return view
     except RewardTaskError as exc:

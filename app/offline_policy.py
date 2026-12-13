@@ -30,6 +30,7 @@ def offline_policy_status(
     store: LocalStateStore,
     *,
     now: datetime | None = None,
+    remote_only: bool = False,
 ) -> dict[str, Any]:
     """Return cached policy, its remaining timer, and offline expiry posture.
 
@@ -45,7 +46,7 @@ def offline_policy_status(
     connection_state = store.server_connectivity()
     server_connectivity = connection_state["connectivity"] if connection_state else "unknown"
 
-    policy = store.latest_policy()
+    policy = store.latest_remote_policy() if remote_only else store.latest_policy()
     if policy is None:
         return {
             "policy": None,
@@ -92,8 +93,10 @@ def offline_policy_status(
             offline_age = MAX_OFFLINE_SECONDS
         else:
             offline_age = max(0, int((current - verified_at).total_seconds()))
-        enforcement_enabled = offline_age < MAX_OFFLINE_SECONDS
-        state = "cached_valid" if enforcement_enabled else "limited_fail_open"
+        expires_at = _parse_utc(policy.get("expires_at"))
+        expired = expires_at is not None and current >= expires_at
+        enforcement_enabled = offline_age < MAX_OFFLINE_SECONDS and not expired
+        state = "policy_expired" if expired else "cached_valid" if enforcement_enabled else "limited_fail_open"
         if enforcement_enabled:
             effective_policy = dict(payload)
         else:

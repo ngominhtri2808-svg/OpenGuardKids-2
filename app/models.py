@@ -101,6 +101,32 @@ class Device(Base):
     child: Mapped[Child] = relationship(back_populates="devices")
 
 
+class DeviceLabel(Base):
+    """Parent-chosen, encrypted display name for a paired device ("Laptop của Minh Anh").
+
+    A separate table so existing lab databases gain it through ``create_all``
+    without altering ``devices``.
+    """
+
+    __tablename__ = "device_labels"
+
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), primary_key=True)
+    name_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    name_nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    name_key_id: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ChildExitCode(Base):
+    """Salted hash of the parent's code for leaving the tray; no row means no code."""
+
+    __tablename__ = "child_exit_codes"
+
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(128))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class DeviceHeartbeat(Base):
     """Latest minimal agent-reported state; one row per enrolled device."""
 

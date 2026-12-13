@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import ssl
 import sys
 from pathlib import Path
@@ -25,6 +26,8 @@ def main() -> None:
     args = parser.parse_args()
 
     context = create_server_context(args.cert, args.key)
+    # The install guide shows this certificate's code and puts the public part in the download.
+    os.environ["OPENGUARD_TLS_CERT_FILE"] = str(Path(args.cert).resolve())
     config = uvicorn.Config(
         "app.main:app",
         host=args.host,

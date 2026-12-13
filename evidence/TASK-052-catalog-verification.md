@@ -2,7 +2,7 @@
 
 - Trạng thái: Verifier PASS ngày 2026-12-05; TASK-052 Done theo các tiêu chí danh mục. Policy chạy thật chưa được duyệt.
 - Người kiểm tra: Chủ dự án.
-- Nguồn: `OpenGuardKids_DanhMuc_PhanLoai_240.xlsx`, sheet `DanhMuc_240` và `ChinhSach_6_11`.
+- Nguồn: `tai-lieu-goc/OpenGuardKids_DanhMuc_PhanLoai_240.xlsx`, sheet `DanhMuc_240` và `ChinhSach_6_11`.
 - Mục tiêu: tối thiểu 200 mục, đủ sáu nhóm, không đưa hostname người lớn thật vào seed kiểm thử.
 
 ## Import dữ liệu

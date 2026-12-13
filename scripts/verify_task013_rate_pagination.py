@@ -19,7 +19,9 @@ from app.pagination import PaginationParams, paginate_query  # noqa: E402
 from app.security.rate_limit import IPRateLimitMiddleware  # noqa: E402
 
 
-async def invoke(middleware, *, path: str, client_ip: str, forwarded_for: str | None = None):
+async def invoke(
+    middleware, *, path: str, client_ip: str, method: str = "GET", forwarded_for: str | None = None,
+):
     sent: list[dict[str, object]] = []
     headers = []
     if forwarded_for:
@@ -28,7 +30,7 @@ async def invoke(middleware, *, path: str, client_ip: str, forwarded_for: str | 
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},
         "http_version": "1.1",
-        "method": "GET",
+        "method": method,
         "scheme": "http",
         "path": path,
         "raw_path": path.encode("ascii"),
@@ -105,6 +107,21 @@ async def check_rate_limits() -> None:
     if response["status"] != 429:
         raise RuntimeError("Auth-specific limit was not applied")
     print("Auth IP limit: PASS (2 allowed in isolated test config; next receives 429)")
+
+    # In one minute the managed tray polls every 3s and the agent every 5s.
+    # A report and its ACK must still fit in the sensitive request budget.
+    live_middleware = IPRateLimitMiddleware(ok_app, clock=lambda: current_time[0])
+    live_ip = "192.0.2.21"
+    for path, count in (("/requests/responses", 20), ("/policy", 12), ("/device/deletion-status", 12)):
+        for _ in range(count):
+            response, _ = await invoke(live_middleware, path=path, client_ip=live_ip)
+            assert response["status"] == 200, path
+    for path in ("/heartbeat", "/reports/false-block", "/requests/responses/test/ack"):
+        response, _ = await invoke(live_middleware, path=path, client_ip=live_ip, method="POST")
+        assert response["status"] == 200, path
+    response, _ = await invoke(live_middleware, path="/auth/login", client_ip=live_ip, method="POST")
+    assert response["status"] == 200
+    print("Managed tray and policy polls leave room for reports and ACKs: PASS")
 
     current_time[0] += 61
     response, _ = await invoke(middleware, path="/reports", client_ip="198.51.100.10")
