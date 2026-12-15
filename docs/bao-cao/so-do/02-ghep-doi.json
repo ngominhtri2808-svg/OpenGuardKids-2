@@ -1,0 +1,35 @@
+{
+  "kind": "sequence",
+  "height": 433,
+  "actors": [
+    "Phụ huynh",
+    "Máy chủ",
+    "Agent"
+  ],
+  "steps": [
+    [
+      0,
+      1,
+      "Chọn hồ sơ và chấp thuận tuyên bố",
+      false
+    ],
+    [
+      1,
+      0,
+      "Cấp mã dùng một lần, hạn 10 phút",
+      true
+    ],
+    [
+      2,
+      1,
+      "POST /enroll qua HTTPS",
+      false
+    ],
+    [
+      1,
+      2,
+      "Cấp ID thiết bị và cặp token",
+      true
+    ]
+  ]
+}

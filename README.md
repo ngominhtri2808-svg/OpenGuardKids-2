@@ -1,4 +1,4 @@
-﻿# OpenGuard Kids — bản học cá nhân
+﻿# OpenGuard Kids
 
 Bản lab có backend FastAPI, dashboard phụ huynh và Windows Service dùng chung dữ liệu với tray. Xem [PROGRESS.md](PROGRESS.md) để biết kết quả kiểm thử và các bước nghiệm thu đang mở.
 
@@ -6,7 +6,7 @@ Bản **x64 Alpha** có bộ cài độc lập và runtime đi kèm trong `dist/
 
 > **Trạng thái ngày 12/12/2026:** 83/84 TASK Done; chỉ còn TASK-084 (một người khác chạy cài sạch theo [hướng dẫn bàn giao](evidence/TASK-084-handoff.md)). Windows Service + Tray thực thi quota, lịch, khóa ứng dụng theo policy, lọc DNS/SafeSearch và thưởng giờ trên VM Windows 11, kể cả khi mất kết nối máy chủ. Bộ cài sạch: `dist/OpenGuardKids-Agent-Lab-Setup.exe` (SHA-256 ghi trong `evidence/TASK-084-independent-run.md`). Hồi quy mã cuối: 80 PASS, 0 FAIL, 2 NOT RUN (`031_service_store`, `032_http_csrf`) trong 82 bài. Các mục theo TASK bên dưới là nhật ký phát triển; câu “còn In Progress/chưa nối” trong đó phản ánh thời điểm viết — trạng thái hiện hành nằm ở [Checklist](Checklist_OpenGuard_Kids.md) và [PROGRESS.md](PROGRESS.md).
 
-Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài liệu nguồn yêu cầu thêm Windows 10 x64, nhưng chủ dự án đã loại hệ điều hành đó khỏi cổng hoàn thành bản cá nhân ngày 08/12/2026. Dự án chưa có bằng chứng tương thích Windows 10.
+Phạm vi hoàn thiện bản hiện tại là Windows 11 x64. Tài liệu nguồn yêu cầu thêm Windows 10 x64, nhưng chủ dự án đã loại hệ điều hành đó khỏi cổng hoàn thành bản hiện tại ngày 08/12/2026. Dự án chưa có bằng chứng tương thích Windows 10.
 
 > **Giao diện (13/12/2026):** màu, cỡ chữ, khoảng cách và chế độ tối nằm ở `static/css/tokens.css`; thành phần chung và bố cục phụ huynh ở `static/css/parent.css`; trang trẻ em ở `static/css/child.css`. Template không có khối `<style>` riêng. Macro biểu tượng và trạng thái trống ở `templates/_ui.html`, biểu tượng ở `static/icons.svg`. Xem thử bằng bản demo `app.dashboard_demo` (`/parent-preview`, `/login-preview`, `/register-preview`, `/quota-preview`…). Khi sửa CSS/JS, tăng tham số `?v=` trong link để trình duyệt tải bản mới. Báo cáo đầy đủ: `docs/phat-hanh/UI_UX_REDESIGN_REPORT.md`.
 >
@@ -480,7 +480,7 @@ Xác minh logic bằng dữ liệu tổng hợp trong database tạm (script kh�
 
 Chạy .\.venv\Scripts\python.exe .\scripts\verify_task032_pairing_code.py
 
-Dashboard phụ huynh thật có nút **Ghép thiết bị lab**: tải consent versioned, yêu cầu xác nhận rõ ràng, gửi session + CSRF, rồi chỉ hiển thị mã 8 ký tự dùng một lần trong 10 phút. `app.policy_lab_agent --enroll` nhận mã bằng prompt ẩn và gọi `POST /enroll`; credential chỉ ở bộ nhớ trong lần chạy lab. Chủ dự án đã xác minh luồng portal → API → agent cùng máy qua loopback và chạy `scripts/verify_task032_http_csrf.py`: yêu cầu thiếu session nhận HTTP 401, thiếu CSRF trên phiên hợp lệ nhận HTTP 403. TASK-032 Done; bài ghép VM và tích hợp Windows 11 của bản cá nhân nằm ở TASK-078.
+Dashboard phụ huynh thật có nút **Ghép thiết bị lab**: tải consent versioned, yêu cầu xác nhận rõ ràng, gửi session + CSRF, rồi chỉ hiển thị mã 8 ký tự dùng một lần trong 10 phút. `app.policy_lab_agent --enroll` nhận mã bằng prompt ẩn và gọi `POST /enroll`; credential chỉ ở bộ nhớ trong lần chạy lab. Chủ dự án đã xác minh luồng portal → API → agent cùng máy qua loopback và chạy `scripts/verify_task032_http_csrf.py`: yêu cầu thiếu session nhận HTTP 401, thiếu CSRF trên phiên hợp lệ nhận HTTP 403. TASK-032 Done; bài ghép VM và tích hợp Windows 11 của bản hiện tại nằm ở TASK-078.
 
 ## TASK-033 — Đăng ký agent
 
@@ -1088,7 +1088,7 @@ TASK-074/075 có năm fixture `doh-endpoint-01.example` đến `doh-endpoint-05.
 
 ## TASK-078 — Nghiệm thu luồng tích hợp
 
-Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Bản cá nhân được chủ dự án giới hạn nghiệm thu trên Windows 11 x64 ngày 08/12/2026; dự án hiện không tuyên bố tương thích Windows 10. (Cập nhật: TASK-078 Done ngày 12/12/2026 — đủ INT-01…07 trên VM, gồm thực thi offline và xóa dữ liệu.) VM Windows 11 đã ghép qua HTTPS, nhận policy và giữ cache khi ngắt mạng; sau khi nối lại đã nhận policy mới trong 15,26 giây. Lab agent có WebSocket command consumer; `add_time_15m` đã nhận và ACK `applied`, grant chỉ ghi quota cache lab, chưa nối tray timer/Windows enforcement. Chưa đo mốc lệnh dưới 5 giây. Uploader SQLite outbox nay được nối vào lab agent: retry dùng khóa idempotency ổn định theo lô và chỉ xóa event sau ACK đầy đủ. `scripts/queue_task078_outbox_probe.py` xếp một event tổng hợp 0 giây, `scripts/inspect_task078_outbox.py` đọc số hàng chờ để xác minh `1 → 0`; lượt VM xác minh chưa chạy. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
+Ma trận tích hợp gồm pairing/enrollment, policy update, command/ACK, offline/reconnect, yêu cầu, xóa đúng child và watchdog. Bản hiện tại được chủ dự án giới hạn nghiệm thu trên Windows 11 x64 ngày 08/12/2026; dự án hiện không tuyên bố tương thích Windows 10. (Cập nhật: TASK-078 Done ngày 12/12/2026 — đủ INT-01…07 trên VM, gồm thực thi offline và xóa dữ liệu.) VM Windows 11 đã ghép qua HTTPS, nhận policy và giữ cache khi ngắt mạng; sau khi nối lại đã nhận policy mới trong 15,26 giây. Lab agent có WebSocket command consumer; `add_time_15m` đã nhận và ACK `applied`, grant chỉ ghi quota cache lab, chưa nối tray timer/Windows enforcement. Chưa đo mốc lệnh dưới 5 giây. Uploader SQLite outbox nay được nối vào lab agent: retry dùng khóa idempotency ổn định theo lô và chỉ xóa event sau ACK đầy đủ. `scripts/queue_task078_outbox_probe.py` xếp một event tổng hợp 0 giây, `scripts/inspect_task078_outbox.py` đọc số hàng chờ để xác minh `1 → 0`; lượt VM xác minh chưa chạy. Dùng hồ sơ thử dùng một lần cho ca xóa. Runbook: `decisions/TASK-078-integration-acceptance.md`; biên bản: `evidence/TASK-078-integration-acceptance.md`.
 
 ## TASK-079 — Nghiệm thu bảo mật
 

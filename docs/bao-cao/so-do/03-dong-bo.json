@@ -1,0 +1,35 @@
+{
+  "kind": "sequence",
+  "height": 433,
+  "actors": [
+    "Phụ huynh",
+    "Máy chủ",
+    "Agent"
+  ],
+  "steps": [
+    [
+      0,
+      1,
+      "Lưu cấu hình và tạo phiên bản mới",
+      false
+    ],
+    [
+      2,
+      1,
+      "Gửi nhịp tim",
+      false
+    ],
+    [
+      2,
+      1,
+      "GET /policy kèm phiên bản đang có",
+      false
+    ],
+    [
+      1,
+      2,
+      "200 kèm bản ký, hoặc 304 nếu không đổi",
+      true
+    ]
+  ]
+}

@@ -625,9 +625,9 @@ Nếu cần deploy Dashboard lên Vercel, kiểm tra kiến trúc thực tế tr
 
 ## 17. Phạm vi Windows 10 và Windows 11
 
-README hiện tại ghi rằng chủ dự án đã chọn Windows 11 x64 làm phạm vi hoàn thành bản cá nhân ngày 08/12/2026.
+README hiện tại ghi rằng chủ dự án đã chọn Windows 11 x64 làm phạm vi hoàn thành bản hiện tại ngày 08/12/2026.
 
-Hãy giữ quyết định này cho bản cá nhân.
+Hãy giữ quyết định này cho bản hiện tại.
 
 Tuy nhiên, đề bài gốc yêu cầu Windows 10/11.
 
@@ -736,7 +736,7 @@ Nếu phiên làm việc sắp kết thúc, cập nhật PROGRESS.md để phiê
 
 ## 21. Definition of Done
 
-Sản phẩm chỉ được xem là hoàn thành bản cá nhân khi:
+Sản phẩm chỉ được xem là hoàn thành bản hiện tại khi:
 
 - Dashboard sử dụng dữ liệu thật.
 - Backend hoạt động ổn định.

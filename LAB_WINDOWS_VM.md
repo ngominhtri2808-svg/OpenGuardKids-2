@@ -144,7 +144,7 @@ Cập nhật 12/12/2026: 83/84 TASK Done. Bảng cũ ngày 06/12 đã được t
 | Thứ tự | Task | Việc còn lại |
 | --- | --- | --- |
 | 1 | **TASK-084** | Một người khác làm theo `evidence/TASK-084-handoff.md` trên VM có checkpoint: cài sạch bằng `dist/OpenGuardKids-Agent-Lab-Setup.exe` (SHA-256 trong `evidence/TASK-084-independent-run.md`), ghép đôi, thử dashboard và Tray, gỡ và kiểm DNS trở về cũ; ghi máy thử, bản Windows, mã băm, giờ, kết quả và người kiểm tra. |
-| 2 | **TASK-004 (tùy chọn)** | Chỉ khi cần nghiệm thu nguyên văn đề bài gốc: VM **Windows 10 x64** riêng, chạy `scripts/check_environment.py` và kiểm `/health` HTTP 200. Không thuộc cổng Done của bản cá nhân. |
+| 2 | **TASK-004 (tùy chọn)** | Chỉ khi cần nghiệm thu nguyên văn đề bài gốc: VM **Windows 10 x64** riêng, chạy `scripts/check_environment.py` và kiểm `/health` HTTP 200. Không thuộc cổng Done của bản hiện tại. |
 | — | **Dọn VM** | Đã xong 12/12/2026: xóa shortcut `game-lab`/`study-lab`, `int06-test-state`, `C:\ogk`; không còn luật tường lửa thử, bản sao lưu hay tệp mã ghép đôi. Giữ shortcut `OGK-Tray.cmd` để mở Tray. |
 
 ## 6. Mẫu ghi kết quả sau mỗi buổi lab

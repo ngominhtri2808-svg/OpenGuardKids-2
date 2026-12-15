@@ -27,3 +27,7 @@ Người dùng đã xác nhận giữ dự án ở quy mô 3 người và là ng
 ## Điều chỉnh phạm vi bản cá nhân ngày 08/12/2026
 
 Chủ dự án quyết định nghiệm thu và hoàn thiện **bản cá nhân trên Windows 11 x64**. Windows 10 được loại khỏi phạm vi hoàn thành hiện tại, không còn là điều kiện Done của TASK-004 hoặc TASK-078. Các dòng “Windows 10/11” ở phần trích yêu cầu nguồn vẫn được giữ để đối chiếu; bản cá nhân không được mô tả là đã chứng minh tương thích Windows 10. Nếu dùng kết quả cho đồ án theo nguyên văn nguồn, cần bổ sung lượt Windows 10 và ghi thành một đợt nghiệm thu riêng.
+
+## Điều chỉnh tên gọi ngày 16/12/2026
+
+Chủ dự án quyết định OpenGuard Kids không còn được gọi là "bản học cá nhân". Tài liệu đang dùng gọi là "bản hiện tại". Các biên bản lập trước ngày này giữ nguyên câu chữ lúc ký. Phạm vi nghiệm thu không đổi: Windows 11 x64, chưa có bằng chứng tương thích Windows 10.

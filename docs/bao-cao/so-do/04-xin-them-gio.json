@@ -1,0 +1,42 @@
+{
+  "kind": "sequence",
+  "height": 511,
+  "actors": [
+    "Tray",
+    "Agent",
+    "Máy chủ",
+    "Phụ huynh"
+  ],
+  "steps": [
+    [
+      0,
+      1,
+      "Xin thêm giờ",
+      false
+    ],
+    [
+      1,
+      2,
+      "Gửi sự kiện yêu cầu",
+      false
+    ],
+    [
+      3,
+      2,
+      "Duyệt hoặc từ chối",
+      false
+    ],
+    [
+      2,
+      1,
+      "Cộng giờ nếu duyệt",
+      true
+    ],
+    [
+      1,
+      0,
+      "Hiện kết quả",
+      true
+    ]
+  ]
+}

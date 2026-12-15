@@ -1,0 +1,35 @@
+{
+  "kind": "sequence",
+  "height": 433,
+  "actors": [
+    "Phụ huynh",
+    "Máy chủ",
+    "Agent"
+  ],
+  "steps": [
+    [
+      0,
+      1,
+      "Khóa, mở khóa hoặc duyệt cộng giờ",
+      false
+    ],
+    [
+      1,
+      2,
+      "Đẩy lệnh qua WSS",
+      false
+    ],
+    [
+      2,
+      1,
+      "Xác nhận đã nhận lệnh",
+      true
+    ],
+    [
+      2,
+      1,
+      "Xác nhận kết quả áp dụng",
+      true
+    ]
+  ]
+}

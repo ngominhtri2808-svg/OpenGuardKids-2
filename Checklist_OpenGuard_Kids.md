@@ -148,7 +148,7 @@ Phụ thuộc: Không có. Người thực hiện: Người dùng (chủ dự á
 
 Mã yêu cầu: P02 | Nguồn: tr.2 | Mức: Bắt buộc theo nguồn | Ưu tiên: Critical (tối quan trọng) | Trạng thái: Done (hoàn thành).
 
-Thực hiện: Quy định giới hạn đã được lập và rà soát cho bản học cá nhân hiện tại: không đọc nội dung tin nhắn, thư, tài liệu; không ẩn tiến trình/dịch vụ, rootkit, chống gỡ kiểu mã độc; không gửi dữ liệu bên thứ ba; không thử trên trẻ thật hoặc máy người khác khi chưa được đồng ý. Xem `decisions/TASK-002-safety.md`.
+Thực hiện: Quy định giới hạn đã được lập và rà soát cho bản hiện tại: không đọc nội dung tin nhắn, thư, tài liệu; không ẩn tiến trình/dịch vụ, rootkit, chống gỡ kiểu mã độc; không gửi dữ liệu bên thứ ba; không thử trên trẻ thật hoặc máy người khác khi chưa được đồng ý. Xem `decisions/TASK-002-safety.md`.
 
 Lý do: Đáp ứng P02 và bảo đảm quy định phạm vi và môi trường thử nghiệm có thể kiểm chứng độc lập. Đầu ra: Quy định phạm vi và môi trường thử nghiệm.
 
@@ -156,7 +156,7 @@ Kiểm thử: Rà soát thiết kế và kịch bản thử: không có hành vi
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
-Phụ thuộc: TASK-001. Người thực hiện: Người dùng (bản học cá nhân) | Bằng chứng: `decisions/TASK-002-safety.md`, `evidence/step-01-api-health.md` | Ngày nghiệm thu: 02/12/2026.
+Phụ thuộc: TASK-001. Người thực hiện: Người dùng | Bằng chứng: `decisions/TASK-002-safety.md`, `evidence/step-01-api-health.md` | Ngày nghiệm thu: 02/12/2026.
 
 ### TASK-003 — Quyết định hết hạn chính sách
 
@@ -176,13 +176,13 @@ Phụ thuộc: TASK-002. Người thực hiện: Người dùng (quyết định
 
 ### TASK-004 — Môi trường phát triển
 
-Mã yêu cầu: A01 | Nguồn: tr.1,3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành trong phạm vi bản cá nhân Windows 11; chưa chứng minh Windows 10).
+Mã yêu cầu: A01 | Nguồn: tr.1,3 | Mức: Bắt buộc theo nguồn | Ưu tiên: High (cao) | Trạng thái: Done (hoàn thành trong phạm vi bản hiện tại Windows 11; chưa chứng minh Windows 10).
 
 Thực hiện: Chuẩn bị Python 3.11+, FastAPI, Uvicorn, SQLite, SQLAlchemy, pywin32, psutil trên máy thử Windows 10 và 11 x64 (kiến trúc 64 bit).
 
 Lý do: Đáp ứng A01 và bảo đảm danh sách phiên bản và hướng dẫn cài có thể kiểm chứng độc lập. Đầu ra: Danh sách phiên bản và hướng dẫn cài.
 
-Kiểm thử: `scripts/check_environment.py` đạt trên Windows 11 Pro 10.0.26200 và VM Windows 11 build 26300; API `/health` trả HTTP 200. Windows 10 không thuộc cổng Done của bản cá nhân theo quyết định điều chỉnh phạm vi ngày 08/12/2026; chưa có bằng chứng tương thích Windows 10.
+Kiểm thử: `scripts/check_environment.py` đạt trên Windows 11 Pro 10.0.26200 và VM Windows 11 build 26300; API `/health` trả HTTP 200. Windows 10 không thuộc cổng Done của bản hiện tại theo quyết định điều chỉnh phạm vi ngày 08/12/2026; chưa có bằng chứng tương thích Windows 10.
 
 Điều kiện hoàn thành: đầu ra có trong dự án, toàn bộ phép thử trên đạt; lưu biên bản hoặc kết quả đo/ảnh giao diện thử an toàn, ghi môi trường, phiên bản, người kiểm tra và ngày. Không đạt nếu thiếu bằng chứng hoặc bất kỳ điều kiện thử nào không đạt.
 
@@ -1274,9 +1274,9 @@ INT-06 qua HTTPS loopback PASS các ca SQLite tạm khóa, mất phản hồi AC
 
 Ngày 11/12/2026 tối trên VM: INT-03 không cộng lặp sau `Restart-Service` PASS; INT-07 watchdog SCM thật: tắt Tray → `Stopped` sau 31,6 giây (30 giây + chu kỳ và dọn dẹp) PASS; Tray chỉ chạy một phiên (đã sửa) PASS; policy v8 tới agent trong vòng chưa tới 90 giây. INT-06 trên Windows Service thật PASS lúc 17:00–17:05Z: hồ sơ tổng hợp riêng ghép đôi, VM bị chặn tới backend, phụ huynh yêu cầu xóa (server xóa ngay, giữ phiếu), dữ liệu cục bộ còn khi offline; nối lại sau 1,57 giây agent xóa kho, ACK, xóa enrollment; server hoàn tất, hai hồ sơ khác không đổi; ghép đôi chính đã khôi phục. Mọi ca INT-01…07 đã có kết quả trên VM. INT-04 thực thi khi offline PASS (17:24–17:31Z): VM bị chặn tới backend, hết quota + 60 giây ân hạn thì `game-lab` bị đóng và mở lại bị chặn, `study-lab` vẫn chạy, Tray giải thích; nối lại outbox 10 sự kiện gửi trong 1,7 giây, server nhận đúng 10, không trùng. **Chủ dự án duyệt biên bản và xác nhận Done ngày 12/12/2026.**
 
-Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, enrollment HTTPS qua tray mở thành công; thử lại mã cũ trả HTTP 409 `pairing_code_consumed` (INT-01 replay PASS). INT-05 đã xác nhận đủ 4/4 kết quả tray: phụ huynh đồng ý xem lại hoặc từ chối báo cáo chặn nhầm, và duyệt hoặc từ chối yêu cầu thêm giờ. Ba kết quả được quan sát dưới 1 giây; nhánh duyệt thêm giờ được chủ dự án xác nhận hiện “ngay lập tức”, chưa đo bằng đồng hồ. Còn xác nhận persistence sau reload trong lượt tích hợp này. VM tải policy và giữ cache version 25 khi ngắt mạng; sau nối mạng nhận version 26 trong 15,26 giây. Sau khi dừng agent, kiểm tra read-only xác nhận cache policy version 26 còn nguyên (INT-02 PASS). Ngày 10/12/2026, probe tổng hợp được giữ trong outbox khi offline (1/PASS) và outbox về 0/PASS sau reconnect; probe đã được sao lưu và sửa device scope sau khi phát hiện ID không khớp. Uploader chỉ xóa sự kiện sau ACK đủ; transcript ACK/truy vấn idempotency server chưa được lưu nên không kết luận độc lập số bản ghi server. Luồng HTTPS request → phụ huynh duyệt → WebSocket `add_time_15m` đã chạy dưới 1 giây; agent xác nhận 15 phút ghi một lần vào quota cache lab. Grant chưa nối tray timer hoặc Windows enforcement. Luật vẫn chưa thực thi offline. Bản cá nhân chỉ nghiệm thu Windows 11 theo quyết định ngày 08/12/2026; xem `decisions/TASK-078-integration-acceptance.md` và `evidence/TASK-078-integration-acceptance.md`.
+Thực hiện: Đã lập ma trận/runbook tích hợp cho ghép đôi, thay policy, lệnh/ACK, mất mạng/khôi phục, yêu cầu, xóa dữ liệu và watchdog. Trên VM Windows 11, enrollment HTTPS qua tray mở thành công; thử lại mã cũ trả HTTP 409 `pairing_code_consumed` (INT-01 replay PASS). INT-05 đã xác nhận đủ 4/4 kết quả tray: phụ huynh đồng ý xem lại hoặc từ chối báo cáo chặn nhầm, và duyệt hoặc từ chối yêu cầu thêm giờ. Ba kết quả được quan sát dưới 1 giây; nhánh duyệt thêm giờ được chủ dự án xác nhận hiện “ngay lập tức”, chưa đo bằng đồng hồ. Còn xác nhận persistence sau reload trong lượt tích hợp này. VM tải policy và giữ cache version 25 khi ngắt mạng; sau nối mạng nhận version 26 trong 15,26 giây. Sau khi dừng agent, kiểm tra read-only xác nhận cache policy version 26 còn nguyên (INT-02 PASS). Ngày 10/12/2026, probe tổng hợp được giữ trong outbox khi offline (1/PASS) và outbox về 0/PASS sau reconnect; probe đã được sao lưu và sửa device scope sau khi phát hiện ID không khớp. Uploader chỉ xóa sự kiện sau ACK đủ; transcript ACK/truy vấn idempotency server chưa được lưu nên không kết luận độc lập số bản ghi server. Luồng HTTPS request → phụ huynh duyệt → WebSocket `add_time_15m` đã chạy dưới 1 giây; agent xác nhận 15 phút ghi một lần vào quota cache lab. Grant chưa nối tray timer hoặc Windows enforcement. Luật vẫn chưa thực thi offline. Bản hiện tại chỉ nghiệm thu Windows 11 theo quyết định ngày 08/12/2026; xem `decisions/TASK-078-integration-acceptance.md` và `evidence/TASK-078-integration-acceptance.md`.
 
-Lý do: Đáp ứng T05 và bảo đảm biên bản tích hợp trên Windows 11 x64 có thể kiểm chứng độc lập theo phạm vi bản cá nhân đã chốt. Đầu ra: Biên bản tích hợp Windows 11.
+Lý do: Đáp ứng T05 và bảo đảm biên bản tích hợp trên Windows 11 x64 có thể kiểm chứng độc lập theo phạm vi bản hiện tại đã chốt. Đầu ra: Biên bản tích hợp Windows 11.
 
 Kiểm thử: Đạt mốc 60 giây và dưới 5 giây, không trùng dữ liệu, không mất minh bạch, không ảnh hưởng trẻ khác.
 
@@ -1721,7 +1721,7 @@ Lịch 7 tuần và phân công là đề xuất, không phải cam kết thời
 
 ☐ Tất cả yêu cầu bắt buộc đã đạt, không còn lỗi chặn nghiệm thu; mục tùy chọn chưa làm được ghi rõ.
 
-☐ Bộ thử Windows 11 và bằng chứng có thể tái hiện cho bản cá nhân; tài liệu nguồn gốc yêu cầu thêm Windows 10, chưa được chứng minh; không dùng trẻ thật hay máy không được phép.
+☐ Bộ thử Windows 11 và bằng chứng có thể tái hiện cho bản hiện tại; tài liệu nguồn gốc yêu cầu thêm Windows 10, chưa được chứng minh; không dùng trẻ thật hay máy không được phép.
 
 ☐ Đủ các mốc quota, lịch 5 giây, sai số 30 giây/giờ, cảnh báo 10/5/1, ân hạn 60 giây, lùi đồng hồ 3 giờ.
 
