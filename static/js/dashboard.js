@@ -5,6 +5,31 @@
   const each = (selector, run) => document.querySelectorAll(selector).forEach(run);
   const lineIn = holder => holder.querySelector(".status-line");
 
+  each(".time-pause-form", form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    const data = new FormData(form);
+    const minutes = button.value === "0" ? 0 : Number(data.get("minutes"));
+    const status = lineIn(form);
+    busy(button, true);
+    try {
+      await api(form.dataset.url, {csrf, body: {
+        minutes, password: data.get("password") || "", totp_code: data.get("totp_code") || null,
+      }, errors: {
+        invalid_or_locked_password: "Mật khẩu sai hoặc tài khoản đang bị khóa tạm thời.",
+        invalid_or_expired_totp: "Mã xác thực sai, hết hạn hoặc đã dùng.",
+        totp_temporarily_locked: "Xác thực hai bước đang bị khóa tạm thời.",
+        pause_already_active: "Đang có một lượt tạm dừng. Tải lại trang để xem thời hạn.",
+        no_valid_policy: "Hồ sơ chưa có quy tắc hợp lệ.",
+      }});
+      form.reset();
+      location.reload();
+    } catch (error) {
+      say(status, error.message, "error");
+      busy(button, false);
+    }
+  }));
+
   // ---------- Add a profile ----------
   const createPanel = document.getElementById("child-create"), createForm = document.getElementById("child-create-form");
   const createToggle = document.getElementById("add-child-toggle"), createName = document.getElementById("child-display-name");
@@ -58,7 +83,7 @@
   }));
   each(".rename-button", button => {
     const copy = button.closest(".device-copy"), form = copy.querySelector(".rename-form"), input = form.querySelector("input"), line = lineIn(copy);
-    const close = () => { form.hidden = true; button.focus(); };
+    const close = () => { form.hidden = true; copy.querySelector(".row-menu summary").focus(); };
     button.addEventListener("click", () => { form.hidden = false; input.value = button.dataset.name; input.focus(); say(line, ""); });
     form.querySelector(".rename-cancel").addEventListener("click", close);
     form.addEventListener("submit", async event => {
@@ -90,23 +115,37 @@
     buttons.forEach(entry => { entry.disabled = true; });
     busy(button, true); say(line, "Đang lưu quyết định…");
     try {
-      await api(item.dataset.url + button.dataset.decision, { csrf, body: {} });
+      await api(item.dataset.url + button.dataset.decision, { csrf, body: window.OGK.note(item) });
       item.classList.add("done");
       say(line, approved ? "Đã duyệt. Máy của trẻ nhận khi đang kết nối." : "Đã từ chối.", "ok");
       const card = document.getElementById(`child-${item.dataset.childId}`);
       lower(document.querySelector("[data-pending-total]"));
       lower(document.querySelector("[data-pending-count]"));
-      lower(card.querySelector(".badge"));
-      lower(document.querySelector(`.og-nav a[href="#child-${CSS.escape(item.dataset.childId)}"] .nav-count`));
-      const chip = card.querySelector(`.chip[data-kind="${item.dataset.url.includes("/reward-tasks/") ? "reward" : "extra_time"}"]`);
-      if (chip) {
-        const count = chip.querySelector("b"), left = Number(count.textContent) - 1;
-        if (left > 0) count.textContent = String(left); else chip.remove();
+      lower(card.querySelector(`.icon-actions a[href$="/requests"] .badge`));
+      const asking = card.querySelector(`[data-asking="${item.dataset.url.includes("/reward-tasks/") ? "reward" : "extra_time"}"]`);
+      if (asking) {
+        lower(asking.querySelector("span"));
+        if (asking.querySelector("span").textContent === "0") asking.remove();
       }
+      lower(document.querySelector(`.og-nav a[href="#child-${CSS.escape(item.dataset.childId)}"] .nav-count`));
     } catch (error) {
       say(line, `Không lưu được: ${error.message}`, "error");
       buttons.forEach(entry => { entry.disabled = false; });
     } finally { button.removeAttribute("aria-busy"); }
+  }));
+
+  // ---------- Device menu and pause panel ----------
+  const closeMenus = event => each(".row-menu[open]", menu => {
+    if (event.type === "keydown") {
+      if (event.key === "Escape") { menu.open = false; menu.querySelector("summary").focus(); }
+    } else if (!menu.contains(event.target) || event.target.closest("button")) menu.open = false;
+  });
+  ["click", "keydown"].forEach(name => document.addEventListener(name, closeMenus));
+  each(".pause-toggle", button => button.addEventListener("click", () => {
+    const box = document.getElementById(button.getAttribute("aria-controls"));
+    box.hidden = !box.hidden;
+    button.setAttribute("aria-expanded", String(!box.hidden));
+    if (!box.hidden) box.querySelector("select, button").focus();
   }));
 
   // ---------- Game lock ----------
@@ -119,7 +158,8 @@
       const locked = Boolean(body.locked);
       panel.classList.toggle("is-locked", locked);
       button.dataset.locked = String(locked);
-      button.textContent = locked ? "Mở khoá" : "Khoá ngay";
+      button.textContent = locked ? "Mở khoá trò chơi" : "Khoá trò chơi";
+      panel.querySelector(".lock-state").hidden = false;
       button.classList.toggle("btn-primary", locked);
       button.classList.toggle("btn-danger-quiet", !locked);
       setIcon(panel, locked ? "lock" : "unlock");

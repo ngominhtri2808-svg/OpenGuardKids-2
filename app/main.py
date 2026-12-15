@@ -21,15 +21,18 @@ from app.routes.false_block_reports import router as false_block_reports_router
 from app.routes.request_responses import router as request_responses_router
 from app.routes.device_tokens import router as device_tokens_router
 from app.routes.auth import router as auth_router
+from app.routes.admin import router as admin_router
 from app.routes.parent_policies import router as parent_policies_router
 from app.routes.parent_usage_reports import router as parent_usage_reports_router
 from app.routes.parent_audit import router as parent_audit_router
 from app.routes.child_view import router as child_view_router
+from app.routes.child_voice import router as child_voice_router
 from app.routes.parent_deletion import router as parent_deletion_router
 from app.routes.exit_codes import router as exit_codes_router
 from app.routes.reward_tasks import router as reward_tasks_router
 from app.routes.install_guide import router as install_guide_router
 from app.routes.parent_totp import router as parent_totp_router
+from app.deployment import api_docs_settings, install_production_guard
 from app.security.rate_limit import IPRateLimitMiddleware
 from app.database_dependencies import _session_factory
 from app.services.retention import RETENTION_INTERVAL_SECONDS, purge_expired_history
@@ -77,6 +80,7 @@ app = FastAPI(
     description="Learning prototype API; it does not monitor a device.",
     version="0.1.0",
     lifespan=lifespan,
+    **api_docs_settings(),
 )
 app.mount(
     "/static",
@@ -89,6 +93,7 @@ app.add_middleware(
     auth_limit=30,
     window_seconds=60,
 )
+install_production_guard(app)
 app.include_router(pairing_router)
 app.include_router(enrollment_router)
 app.include_router(heartbeat_router)
@@ -99,10 +104,12 @@ app.include_router(false_block_reports_router)
 app.include_router(request_responses_router)
 app.include_router(device_tokens_router)
 app.include_router(auth_router)
+app.include_router(admin_router)
 app.include_router(parent_policies_router)
 app.include_router(parent_usage_reports_router)
 app.include_router(parent_audit_router)
 app.include_router(child_view_router)
+app.include_router(child_voice_router)
 app.include_router(parent_deletion_router)
 app.include_router(reward_tasks_router)
 app.include_router(exit_codes_router)

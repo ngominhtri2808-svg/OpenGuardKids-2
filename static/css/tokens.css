@@ -63,74 +63,60 @@
   --s-8: 32px;
   --s-10: 40px;
 
-  --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 12px;
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 14px;
   --r-full: 999px;
   --shadow-overlay: 0 1px 2px rgba(14, 24, 23, 0.08), 0 12px 32px rgba(14, 24, 23, 0.18);
   --control: 40px;
-  --ease: 140ms ease-out;
+  --ease: 180ms ease-out;
+  --c-sidebar: var(--c-surface);
+  --surface-panel: var(--c-surface);
+  --brand-gradient: linear-gradient(110deg, #00d4ff, #479cff);
+  --chart-gradient: linear-gradient(180deg, #00d4ff, #2563eb);
+  --c-violet: #a78bfa;
 }
 
-html[data-theme="dark"] {
+html[data-theme="dark"], html:not([data-theme]) {
   color-scheme: dark;
-  --c-bg: #101615;
-  --c-surface: #18201f;
-  --c-subtle: #202a28;
-  --c-hover: #293533;
-  --c-line: #2d3937;
-  --c-line-strong: #70807d;
-  --c-ink: #e6edeb;
-  --c-muted: #a1b0ad;
-  --c-primary: #5fc4ba;
-  --c-primary-hover: #7bd3ca;
-  --c-primary-soft: #16332f;
-  --c-primary-text: #8fdbd3;
-  --c-on-primary: #06231f;
-  --c-success: #86cf95;
-  --c-success-soft: #173021;
-  --c-warning: #edc06b;
-  --c-warning-soft: #33280f;
-  --c-warning-line: #57461f;
-  --c-danger: #f49a92;
-  --c-danger-hover: #f8b5af;
-  --c-danger-soft: #3a1b19;
-  --c-danger-line: #613330;
-  --c-on-danger: #2c0a08;
-  --c-focus: #5fc4ba;
+  --c-bg: #061525;
+  --c-sidebar: #091c2e;
+  --c-surface: #0d2238;
+  --c-subtle: #122b43;
+  --c-hover: #173650;
+  --c-line: #254861;
+  --c-line-strong: #557e9f;
+  --c-ink: #f1f5f9;
+  --c-muted: #a9bdd2;
+  --c-primary: #00d4ff;
+  --c-primary-hover: #34dcff;
+  --c-primary-soft: #0a3953;
+  --c-primary-text: #67e8ff;
+  --c-on-primary: #031627;
+  --c-success: #56ec90;
+  --c-success-soft: #0a392e;
+  --c-warning: #ffcc77;
+  --c-warning-soft: #382b19;
+  --c-warning-line: #70552a;
+  --c-danger: #ff9ba3;
+  --c-danger-hover: #ffb6be;
+  --c-danger-soft: #3c2030;
+  --c-danger-line: #793d50;
+  --c-on-danger: #310e1b;
+  --c-focus: #00d4ff;
   --c-backdrop: rgba(0, 0, 0, 0.62);
-  --c-toast: #2d3937;
+  --c-toast: #223d59;
+  --surface-panel: linear-gradient(145deg, #102b45, #091d31 72%);
   --shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
-/* Child screens: sky and navy with a sun accent, larger type, rounder shapes.
-   app/tray_agent.py (_CHILD_THEME) repeats these values for the Windows tray. */
+/* Child screens use the same palette with larger text and touch targets. */
 html[data-audience="child"] {
-  --c-bg: #eaf3fb;
-  --c-subtle: #f1f7fc;
-  --c-hover: #dfedf9;
-  --c-line: #d3e3f1;
-  --c-line-strong: #7389a0;
-  --c-ink: #1b2c48;
-  --c-muted: #4b5f7c;
-  --c-primary: #1f5fae;
-  --c-primary-hover: #194e90;
-  --c-primary-soft: #dcebfb;
-  --c-primary-text: #174a88;
-  --c-success: #1d7a52;
-  --c-success-soft: #dff4e9;
-  --c-warning: #7c5100;
-  --c-warning-soft: #fff0c9;
-  --c-focus: #1f5fae;
-  --c-sun: #ffc83d;
   --t-sm: 14px;
   --t-md: 16px;
   --t-lg: 18px;
   --t-xl: 22px;
   --t-2xl: 30px;
-  --t-3xl: 44px;
-  --r-sm: 10px;
-  --r-md: 12px;
-  --r-lg: 20px;
+  --t-3xl: clamp(30px, 5vw, 44px);
   --control: 46px;
 }

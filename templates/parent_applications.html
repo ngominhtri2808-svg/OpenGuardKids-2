@@ -16,7 +16,7 @@
 {% block title %}Ứng dụng{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Ứng dụng</h1><p>Chọn ứng dụng được phép hoặc bị chặn với {{ child_name }}, và thời lượng riêng cho nhóm học tập và trò chơi.</p></div></div>
-<form id="applications-form" data-unsaved=".app-id,.process-name,.hash,.action,.group-id,#study-limit,#games-limit" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/applications">
+<form id="applications-form" data-unsaved=".app-id,.process-name,.hash,.action,.group-id,#study-limit,#games-limit,#catalog-hashes" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/applications">
   <section class="card" aria-labelledby="budget-title">
     <div class="card-head"><h2 id="budget-title">Thời lượng theo nhóm mỗi ngày</h2></div>
     <div class="budgets">
@@ -24,6 +24,25 @@
       <div class="field"><label for="games-limit">Trò chơi</label><div class="suffix"><input class="input" id="games-limit" type="number" min="0" max="1440" step="1" value="{{ games_limit_minutes }}" aria-describedby="games-help" required><span>phút</span></div><span class="help" id="games-help">Khi hết giờ, trẻ có 60 giây để lưu bài rồi ứng dụng trong nhóm bị đóng.</span></div>
     </div>
   </section>
+  {% if catalog_apps is defined %}
+  <section class="card" aria-labelledby="catalog-hash-title">
+    <h2 id="catalog-hash-title">Nhận diện ứng dụng theo nhóm bằng SHA-256</h2>
+    <p>Chọn ứng dụng trong danh mục và tệp .exe đúng phiên bản trên máy trẻ. Khi tính xong dấu vân tay, bấm <strong>Lưu danh sách</strong>. Tệp được đọc trên máy này.</p>
+    <div class="field"><label for="catalog-app">Ứng dụng trong danh mục</label>
+      <select class="select" id="catalog-app">
+        <option value="">Chọn ứng dụng</option>
+        {% for name, category in catalog_apps %}<option value="{{ name }}">{{ name }} · {{ category }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="catalog-file">Tệp .exe để tính dấu vân tay</label>
+      <input class="input" id="catalog-file" type="file" accept=".exe,application/vnd.microsoft.portable-executable" disabled>
+    </div>
+    <label for="catalog-hashes">Dấu vân tay đã thêm</label>
+    <textarea class="input" id="catalog-hashes" rows="4" spellcheck="false" aria-describedby="catalog-hash-help">{% for entry in catalog_hashes %}{{ entry.process_name }} {{ entry.sha256 }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}</textarea>
+    <p class="help" id="catalog-hash-help">Mỗi dòng gồm tên ứng dụng trong danh mục và dấu vân tay. Để bỏ một phiên bản, xóa dòng tương ứng rồi lưu. Khi ứng dụng cập nhật, thêm dấu vân tay của bản mới.</p>
+    <p class="status-line" id="catalog-hash-status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
   <section class="card" aria-labelledby="rules-title">
     <div class="card-head">
       <div><h2 id="rules-title">Luật ứng dụng</h2><p>Chọn file .exe để trình duyệt tự tính dấu vân tay. File không bị tải lên.</p></div>
@@ -51,12 +70,15 @@
   const form = document.getElementById("applications-form"), list = document.getElementById("rules"), status = document.getElementById("save-status"), save = document.getElementById("save"), emptyNote = document.getElementById("empty-note");
   const changed = () => { emptyNote.hidden = list.children.length > 0; form.dispatchEvent(new Event("change")); };
   const value = (row, name) => row.querySelector(`.${name}`).value;
+  const hashFile = async file => {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  };
 
   // The fingerprint is computed in the browser; the file never leaves this computer.
   const fingerprint = async (row, file) => {
     try {
-      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-      row.querySelector(".hash").value = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+      row.querySelector(".hash").value = await hashFile(file);
       row.querySelector(".process-name").value = file.name.toLowerCase();
       const id = row.querySelector(".app-id");
       if (!id.value) id.value = file.name.replace(/\.exe$/i, "").toLowerCase().replace(/[^a-z0-9_.-]+/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 64) || "app-rule";
@@ -77,17 +99,51 @@
 
   const minutes = text => text === "" ? null : Number(text);
   const invalid = limit => !Number.isInteger(limit) || limit < 0 || limit > 1440;
+  const catalogue = document.getElementById("catalog-app"), versions = document.getElementById("catalog-hashes");
+  const catalogFile = document.getElementById("catalog-file"), catalogStatus = document.getElementById("catalog-hash-status");
+  const catalogNames = new Set(catalogue ? [...catalogue.options].map(option => option.value).filter(Boolean) : []);
+  let hashingCatalog = false;
+  catalogue?.addEventListener("change", () => { catalogFile.disabled = !catalogue.value; });
+  catalogFile?.addEventListener("change", async () => {
+    const file = catalogFile.files?.[0], app = catalogue.value;
+    if (!file || !app) return;
+    hashingCatalog = true;
+    catalogue.disabled = true;
+    catalogFile.disabled = true;
+    try {
+      const line = `${app} ${await hashFile(file)}`;
+      const rows = new Set(versions.value.trim().split(/\r?\n/).map(row => row.trim()).filter(Boolean));
+      if (rows.size >= 100 && !rows.has(line)) throw new Error("Chỉ lưu tối đa 100 dấu vân tay.");
+      rows.add(line);
+      versions.value = [...rows].join("\n");
+      versions.dispatchEvent(new Event("input", {bubbles: true}));
+      say(catalogStatus, "Đã thêm dấu vân tay. Bấm Lưu danh sách để áp dụng.", "ok");
+    } catch (error) { say(catalogStatus, error.message, "error"); }
+    finally { hashingCatalog = false; catalogue.disabled = catalogFile.disabled = false; catalogFile.value = ""; }
+  });
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (hashingCatalog) { say(catalogStatus, "Chờ tính xong dấu vân tay trước khi lưu."); return; }
     const rules = [...list.querySelectorAll(".rule")].map(row => ({ app_id: value(row, "app-id").trim(), process_name: value(row, "process-name").trim(), sha256: value(row, "hash").trim() || null, action: value(row, "action"), group_id: value(row, "group-id") || null }));
     const studyLimit = minutes(document.getElementById("study-limit").value), gamesLimit = minutes(document.getElementById("games-limit").value);
     if ((studyLimit !== null && invalid(studyLimit)) || invalid(gamesLimit)) { say(status, "Thời lượng nhóm phải là số phút nguyên từ 0 đến 1440; học tập có thể để trống.", "error"); return; }
     const ids = rules.map(rule => rule.app_id.toLowerCase()), hashes = rules.filter(rule => rule.sha256).map(rule => rule.sha256.toLowerCase());
     if (new Set(ids).size !== ids.length) { say(status, "Không lưu được: ID ứng dụng bị trùng. Mỗi luật cần một ID riêng.", "error"); return; }
     if (new Set(hashes).size !== hashes.length) { say(status, "Không lưu được: hai luật trùng cùng một file. Muốn đổi hành động của ứng dụng đã có, hãy sửa luật hiện tại.", "error"); return; }
+    const body = {rules, study_limit_minutes: studyLimit, games_limit_minutes: gamesLimit};
+    if (versions) {
+      const rows = versions.value.split(/\r?\n/).map(line => line.trim().toLowerCase()).filter(Boolean);
+      const entries = rows.map(line => line.match(/^(.+?)\s+([a-f0-9]{64})$/));
+      if (rows.length > 100 || entries.some(entry => !entry || !catalogNames.has(entry[1]))
+          || new Set(entries.map(entry => entry?.[2])).size !== rows.length) {
+        say(catalogStatus, "Kiểm tra tên trong danh mục, mã SHA-256 gồm 64 ký tự và dòng bị trùng.", "error");
+        return;
+      }
+      body.catalog_hashes = entries.map(entry => ({process_name: entry[1], sha256: entry[2]}));
+    }
     busy(save, true); say(status, "Đang lưu danh sách ứng dụng…");
     try {
-      await api(form.dataset.url, { method: "PUT", csrf: form.dataset.csrf, body: { rules, study_limit_minutes: studyLimit, games_limit_minutes: gamesLimit } });
+      await api(form.dataset.url, { method: "PUT", csrf: form.dataset.csrf, body });
       form.dispatchEvent(new Event("ogk-saved"));
       say(status, "Đã lưu. Máy của trẻ sẽ nhận ở lần đồng bộ kế tiếp.", "ok");
     } catch (error) { say(status, `Không lưu được: ${error.message}`, "error"); }

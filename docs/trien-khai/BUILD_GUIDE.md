@@ -11,7 +11,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-release.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-regression.ps1
 ```
 
-**build-release.ps1** tạo payload trong **dist/release-payload-x64**. **build-installer.ps1** tạo EXE, ZIP và SHA-256 trong **dist/release-x64** sau khi kiểm thành công. Python riêng chạy cô lập. Builder lấy thư viện chuẩn, Tcl/Tk và file thuộc các gói đã ghim theo metadata của wheel. CI tạo artifact unsigned trên Windows x64. [Workflow](.github/workflows/windows-x64.yml)
+**build-release.ps1** tạo payload trong **dist/release-payload-x64**. **build-installer.ps1** tạo EXE, ZIP và SHA-256 trong **dist/release-x64** sau khi kiểm thành công. Python riêng chạy cô lập. Builder lấy thư viện chuẩn, Tcl/Tk và file thuộc các gói đã ghim theo metadata của wheel. CI tạo artifact unsigned trên Windows x64. [Workflow](../../.github/workflows/windows-x64.yml)
 
 ## Ký số
 
@@ -22,4 +22,4 @@ Dùng bản sao bộ EXE/ZIP trên máy ký có SignTool. Lấy thumbprint của
 .\scripts\sign-release.ps1 -Mode Production -InstallerPath $setup -Thumbprint $publisherThumbprint -TimestampUrl $rfc3161Url
 ```
 
-Thiết lập backend lab theo [sổ tay VM](LAB_WINDOWS_VM.md). Máy chủ cần IP/TLS, SQLite và khóa riêng qua cơ chế hiện có. Khi triển khai production, dùng địa chỉ HTTPS, chứng thư và khóa của môi trường đó. OGK_ENVIRONMENT hiện điều khiển nhãn giao diện.
+Thiết lập backend lab theo [sổ tay VM](../../LAB_WINDOWS_VM.md). Máy chủ cần IP/TLS, SQLite và khóa riêng qua cơ chế hiện có. Khi triển khai production, dùng địa chỉ HTTPS, chứng thư và khóa của môi trường đó. OGK_ENVIRONMENT hiện điều khiển nhãn giao diện.

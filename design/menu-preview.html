@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xem thử menu thu gọn</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#050e18;color:#eaf4ff;font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 16px;border-bottom:1px solid #23405a;background:#0b1d2f}
+  .set{display:flex;gap:4px;padding:4px;border:1px solid #23405a;border-radius:12px}
+  button{min-height:40px;padding:6px 14px;border:0;border-radius:9px;background:none;color:#b8cbe0;font:inherit;font-weight:600;cursor:pointer}
+  button[aria-pressed="true"]{background:#00d4ff;color:#04202c}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #about{margin:0;flex:1 1 260px;color:#b8cbe0;font-size:14px}
+  #stage{overflow:hidden;margin:14px auto}iframe{display:block;border:1px solid #23405a;border-radius:14px;background:#071523;transform-origin:0 0}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="set" role="group" aria-label="Kiểu menu">
+    <button data-style="a" aria-pressed="true">Kiểu A</button><button data-style="b" aria-pressed="false">Kiểu B</button><button data-style="now" aria-pressed="false">Hiện tại</button>
+  </div>
+  <div class="set" role="group" aria-label="Cỡ màn hình">
+    <button data-size="desktop" aria-pressed="true">Máy tính</button><button data-size="phone" aria-pressed="false">Điện thoại</button>
+  </div>
+  <p id="about" role="status"></p>
+</div>
+<div id="stage"><iframe id="page" title="Trang xem thử" src="/schedule-preview"></iframe></div>
+<script>
+(() => {
+  // Overrides are injected into the demo page only; the real interface is unchanged.
+  const css = `
+    html:is([data-demo=a],[data-demo=b]) .og-topbar{height:52px}
+    html:is([data-demo=a],[data-demo=b]) .og-context>:is(a,.icon){display:none}
+    html:is([data-demo=a],[data-demo=b]) .og-topbar .status-pill{width:10px;height:10px;margin-left:6px;padding:0;border-radius:50%;background:#f5b942;font-size:0}
+    html:is([data-demo=a],[data-demo=b]) .og-switch .select{border-color:transparent;background-color:transparent}
+    @media(min-width:1025px){
+      html[data-demo=a] body.with-sidebar{--side:64px}
+      html[data-demo=a] .og-sidebar{width:64px;overflow:hidden auto;scrollbar-width:none;transition:width 160ms ease-out}
+      html[data-demo=a] .og-brand{min-height:52px;padding-left:16px}
+      html[data-demo=a] .og-nav,html[data-demo=a] .og-tools{padding-inline:10px}
+      html[data-demo=a] :is(.og-nav a,.og-tool){padding-inline:13px}
+      html[data-demo=a] :is(.og-nav a,.og-tool) .icon{flex:none}
+      html[data-demo=a] .og-collapse{display:none}
+      html[data-demo=a] .og-sidebar:not(:hover,:focus-within) :is(.og-brand span,.nav-text,.og-tool>span,.og-child-name,.og-notify-status){display:none}
+      html[data-demo=a] .og-sidebar:not(:hover,:focus-within) .og-group{height:1px;margin:6px 8px;padding:0;overflow:hidden;background:var(--c-line);color:transparent}
+      html[data-demo=a] .og-sidebar:not(:hover,:focus-within) .nav-count{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;font-size:10px}
+      html[data-demo=a] .og-sidebar:is(:hover,:focus-within){width:248px;box-shadow:var(--shadow-overlay)}
+    }
+    html[data-demo=b] body.with-sidebar{padding-left:0}
+    html[data-demo=b] .og-sidebar{width:min(300px,86vw);visibility:hidden;transform:translateX(-100%)}
+    html[data-demo=b] .og-sidebar.tools-open{visibility:visible;transform:none;box-shadow:var(--shadow-overlay);transition:transform 180ms ease-out}
+    html[data-demo=b] .og-collapse{display:none}
+    html[data-demo=b] .og-more{display:grid;width:44px;height:44px;flex:none;margin-left:-10px;place-items:center;border:0;border-radius:10px;background:none;color:inherit}
+    @media(max-width:680px){html[data-demo=b] .og-tab{min-height:44px;font-size:0;gap:0}html[data-demo=b] .og-tab .icon{width:24px;height:24px}}
+  `;
+  const about = {
+    "a desktop": "A: cột biểu tượng hẹp bên trái. Rê chuột vào cột để hiện tên từng mục.",
+    "b desktop": "B: menu ẩn hẳn. Bấm ☰ ở góc trên bên trái để mở.",
+    "now desktop": "Giao diện đang dùng, chưa thay đổi.",
+    "a phone": "A: phía trên gọn hơn; thanh dưới vẫn có chữ.",
+    "b phone": "B: phía trên gọn hơn; thanh dưới chỉ còn biểu tượng.",
+    "now phone": "Giao diện đang dùng, chưa thay đổi."
+  };
+  const frame = document.getElementById("page"), stage = document.getElementById("stage");
+  let style = "a", size = "desktop";
+  const dress = () => {
+    const doc = frame.contentDocument;
+    if (!doc || !doc.head) return;
+    if (!doc.getElementById("menu-demo")) { const tag = doc.createElement("style"); tag.id = "menu-demo"; tag.textContent = css; doc.head.append(tag); }
+    doc.documentElement.dataset.demo = style;
+    if (style !== "now") delete doc.documentElement.dataset.nav;
+    doc.querySelectorAll(".og-nav a, .og-tab").forEach(item => { item.setAttribute("aria-label", item.textContent.trim().replace(/\s+/g, " ")); });
+  };
+  const fit = () => {
+    const phone = size === "phone", width = phone ? 375 : 1366, top = stage.getBoundingClientRect().top;
+    const room = document.documentElement.clientWidth - 24, scale = Math.min(1, room / width);
+    const height = phone ? Math.max(560, innerHeight - top - 20) : Math.max(620, (innerHeight - top - 20) / scale);
+    frame.style.width = `${width}px`; frame.style.height = `${height}px`; frame.style.transform = `scale(${scale})`;
+    stage.style.width = `${width * scale}px`; stage.style.height = `${height * scale}px`;
+  };
+  const paint = () => {
+    document.querySelectorAll("[data-style]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.style === style)));
+    document.querySelectorAll("[data-size]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.size === size)));
+    document.getElementById("about").textContent = about[`${style} ${size}`];
+    dress(); fit();
+  };
+  document.querySelectorAll("[data-style]").forEach(b => b.addEventListener("click", () => { style = b.dataset.style; paint(); }));
+  document.querySelectorAll("[data-size]").forEach(b => b.addEventListener("click", () => { if (size === b.dataset.size) return; size = b.dataset.size; paint(); frame.contentWindow.location.reload(); }));
+  frame.addEventListener("load", dress); window.addEventListener("resize", fit); paint();
+})();
+</script>
+</body>
+</html>

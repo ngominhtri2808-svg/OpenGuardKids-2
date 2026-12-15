@@ -8,6 +8,9 @@ import hmac
 import socket
 from pathlib import Path
 
+from cryptography import x509
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
 
 def create_server_context(certfile: str | Path, keyfile: str | Path) -> ssl.SSLContext:
     """Create an HTTPS server context that refuses protocol versions below TLS 1.2."""
@@ -31,10 +34,35 @@ def certificate_sha256_pin(certificate_der: bytes) -> str:
     return hashlib.sha256(certificate_der).hexdigest()
 
 
+def public_key_sha256_pin(certificate_der: bytes) -> str:
+    """Return the SHA-256 pin of the certificate's public key (SPKI).
+
+    It stays the same when the certificate is renewed with the same private key.
+    """
+    key = x509.load_der_x509_certificate(certificate_der).public_key()
+    return hashlib.sha256(key.public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)).hexdigest()
+
+
+def certificate_matches_pin(certificate_der: bytes | None, expected_pin: str) -> bool:
+    """Accept a pin of this exact certificate or of its public key."""
+    if not certificate_der:
+        return False
+    expected_pin = expected_pin.lower()
+    if hmac.compare_digest(certificate_sha256_pin(certificate_der), expected_pin):
+        return True
+    try:
+        return hmac.compare_digest(public_key_sha256_pin(certificate_der), expected_pin)
+    except ValueError:
+        return False
+
+
 def pinned_client_context(
     expected_pin: str, cafile: str | Path | None = None
 ) -> ssl.SSLContext:
-    """Check the pin on each HTTPS/WSS socket before sending application data."""
+    """Check the pin on each HTTPS/WSS socket before sending application data.
+
+    After an accepted handshake ``context.server_key_pin`` holds the public-key pin.
+    """
     if len(expected_pin) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in expected_pin):
         raise ValueError("Certificate pin must be a 64-character SHA-256 hex digest")
     expected_pin = expected_pin.lower()
@@ -43,10 +71,12 @@ def pinned_client_context(
         def do_handshake(self, block: bool = False) -> None:
             super().do_handshake(block)
             certificate = self.getpeercert(binary_form=True)
-            if not certificate or not hmac.compare_digest(certificate_sha256_pin(certificate), expected_pin):
+            if not certificate_matches_pin(certificate, expected_pin):
                 raise ssl.SSLCertVerificationError("Server certificate pin mismatch")
+            context.server_key_pin = public_key_sha256_pin(certificate)
 
     context = create_pinned_client_context(cafile)
+    context.server_key_pin = None
     context.sslsocket_class = PinnedSocket
     return context
 
@@ -71,8 +101,7 @@ def connect_pinned(
     raw_socket = socket.create_connection((host, port), timeout=timeout)
     try:
         tls_socket = client_context.wrap_socket(raw_socket, server_hostname=host)
-        actual_pin = certificate_sha256_pin(tls_socket.getpeercert(binary_form=True))
-        if not hmac.compare_digest(actual_pin, expected_sha256_pin.lower()):
+        if not certificate_matches_pin(tls_socket.getpeercert(binary_form=True), expected_sha256_pin):
             tls_socket.close()
             raise ssl.SSLCertVerificationError("Server certificate pin mismatch")
         return tls_socket

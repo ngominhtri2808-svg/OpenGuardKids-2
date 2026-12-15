@@ -4,7 +4,7 @@ Keeps the lab backend running whenever the current Windows user is signed in.
 
 Install  creates a scheduled task for the current user only, without administrator rights, and starts it.
 Status   shows the task, the listening process and the health check.
-Stop     stops the backend until the next sign-in. Remove also deletes the task.
+Stop     stops the backend until the next Install. Remove also deletes the task.
 Run      is what the task calls.
 
 The profile keys are protected for this Windows account, so the backend cannot start before sign-in.
@@ -49,13 +49,17 @@ switch ($Mode) {
         $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
         $arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" " +
             "-Mode Run -BackendProfile $BackendProfile -ListenAddress $ListenAddress -Port $Port"
+        # Task Scheduler does not restart a task whose process was closed, so look again every 5 minutes.
+        # IgnoreNew makes that a no-op while the task is running.
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+        $again = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 5)
         $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
             -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 5 `
             -RestartInterval (New-TimeSpan -Minutes 1)
         Register-ScheduledTask -TaskName $taskName -Force -Settings $settings `
             -Description 'Starts the OpenGuard Kids lab backend for this user. Remove with lab_backend_autostart.ps1 -Mode Remove.' `
             -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments -WorkingDirectory $projectRoot) `
-            -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+            -Trigger $trigger, $again `
             -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) | Out-Null
         Start-ScheduledTask -TaskName $taskName
         "Installed '$taskName' for the current user."
@@ -68,7 +72,11 @@ switch ($Mode) {
         $certificate = Join-Path $projectRoot ".local-certs\$BackendProfile\server-cert.pem"
         "health: $(& curl.exe --silent --max-time 5 --ssl-no-revoke --cacert $certificate "https://${ListenAddress}:$Port/health")"
     }
-    'Stop' { Stop-Backend; 'Backend stopped until the next sign-in.' }
+    'Stop' {
+        Disable-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue | Out-Null
+        Stop-Backend
+        'Backend stopped until the next Install.'
+    }
     'Remove' {
         Stop-Backend
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue

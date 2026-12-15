@@ -1,5 +1,6 @@
 {% extends "_parent_base.html" %}
 {% from "_ui.html" import icon, empty %}
+{% from "_voice.html" import notes, reply_note %}
 {% set nav_active = "requests" %}
 {% set narrow = true %}
 {% set kind_icons = {"extra_time": "clock", "false_block": "flag", "reward": "star"} %}
@@ -7,9 +8,9 @@
 {% block content %}
 {#- One list for the three kinds of request; waiting ones come first. -#}
 {% set ns = namespace(entries=[]) %}
-{% for item in requests %}{% set ns.entries = ns.entries + [{"kind": "extra_time", "id": item.event_id, "title": "Xin thêm " ~ (item.minutes if item.minutes is not none else "—") ~ " phút", "at": item.requested_at, "platform": item.platform, "device_id": item.device_id, "state": item.decision or "pending", "can_decide": item.subject == "extra_time", "base": "requests/extra-time/", "approve": "Duyệt"}] %}{% endfor %}
-{% for item in reports | default([]) %}{% set ns.entries = ns.entries + [{"kind": "false_block", "id": item.report_id, "title": "Báo chặn nhầm " ~ item.domain, "domain": item.domain, "at": item.created_at, "platform": item.platform, "device_id": item.device_id, "state": item.status, "can_decide": true, "base": "requests/false-block/", "approve": "Cho phép"}] %}{% endfor %}
-{% for item in tasks | default([]) %}{% set ns.entries = ns.entries + [{"kind": "reward", "id": item.id, "title": "Đã làm xong “" ~ item.title ~ "” · thưởng " ~ item.reward_minutes ~ " phút", "at": item.submitted_at, "state": "pending" if item.status == "submitted" else item.status, "can_decide": true, "base": "reward-tasks/", "approve": "Duyệt"}] %}{% endfor %}
+{% for item in requests %}{% set ns.entries = ns.entries + [{"kind": "extra_time", "id": item.event_id, "title": "Xin thêm " ~ (item.minutes if item.minutes is not none else "—") ~ " phút", "at": item.requested_at, "platform": item.platform, "device_id": item.device_id, "state": item.decision or "pending", "source": item, "can_decide": item.subject == "extra_time", "base": "requests/extra-time/", "approve": "Duyệt"}] %}{% endfor %}
+{% for item in reports | default([]) %}{% set ns.entries = ns.entries + [{"kind": "false_block", "id": item.report_id, "title": "Yêu cầu mở trang " ~ item.domain, "domain": item.domain, "at": item.created_at, "platform": item.platform, "device_id": item.device_id, "state": item.status, "source": item, "can_decide": true, "base": "requests/false-block/", "approve": "Cho phép"}] %}{% endfor %}
+{% for item in tasks | default([]) %}{% set ns.entries = ns.entries + [{"kind": "reward", "id": item.id, "title": "Đã làm xong “" ~ item.title ~ "” · thưởng " ~ item.reward_minutes ~ " phút", "at": item.submitted_at, "state": "pending" if item.status == "submitted" else item.status, "source": item, "can_decide": true, "base": "reward-tasks/", "approve": "Duyệt"}] %}{% endfor %}
 {% set waiting = ns.entries | selectattr("state", "equalto", "pending") | sort(attribute="at", reverse=true) %}
 {% set decided = ns.entries | rejectattr("state", "equalto", "pending") | sort(attribute="at", reverse=true) %}
 <div class="page-head"><div><h1>Yêu cầu của trẻ</h1><p>Xin thêm giờ, báo chặn nhầm và nhiệm vụ {{ child_name }} đã làm xong.</p></div></div>
@@ -18,7 +19,7 @@
 <div class="seg kinds" role="group" aria-label="Lọc theo loại yêu cầu">
   <button type="button" data-kind="" aria-pressed="true">Tất cả</button>
   <button type="button" data-kind="extra_time" aria-pressed="false">Xin thêm giờ</button>
-  <button type="button" data-kind="false_block" aria-pressed="false">Báo chặn nhầm</button>
+  <button type="button" data-kind="false_block" aria-pressed="false">Xin mở trang / Báo chặn nhầm</button>
   <button type="button" data-kind="reward" aria-pressed="false">Nhiệm vụ</button>
 </div>
 {% endif %}
@@ -27,9 +28,10 @@
 {% for item in items %}
 <article class="card request{% if item.state != 'pending' %} done{% endif %}" data-kind="{{ item.kind }}">
   {{ icon(kind_icons[item.kind]) }}
-  <div><h3>{{ item.title }}</h3><p class="meta"><time class="local-time" datetime="{{ item.at }}" title="Mã yêu cầu {{ item.id }}">{{ item.at }}</time>{% if item.platform %} · <span title="Mã thiết bị {{ item.device_id }}">{{ item.platform }}</span>{% endif %}</p></div>
+  <div><h3>{{ item.title }}</h3><p class="meta"><time class="local-time" datetime="{{ item.at }}" title="Mã yêu cầu {{ item.id }}">{{ item.at }}</time>{% if item.platform %} · <span title="Mã thiết bị {{ item.device_id }}">{{ item.platform }}</span>{% endif %}</p>{{ notes(item.source) }}</div>
   {% if item.can_decide and item.state == 'pending' %}
   <div class="review-actions" data-url="/parent/children/{{ child_id }}/{{ item.base }}{{ item.id }}/"{% if item.domain %} data-domain="{{ item.domain }}"{% endif %}><button class="btn btn-secondary" type="button" data-decision="rejected" aria-label="Từ chối: {{ item.title }}">Từ chối</button><button class="btn btn-primary" type="button" data-decision="approved" aria-label="{{ item.approve }}: {{ item.title }}">{{ item.approve }}</button></div>
+  {% if note_choices is defined %}{{ reply_note(note_choices[item.kind]) }}{% endif %}
   <p class="status-line review-status" role="status" aria-live="polite"></p>
   {% else %}
   <span class="state{% if item.state in ('approved', 'rejected') %} {{ item.state }}{% endif %}">{% if item.state == 'approved' %}Đã duyệt{% elif item.state == 'rejected' %}Đã từ chối{% else %}Chờ quyết định{% endif %}</span>
@@ -41,6 +43,7 @@
 <p class="foot">Giờ thưởng được cộng khi máy của trẻ đang kết nối, hoặc khi kết nối lại. Trang web được cho phép sẽ luôn mở được, kể cả khi hết giờ; muốn chặn lại, hãy vào mục <a href="/parent/children/{{ child_id }}/domains">Trang web</a>.</p>
 {% endblock %}
 {% block scripts %}
+<script src="/static/js/voice.js?v=20261215voice"></script>
 <script>
 (() => {
   const { api, say, busy, confirm } = window.OGK, csrf = {{ csrf_token|tojson }};
@@ -52,7 +55,7 @@
     buttons.forEach(item => { item.disabled = true; });
     busy(button, true); say(line, "Đang lưu quyết định…");
     try {
-      const result = await api(actions.dataset.url + button.dataset.decision, { csrf });
+      const result = await api(actions.dataset.url + button.dataset.decision, { csrf, body: window.OGK.note(card) });
       say(line, result.message || "Đã lưu quyết định.", "ok");
       window.location.reload();
     } catch (error) {

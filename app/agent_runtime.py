@@ -29,9 +29,10 @@ from app.category_filter import (
     RULE_SET_BY, block_reason, category_application_rules, category_policy, effective_domain_policy,
 )
 from app.clock_guard import ClockRollbackGuard
+from app.protection_pause import PAUSE_KEY, pause_seconds_remaining
 from app.command_client import _apply_lab_command, run_command_channel
 from app.daily_quota import evaluate_daily_quota, record_daily_usage, stored_daily_usage
-from app.dns_filter import LocalDnsFilteringProxy
+from app.dns_filter import LOCAL_DOMAINS, LOCAL_DOMAIN_SUFFIXES, REVIEW_RULE_SET_BY, LocalDnsFilteringProxy
 from app.heartbeat_client import HEARTBEAT_INTERVAL_SECONDS
 from app.local_store import LocalStateStore, data_directory
 from app.offline_policy import offline_policy_status
@@ -46,7 +47,7 @@ from app.policy_lab_agent import (
 from app.policy_sync import synchronize_policy_once
 from app.schemas.applications import ApplicationPolicy, ApplicationRule
 from app.schemas.domains import DomainFilterPolicy
-from app.schemas.events import is_application_name, is_second_level_domain
+from app.schemas.events import is_application_name, registrable_domain
 from app.schemas.false_block_reports import FalseBlockReportRequest
 from app.schemas.safe_search import SafeSearchPolicy
 from app.schemas.safety import SafetyExceptionPolicy
@@ -59,20 +60,10 @@ from app.windows_app_controller import HASHES, enforce_applications, foreground_
 
 # A page triggers many lookups; one domain counts once per window.
 DOMAIN_VISIT_WINDOW_SECONDS = 300
-_LOCAL_DOMAIN_SUFFIXES = {"arpa", "home", "internal", "lan", "local", "localdomain"}
-_LOCAL_DOMAINS = {"mshome.net"}
+BLOCK_REPEAT_SECONDS = 60
 GROUP_NAMES = {"study": "Học tập", "games": "Trò chơi"}
 GROUP_SAVE_SECONDS = 60
 PARENT = "Phụ huynh"
-
-
-def _registrable_domain(hostname: str) -> str | None:
-    labels = hostname.split(".")
-    return next((
-        ".".join(labels[index:])
-        for index in range(len(labels) - 1)
-        if is_second_level_domain(".".join(labels[index:]))
-    ), None)
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -96,6 +87,13 @@ class AgentApi:
         self.base_url = base_url.rstrip("/")
         self.context = pinned_client_context(pin, ca_file)
         self.opener = build_opener(ProxyHandler({}), _NoRedirect(), HTTPSHandler(context=self.context))
+
+    @property
+    def server_key_pin(self) -> str:
+        """Public-key pin of the server whose certificate was accepted on this connection."""
+        if self.context.server_key_pin is None:
+            raise RuntimeError("No verified connection to the server yet")
+        return self.context.server_key_pin
 
     def open(self, request: Request):
         if not request.full_url.startswith(self.base_url + "/"):
@@ -206,7 +204,8 @@ def pair_device(base_url: str, pin: str, dns_upstream: str | None = None) -> Non
             "device_id", "child_id", "access_token", "refresh_token", "access_expires_at",
         )},
         "base_url": api.base_url,
-        "certificate_pin": pin,
+        # The installer confirmed this exact certificate. Keep its key, so a renewal does not cut us off.
+        "certificate_pin": api.server_key_pin,
         "dns_upstream": dns_upstream,
     })
 
@@ -271,12 +270,18 @@ class AgentRuntime:
         self.quota_used_seconds = 0
         self.dns_server: LocalDnsFilteringProxy | None = None
         self.dns_tcp_server = None
+        self.dns_ipv6_servers: list = []
+        # Whether Windows uses the filter: "on", "other_account", "unavailable" or None (not expected).
+        self.web_filter: str | None = None
         self.dns_threads: list[threading.Thread] = []
         self.dns_notices: queue.Queue[dict[str, str]] = queue.Queue(maxsize=24)
         self.domain_visits: queue.Queue[tuple[str, str]] = queue.Queue(maxsize=500)
         self._domain_lock = threading.Lock()
         self._domain_seen: dict[str, float] = {}
         self._active_until = 0.0
+        self._next_review_notice = 0.0
+        # Blocked domain -> when it was last looked up, and when it was last reported.
+        self._block_seen: dict[str, tuple[float, float]] = {}
         self.app_notices: queue.Queue[dict[str, str]] = queue.Queue(maxsize=24)
         self.app_thread: threading.Thread | None = None
         self.child_account_sid: str | None = None
@@ -293,6 +298,7 @@ class AgentRuntime:
         # Last synchronized task states; approved entries are cached only after their grant is recorded.
         self.exit_guard = ExitGuard()
         self.reward_task_states: dict[str, str] = {}
+        self.reward_task_notes: dict[str, str] = {}
 
     def start(self) -> None:
         upstream = self.state.get("dns_upstream")
@@ -310,9 +316,17 @@ class AgentRuntime:
                 if self.dns_server is not None:
                     self.dns_server.server_close()
                     self.dns_server = None
+                self.web_filter = "unavailable"
                 self.log(f"Local DNS proxy could not start ({type(exc).__name__})")
             else:
-                for protocol, listener in (("UDP", self.dns_server), ("TCP", self.dns_tcp_server)):
+                try:
+                    self.dns_ipv6_servers = self.dns_server.ipv6_listeners()
+                except OSError as exc:
+                    # Windows without IPv6 has no IPv6 resolver to replace either.
+                    self.log(f"Local IPv6 DNS listener could not start ({type(exc).__name__})")
+                listeners = [("UDP", self.dns_server), ("TCP", self.dns_tcp_server)]
+                listeners += zip(("UDP6", "TCP6"), self.dns_ipv6_servers)
+                for protocol, listener in listeners:
                     worker = threading.Thread(
                         target=listener.serve_forever, kwargs={"poll_interval": 0.25},
                         name=f"OpenGuardDnsProxy{protocol}", daemon=True,
@@ -456,6 +470,8 @@ class AgentRuntime:
         """Return the active time limit as an event subject and an explanation."""
         if self.store.parent_locked(self.state["child_id"]):
             return "parent_lock", "Bố mẹ đã khoá trò chơi. Ứng dụng học tập vẫn dùng được."
+        if self._pause_remaining(payload, now):
+            return None
         local_time = now.astimezone()
         if "weekly_schedule" in payload and evaluate_weekly_schedule(
             payload["weekly_schedule"], local_time=local_time,
@@ -471,6 +487,13 @@ class AgentRuntime:
                 return "daily_quota", "Đã hết hạn mức hôm nay và thời gian lưu bài."
         return None
 
+    def _pause_remaining(self, payload: dict, now: datetime) -> int:
+        # If the wall clock falls behind the persisted guard, restore protection
+        # immediately. A clock rollback must not stretch a permissive window.
+        if (now - datetime.now(timezone.utc)).total_seconds() > 2:
+            return 0
+        return pause_seconds_remaining(payload.get(PAUSE_KEY), now)
+
     def _app_time_limit_reason(self, payload: dict, now: datetime) -> str | None:
         limit = self._time_limit(payload, now)
         return None if limit is None else limit[1]
@@ -484,7 +507,9 @@ class AgentRuntime:
         snapshot = offline_policy_status(self.store, remote_only=True, now=now)
         payload = snapshot["effective_policy"]
         time_reason = self._app_time_limit_reason(payload, now) if "category_filter" in payload else None
-        domains, self._category_blocks = effective_domain_policy(payload, time_reason)
+        domains, self._category_blocks = effective_domain_policy(
+            payload, time_reason, control_host=urlsplit(self.state["base_url"]).hostname,
+        )
         return (
             domains,
             SafetyExceptionPolicy.model_validate(payload["safety_exception_policy"]),
@@ -492,19 +517,41 @@ class AgentRuntime:
         )
 
     def _note_dns_block(self, matched_domain: str, reason: str, rule_set_by: str) -> None:
-        domain = _registrable_domain(matched_domain)
+        domain = registrable_domain(matched_domain)
         if domain is None:
             return
         category_reason = self._category_blocks.get(matched_domain)
         if category_reason is not None:
             reason, rule_set_by = category_reason, RULE_SET_BY
+        needs_review = rule_set_by == REVIEW_RULE_SET_BY
         with self._command_lock:
             if self.device_status not in {"starting", "paired"} or self.stop_event.is_set() or not self.tray_present():
                 return
-            try:
-                self.dns_notices.put_nowait({"domain": domain, "reason": reason, "rule_set_by": rule_set_by})
-            except queue.Full:
-                pass
+            # Opening one page looks the address up dozens of times, and browsers retry by themselves.
+            # The child is told again only after the address was quiet for a while; the report
+            # counts an address that keeps being looked up once per window.
+            now = time.monotonic()
+            with self._domain_lock:
+                seen, reported = self._block_seen.get(domain, (float("-inf"), float("-inf")))
+                tell = now - seen >= BLOCK_REPEAT_SECONDS
+                report = not needs_review and now - reported >= BLOCK_REPEAT_SECONDS
+                if needs_review and tell:
+                    # Do not log every background DNS miss or create automatic requests.
+                    if now > self._active_until or now < self._next_review_notice:
+                        return
+                    self._next_review_notice = now + 10
+                self._block_seen = {
+                    name: times for name, times in self._block_seen.items()
+                    if now - max(times) < BLOCK_REPEAT_SECONDS
+                }
+                self._block_seen[domain] = (now, now if report else reported)
+            if tell:
+                try:
+                    self.dns_notices.put_nowait({"domain": domain, "reason": reason, "rule_set_by": rule_set_by})
+                except queue.Full:
+                    pass
+            if not report:
+                return
             policy = self.store.latest_remote_policy()
             self.store.enqueue_event({
                 "ts": datetime.now(timezone.utc).isoformat(),
@@ -522,8 +569,8 @@ class AgentRuntime:
         Runs on DNS worker threads, so it only touches memory; ``observe_activity``
         writes the events.
         """
-        domain = _registrable_domain(hostname)
-        if domain is None or domain in _LOCAL_DOMAINS or domain.rsplit(".", 1)[-1] in _LOCAL_DOMAIN_SUFFIXES:
+        domain = registrable_domain(hostname)
+        if domain is None or domain in LOCAL_DOMAINS or domain.rsplit(".", 1)[-1] in LOCAL_DOMAIN_SUFFIXES:
             return
         now = time.monotonic()
         with self._domain_lock:
@@ -626,7 +673,7 @@ class AgentRuntime:
     def _note_time_events(self, status: dict[str, object], policy: dict, now: datetime) -> None:
         """Record quota warnings and the moment a time limit starts, once each."""
         policy_id = policy["policy"]["policy_id"]
-        remaining = status["remaining_seconds"]
+        remaining = None if status.get("pause_remaining_seconds") else status["remaining_seconds"]
         if self._warning_tracker.update(remaining, policy_revision=policy["policy"]["revision"]) and remaining:
             self._app_event("quota_warning", "daily_quota", policy_id, remaining)
         limit = self._time_limit(policy["effective_policy"], now)
@@ -645,6 +692,7 @@ class AgentRuntime:
                 "enforcement_enabled": False,
                 "remaining_seconds": None,
                 "dns_proxy_listening": self.dns_server is not None,
+                "web_filter": self.web_filter,
             }
             if self.stop_event.is_set() or self.device_status not in {"starting", "paired"}:
                 self.last_sample = None
@@ -684,6 +732,8 @@ class AgentRuntime:
                 policy["policy"]["policy_id"], policy["effective_policy"], sample["counted_delta_seconds"], day,
             )
             payload = policy["effective_policy"]
+            paused_seconds = self._pause_remaining(payload, self.clock.effective_wall_time)
+            status["pause_remaining_seconds"] = paused_seconds
             if "daily_quota" in payload:
                 self.fractional_usage += sample["counted_delta_seconds"]
                 elapsed = int(self.fractional_usage)
@@ -696,17 +746,19 @@ class AgentRuntime:
                 status.update(
                     remaining_seconds=max(0, quota["limit_seconds"] - quota["used_seconds"]),
                     limit_seconds=quota["limit_seconds"],
-                    quota_warnings_enabled=True,
-                    grace_seconds=quota["grace_seconds"],
-                    quota_lock_due=quota["locked"],
+                    quota_warnings_enabled=not paused_seconds,
+                    grace_seconds=0 if paused_seconds else quota["grace_seconds"],
+                    quota_lock_due=quota["locked"] and not paused_seconds,
                 )
+                if payload.get("lock_windows_on_quota") is True and self.child_account_sid:
+                    status["windows_quota_lock_sid"] = self.child_account_sid
             else:
                 self.quota_used_seconds = 0
             if "weekly_schedule" in payload:
                 schedule = evaluate_weekly_schedule(
                     payload["weekly_schedule"], local_time=effective_local_time,
                 )
-                status["schedule_lock_due"] = schedule["locked"]
+                status["schedule_lock_due"] = schedule["locked"] and not paused_seconds
             status["parent_lock"] = self.store.parent_locked(self.state["child_id"])
             self._note_time_events(status, policy, self.clock.effective_wall_time)
             try:
@@ -734,12 +786,17 @@ class AgentRuntime:
         if self.device_status not in request_states or not self.tray_present() or self.stop_event.is_set():
             raise RuntimeError("The paired device is unavailable")
         token = self.state["access_token"]
-        if action == "extra_time" and set(payload) == {"action"}:
+        note = payload.get("note", "")
+        if not isinstance(note, str) or len(note) > 200:
+            raise ValueError("The note is invalid")
+        note = note.strip()
+        if action == "extra_time" and {"action"} <= set(payload) <= {"action", "note"}:
             with self._command_lock:
                 if self.device_status not in request_states:
                     raise RuntimeError("The paired device is unavailable")
-                self.store.enqueue_event({
-                    "ts": datetime.now(timezone.utc).isoformat(),
+                asked_at = datetime.now(timezone.utc).isoformat()
+                event_id = self.store.enqueue_event({
+                    "ts": asked_at,
                     "device_id": self.state["device_id"],
                     "child_id": self.state["child_id"],
                     "type": "unlock_request",
@@ -747,10 +804,22 @@ class AgentRuntime:
                     "duration_sec": 900,
                     "policy_id": None,
                 })
+                if note:  # The event keeps its seven fields; the words follow separately.
+                    self.store.save_request_note(event_id, asked_at, note)
             return {"queued": True}
-        if action == "false_block" and set(payload) == {"action", "domain"}:
-            report = FalseBlockReportRequest.model_validate({"domain": payload["domain"]})
-            return self.api.post("/reports/false-block", report.model_dump(), token)
+        if action == "false_block" and {"action", "domain"} <= set(payload) <= {"action", "domain", "note"}:
+            report = FalseBlockReportRequest.model_validate({"domain": payload["domain"], "note": note})
+            return self.api.post("/reports/false-block", report.model_dump(exclude_defaults=True), token)
+        if action == "opinions" and set(payload) == {"action"}:
+            with self.api.open(Request(self.api.base_url + "/device/opinions", headers={
+                "Authorization": f"Bearer {token}", "Accept": "application/json",
+            })) as response:
+                return json.load(response)
+        if action == "send_opinion" and set(payload) == {"action", "topic", "text"}:
+            topic, text = payload["topic"], payload["text"]
+            if topic not in ("time", "content", "rule", "other") or not isinstance(text, str) or not 1 <= len(text) <= 300:
+                raise ValueError("The opinion is invalid")
+            return self.api.post("/device/opinions", {"topic": topic, "text": text}, token)
         if action == "responses" and set(payload) == {"action"}:
             with self.api.open(Request(self.api.base_url + "/requests/responses", headers={
                 "Authorization": f"Bearer {token}", "Accept": "application/json",
@@ -769,10 +838,11 @@ class AgentRuntime:
         if action == "reward_task_status" and set(payload) == {"action", "task_id"}:
             # Answered from the last sync; no extra server request per tray poll.
             task_id = str(UUID(str(payload["task_id"])))
-            return {"task_id": task_id, "status": self.reward_task_states.get(task_id)}
-        if action == "submit_reward_task" and set(payload) == {"action", "task_id"}:
+            return {"task_id": task_id, "status": self.reward_task_states.get(task_id),
+                    "note": self.reward_task_notes.get(task_id, "")}
+        if action == "submit_reward_task" and {"action", "task_id"} <= set(payload) <= {"action", "task_id", "note"}:
             task_id = str(UUID(str(payload["task_id"])))
-            return self.api.post(f"/device/reward-tasks/{task_id}/submit", {}, token)
+            return self.api.post(f"/device/reward-tasks/{task_id}/submit", {"note": note} if note else {}, token)
         if action == "ack" and set(payload) == {"action", "decision_id"}:
             decision_id = str(UUID(str(payload["decision_id"])))
             return self.api.post(f"/requests/responses/{decision_id}/ack", {}, token)
@@ -835,7 +905,22 @@ class AgentRuntime:
             if applied:
                 self.log(f"Applied one-time task reward: {minutes} minutes")
             states[task_id] = "approved"
+        self.reward_task_notes = {
+            row["id"]: row["parent_note"][:200] for row in rows
+            if isinstance(row.get("id"), str) and isinstance(row.get("parent_note"), str)
+        }
         self.reward_task_states = states
+
+    def _sync_request_notes(self, token: str) -> None:
+        """Send the child's optional words after their extra-time request was delivered."""
+        for row in self.store.sendable_notes():
+            try:
+                self.api.post("/device/extra-time-notes", {"ts": row["event_ts"], "note": row["note"]}, token)
+            except HTTPError as exc:
+                if exc.code not in {404, 409, 422}:
+                    raise
+                exc.close()  # The request is gone or the server is older; the request itself still stands.
+            self.store.remove_request_note(row["event_id"])
 
     def close(self) -> None:
         self.stop_event.set()
@@ -846,7 +931,7 @@ class AgentRuntime:
                     self._finish_app_session()
                 except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
                     self.log(f"Application session could not be saved ({type(exc).__name__})")
-        for listener in (self.dns_server, self.dns_tcp_server):
+        for listener in (self.dns_server, self.dns_tcp_server, *self.dns_ipv6_servers):
             if listener is not None:
                 listener.shutdown()
                 listener.server_close()
@@ -997,10 +1082,12 @@ class AgentRuntime:
                 usage = stored_daily_usage(self.store, wall.astimezone().date())
                 if usage is not None:
                     quota_used_seconds = usage["used_seconds"]
+            web_filter = self.web_filter if ready else None
             self.api.post("/heartbeat", {
                 "agent_status": "running" if ready else "degraded",
                 "quota_used_seconds": quota_used_seconds,
                 "policy_version": int(cached["revision"]) if cached else 0,
+                **({"web_filter": web_filter} if web_filter else {}),
             }, token)
             self.next_heartbeat = now + HEARTBEAT_INTERVAL_SECONDS
         try:
@@ -1025,6 +1112,7 @@ class AgentRuntime:
         if self.command_thread is None and not self.stop_event.is_set():
             self._start_commands(token)
         _sync_pending_events(base_url, token, self.store, open_api=self.api.open)
+        self._sync_request_notes(token)
         self._sync_reward_tasks(token)
         self._sync_exit_code(token)
 

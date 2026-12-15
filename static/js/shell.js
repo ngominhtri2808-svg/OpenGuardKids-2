@@ -1,30 +1,6 @@
-/* Parent page shell: menu drawer, icon-only menu, child switcher, sign out.
-   Stores only the menu width choice ("slim") in localStorage. */
+/* Parent page shell: menu drawer, child switcher, sign out. */
 (() => {
   "use strict";
-  const NAV_KEY = "ogk-nav", root = document.documentElement;
-  try { if (localStorage.getItem(NAV_KEY) === "slim") root.dataset.nav = "slim"; } catch (_) { /* private mode */ }
-
-  const setUpCollapse = button => {
-    const paint = () => {
-      const slim = root.dataset.nav === "slim";
-      button.setAttribute("aria-pressed", String(slim));
-      button.querySelector("span").textContent = slim ? "Mở rộng menu" : "Thu gọn menu";
-      // With only icons showing, each entry keeps its name as a tooltip.
-      document.querySelectorAll(".og-sidebar .og-nav a, .og-sidebar .og-tool").forEach(item => {
-        const text = item.querySelector(".nav-text, span");
-        if (slim && text) item.title = text.textContent; else if (!item.dataset.notifyToggle) item.removeAttribute("title");
-      });
-    };
-    button.addEventListener("click", () => {
-      const slim = root.dataset.nav !== "slim";
-      if (slim) root.dataset.nav = "slim"; else delete root.dataset.nav;
-      try { if (slim) localStorage.setItem(NAV_KEY, "slim"); else localStorage.removeItem(NAV_KEY); } catch (_) { /* private mode */ }
-      paint();
-    });
-    paint();
-  };
-
   const setUpDrawer = button => {
     const drawer = document.getElementById("og-sidebar"), page = document.querySelector(".og-page");
     let backdrop = null;
@@ -99,7 +75,6 @@
   });
 
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("[data-nav-collapse]").forEach(setUpCollapse);
     document.querySelectorAll("[data-tools-toggle]").forEach(setUpDrawer);
     document.querySelectorAll("[data-child-switch]").forEach(setUpSwitch);
     document.querySelectorAll("#dashboard-logout").forEach(setUpLogout);

@@ -51,6 +51,42 @@ class Parent(Base):
     children: Mapped[list[Child]] = relationship(back_populates="parent")
 
 
+class ParentEmailState(Base):
+    __tablename__ = "parent_email_states"
+
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id", ondelete="CASCADE"), primary_key=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ParentEmailToken(Base):
+    __tablename__ = "parent_email_tokens"
+
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id", ondelete="CASCADE"), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(16), primary_key=True)
+    digest: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SignupInvite(Base):
+    """Hash of an unused one-time sign-up invitation; the row is deleted when it is used."""
+
+    __tablename__ = "signup_invites"
+
+    digest: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ParentProfile(Base):
+    __tablename__ = "parent_profiles"
+
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parents.id", ondelete="CASCADE"), primary_key=True)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    key_id: Mapped[str] = mapped_column(String(64))
+
+
 class ParentTotp(Base):
     """Encrypted TOTP enrollment and replay/attempt state for one parent."""
 
@@ -68,6 +104,13 @@ class ParentTotp(Base):
     last_used_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ParentRecoveryCode(Base):
+    __tablename__ = "parent_recovery_codes"
+
+    parent_id: Mapped[str] = mapped_column(ForeignKey("parent_totp.parent_id", ondelete="CASCADE"), primary_key=True)
+    digest: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
 
 
 class Child(Base):
@@ -141,6 +184,19 @@ class DeviceHeartbeat(Base):
     agent_status: Mapped[str] = mapped_column(String(16))
     quota_used_seconds: Mapped[int] = mapped_column(Integer)
     reported_policy_version: Mapped[int] = mapped_column(Integer)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DeviceWebFilter(Base):
+    """Latest web-filter state of a device; no row means the agent reported none.
+
+    A separate table so existing databases gain it through ``create_all``.
+    """
+
+    __tablename__ = "device_web_filters"
+
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -379,6 +435,18 @@ class ChildDeletionDevice(Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class DetachedDeletionTicket(Base):
+    """Wipe ticket scoped to a device after its owning account has been erased."""
+
+    __tablename__ = "detached_deletion_tickets"
+    __table_args__ = (Index("ix_detached_deletion_device", "device_id_hash"),)
+
+    deletion_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    device_id_hash: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    child_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class RewardTask(Base):
     """Parent-assigned task; one approval grants at most one reward."""
 
@@ -400,3 +468,52 @@ class RewardTask(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RequestNote(Base):
+    """Optional words one side wrote for a request; at most one note per author."""
+
+    __tablename__ = "request_notes"
+    __table_args__ = (
+        CheckConstraint("kind IN ('extra_time','false_block','reward')", name="ck_request_note_kind"),
+        CheckConstraint("author IN ('child','parent')", name="ck_request_note_author"),
+        UniqueConstraint("kind", "ref_id", "author", name="uq_request_note"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    # usage_events.id, false_block_reports.id or reward_tasks.id, depending on ``kind``.
+    ref_id: Mapped[str] = mapped_column(String(36))
+    author: Mapped[str] = mapped_column(String(8))
+    text_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    text_nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    text_key_id: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
+
+
+class ChildOpinion(Base):
+    """Something the child chose to tell the parent, not tied to a request."""
+
+    __tablename__ = "child_opinions"
+    __table_args__ = (
+        CheckConstraint("topic IN ('time','content','rule','other')", name="ck_child_opinion_topic"),
+        CheckConstraint("status IN ('new','seen','replied')", name="ck_child_opinion_status"),
+        Index("ix_child_opinion_child_created", "child_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    child_id: Mapped[str] = mapped_column(ForeignKey("children.id"))
+    device_id: Mapped[str] = mapped_column(ForeignKey("devices.id"), index=True)
+    topic: Mapped[str] = mapped_column(String(16))
+    text_ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    text_nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    text_key_id: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="new")
+    reply_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    reply_nonce: Mapped[bytes | None] = mapped_column(LargeBinary(12), nullable=True)
+    reply_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    child_acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

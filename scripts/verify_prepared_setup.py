@@ -18,6 +18,8 @@ from check_prepared_upgrade import DeviceEnrollment, check_target
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from verify_task018_certificate_pin import create_certificate
 
+from app.security.tls import public_key_sha256_pin
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SHELL_CHECK = r"""
@@ -93,6 +95,18 @@ def check_upgrade_targets(folder: Path) -> None:
     state = {"base_url": origin, "certificate_pin": pin}
     enrollment.write(state)
     check_target(enrollment, origin + "/", pin.upper(), incoming_trust, certificate)
+    # A new pairing stores the key of that certificate; the package still names the certificate.
+    enrollment.write(state | {"certificate_pin": public_key_sha256_pin(ssl.PEM_cert_to_DER_cert(certificate.read_text()))})
+    check_target(enrollment, origin, pin, incoming_trust, certificate)
+    stranger, _ = create_certificate(folder, "stranger")
+    try:
+        check_target(enrollment, origin, hashlib.sha256(ssl.PEM_cert_to_DER_cert(stranger.read_text())).hexdigest(),
+                     incoming_trust, stranger)
+    except ValueError as exc:
+        assert "Server origin or certificate pin" in str(exc)
+    else:
+        raise AssertionError("Upgrade accepted a server with another key")
+    enrollment.write(state)
     for wrong_origin, wrong_pin in (("https://127.0.0.1:18443", pin), (origin, "0" * 64)):
         try:
             check_target(enrollment, wrong_origin, wrong_pin, incoming_trust, certificate)

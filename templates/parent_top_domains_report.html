@@ -1,5 +1,5 @@
 {% extends "_parent_base.html" %}
-{% from "_ui.html" import empty, report_tabs %}
+{% from "_ui.html" import empty, report_tabs, activity_icon %}
 {% set nav_active = "top_domains" %}
 {% block title %}Trang web mở nhiều{% endblock %}
 {% block content %}
@@ -8,7 +8,7 @@
 <section class="card" aria-label="Xếp hạng trang web theo lượt mở">
   {% if has_usage %}
   <div class="bars" role="list">
-    {% for item in domains %}<div class="barrow ranked" role="listitem"><span class="rank">{{ item.rank }}</span><span class="name" title="{{ item.domain }}">{{ item.domain }}</span><div class="track" aria-hidden="true"><div class="fill" style="--width:{{ item.width_percent }}%"></div></div><span class="value">{{ item.count }} lượt</span></div>{% endfor %}
+    {% for item in domains %}<div class="barrow ranked" role="listitem"><span class="rank">{{ item.rank }}</span><span class="name" title="{{ item.domain }}">{{ activity_icon(item.domain, true) }}{{ item.domain }}</span><div class="track" aria-hidden="true"><div class="fill" style="--width:{{ item.width_percent }}%"></div></div><span class="value">{{ item.count }} lượt</span></div>{% endfor %}
   </div>
   <p class="summary">{{ top_queries }} lượt trong danh sách <span class="muted">(tổng cộng {{ total_queries }} lượt, {{ total_domains }} trang web)</span></p>
   {% else %}

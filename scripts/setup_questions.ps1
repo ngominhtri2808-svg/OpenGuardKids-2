@@ -195,7 +195,7 @@ function Read-ServerOrigin([string]$Pin, [string]$Runtime, [string]$CaFile) {
 function Read-DnsChoice([switch]$AutomaticOnly) {
     while ($true) {
         if ($AutomaticOnly) {
-            $answer = (Read-SetupAnswer 'Lọc web IPv4 khi chỉ trẻ đăng nhập: Enter để tự động hoặc off để tắt').ToLowerInvariant()
+            $answer = (Read-SetupAnswer 'Lọc web khi chỉ trẻ đăng nhập: Enter để tự động hoặc off để tắt').ToLowerInvariant()
             if ($answer -in '', 'auto', 'off') { return $answer }
             Write-SetupProblem 'Nhấn Enter để bật tự động, hoặc gõ off.'
             continue

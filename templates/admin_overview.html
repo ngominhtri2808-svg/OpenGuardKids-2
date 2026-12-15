@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản trị hệ thống — OpenGuard Kids</title>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/parent.css">
+  <style>
+    .platform { width: min(100% - 2rem, 960px); margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) 0; }
+    .platform-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .platform-header h1 { margin: 0 0 .4rem; font-size: clamp(1.65rem, 4vw, 2.5rem); }
+    .platform-header p { margin: 0; }
+    .platform-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; margin: 0 0 1rem; }
+    .platform-metrics .card { margin: 0; padding: 1.25rem; }
+    .platform-metrics dt { font-weight: 600; }
+    .platform-metrics dd { margin: .6rem 0 0; font-size: 2.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .platform-metrics .online { border-top: 3px solid var(--c-primary, #50dbed); }
+    .platform-connection { padding: 1.25rem; }
+    .platform-connection h2 { font-size: 1.1rem; margin: 0 0 .65rem; }
+    .platform-connection progress { display: block; width: 100%; height: .75rem; margin: .85rem 0; accent-color: var(--c-primary, #50dbed); }
+    .platform-footer { margin-top: 1.25rem; }
+  </style>
+</head>
+<body>
+  <main class="platform">
+    {% set rate = (100 * counts.recent / counts.devices) | round | int if counts.devices else 0 %}
+    <header class="platform-header">
+      <div>
+        <h1>Quản trị hệ thống</h1>
+        <p class="muted">{{ "Bản xem thử với số liệu mẫu" if demo else "Tổng quan tài khoản và kết nối thiết bị" }}</p>
+      </div>
+      <a class="btn btn-secondary" href="/admin">Tải lại số liệu</a>
+    </header>
+    <dl class="platform-metrics">
+      <div class="card"><dt>Tài khoản phụ huynh</dt><dd>{{ counts.accounts }}</dd></div>
+      <div class="card"><dt>Thiết bị đang ghép</dt><dd>{{ counts.devices }}</dd></div>
+      <div class="card online"><dt>Thiết bị vừa liên lạc</dt><dd>{{ counts.recent }}</dd></div>
+    </dl>
+    <section class="card platform-connection">
+      <h2>Tình trạng kết nối</h2>
+      {% if counts.devices %}
+      <p><strong>{{ rate }}%</strong> · {{ counts.recent }}/{{ counts.devices }} thiết bị vừa liên lạc</p>
+      <progress aria-label="Tỷ lệ thiết bị vừa liên lạc" max="100" value="{{ rate }}">{{ rate }}%</progress>
+      <p class="muted">Chưa có tín hiệu gần đây từ {{ counts.devices - counts.recent }} thiết bị.</p>
+      {% else %}
+      <p class="muted">Chưa có thiết bị đang ghép.</p>
+      {% endif %}
+    </section>
+    {% if not demo %}<footer class="platform-footer"><a href="/parent/dashboard">Về Dashboard phụ huynh</a></footer>{% endif %}
+  </main>
+</body>
+</html>

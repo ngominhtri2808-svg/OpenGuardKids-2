@@ -7,26 +7,33 @@ import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
     AuditRecord,
+    AuthSession,
     Child,
     ChildDeletionDevice,
     ChildDeletionRequest,
     ChildExitCode,
     ChildViewSession,
     Command,
+    DetachedDeletionTicket,
     DeviceLabel,
     Device,
     DeviceHeartbeat,
+    DeviceWebFilter,
     EventBatchKey,
+    ChildOpinion,
     FalseBlockReport,
     PairingCode,
     PairingConsent,
+    Parent,
+    ParentTotp,
     Policy,
     RequestDecision,
+    RequestNote,
     RewardTask,
     UsageEvent,
 )
@@ -53,11 +60,14 @@ def pending_deletion_for_child(session: Session, child_id: str) -> ChildDeletion
 
 def _erase_server_child_records(session: Session, child_id: str, device_ids: list[str]) -> None:
     # Answered requests are found through their events and reports, so this runs first.
+    parent_id = session.get(Child, child_id).parent_id
     session.execute(
         delete(AuditRecord)
-        .where(child_audit_scope(session.get(Child, child_id).parent_id, child_id))
+        .where(child_audit_scope(parent_id, child_id))
         .execution_options(synchronize_session=False)
     )
+    session.execute(delete(RequestNote).where(RequestNote.child_id == child_id))
+    session.execute(delete(ChildOpinion).where(ChildOpinion.child_id == child_id))
     session.execute(delete(RewardTask).where(RewardTask.child_id == child_id))
     session.execute(delete(RequestDecision).where(RequestDecision.child_id == child_id))
     session.execute(delete(UsageEvent).where(UsageEvent.child_id == child_id))
@@ -66,14 +76,15 @@ def _erase_server_child_records(session: Session, child_id: str, device_ids: lis
         session.execute(delete(EventBatchKey).where(EventBatchKey.device_id.in_(device_ids)))
         session.execute(delete(Command).where(Command.child_id == child_id))
         session.execute(delete(DeviceHeartbeat).where(DeviceHeartbeat.device_id.in_(device_ids)))
+        session.execute(delete(DeviceWebFilter).where(DeviceWebFilter.device_id.in_(device_ids)))
         session.execute(delete(DeviceLabel).where(DeviceLabel.device_id.in_(device_ids)))
         session.execute(
             delete(AuditRecord).where(
-                AuditRecord.parent_id == session.get(Child, child_id).parent_id,
+                AuditRecord.parent_id == parent_id,
                 (AuditRecord.object_id.in_(device_ids)) | (AuditRecord.actor_id.in_(device_ids)),
             )
         )
-    session.execute(delete(AuditRecord).where(AuditRecord.object_id == child_id))
+    session.execute(delete(AuditRecord).where(AuditRecord.parent_id == parent_id, AuditRecord.object_id == child_id))
     session.execute(delete(ChildExitCode).where(ChildExitCode.child_id == child_id))
     session.execute(delete(Policy).where(Policy.child_id == child_id))
     session.execute(delete(ChildViewSession).where(ChildViewSession.child_id == child_id))
@@ -113,6 +124,8 @@ def request_child_data_deletion(
 
     existing = pending_deletion_for_child(session, child_id)
     if existing is not None:
+        if existing.parent_id != parent_id:
+            raise ChildDeletionError("child_not_found")
         pending = session.scalar(
             select(func.count()).select_from(ChildDeletionDevice).where(
                 ChildDeletionDevice.deletion_id == existing.id,
@@ -159,6 +172,46 @@ def request_child_data_deletion(
     return ChildDeletionProgress(deletion.id, pending, not devices)
 
 
+def erase_parent_account(session: Session, parent_id: str) -> int:
+    """Erase the parent and all owned records in one transaction."""
+    child_ids = list(session.scalars(select(Child.id).where(Child.parent_id == parent_id)))
+    for child_id in child_ids:
+        request_child_data_deletion(session, parent_id=parent_id, child_id=child_id)
+
+    tickets = session.execute(
+        select(ChildDeletionRequest, ChildDeletionDevice)
+        .join(ChildDeletionDevice, ChildDeletionDevice.deletion_id == ChildDeletionRequest.id)
+        .where(ChildDeletionRequest.parent_id == parent_id)
+    ).all()
+    pending = 0
+    for deletion, ticket in tickets:
+        pending += int(ticket.acknowledged_at is None)
+        session.add(DetachedDeletionTicket(
+            deletion_id=deletion.id, device_id_hash=ticket.device_id_hash,
+            child_id=deletion.child_id if ticket.acknowledged_at is None else None,
+            acknowledged_at=ticket.acknowledged_at,
+        ))
+    session.flush()
+
+    session.execute(delete(Device).where(Device.child_id.in_(select(Child.id).where(Child.parent_id == parent_id))))
+    session.execute(delete(Child).where(Child.parent_id == parent_id))
+    session.execute(delete(ChildDeletionRequest).where(ChildDeletionRequest.parent_id == parent_id))
+    session.execute(delete(AuditRecord).where(AuditRecord.parent_id == parent_id))
+    session.execute(delete(AuthSession).where(AuthSession.parent_id == parent_id))
+    session.execute(delete(ParentTotp).where(ParentTotp.parent_id == parent_id))
+    # Profile, email credentials and recovery codes use database cascades.
+    session.execute(delete(Parent).where(Parent.id == parent_id))
+    return pending
+
+
+def detached_deletion_for_device(session: Session, device_id: str) -> DetachedDeletionTicket | None:
+    return session.scalar(select(DetachedDeletionTicket).where(
+        DetachedDeletionTicket.device_id_hash == device_id_digest(device_id),
+        DetachedDeletionTicket.child_id.is_not(None),
+        DetachedDeletionTicket.acknowledged_at.is_(None),
+    ))
+
+
 def pending_deletion_for_device(
     session: Session,
     *,
@@ -199,7 +252,16 @@ def acknowledge_child_data_deletion(
         )
     ).first()
     if match is None:
-        raise ChildDeletionError("deletion_ticket_not_found")
+        ticket_key = (deletion_id, device_id_digest(device_id))
+        detached = session.get(DetachedDeletionTicket, ticket_key)
+        if detached is None:
+            raise ChildDeletionError("deletion_ticket_not_found")
+        session.execute(update(DetachedDeletionTicket).where(
+            DetachedDeletionTicket.deletion_id == ticket_key[0],
+            DetachedDeletionTicket.device_id_hash == ticket_key[1],
+            DetachedDeletionTicket.acknowledged_at.is_(None),
+        ).values(child_id=None, acknowledged_at=current))
+        return True
     deletion, ticket = match
     if ticket.acknowledged_at is not None:
         return deletion.completed_at is not None

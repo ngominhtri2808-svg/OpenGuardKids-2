@@ -8,28 +8,28 @@
 {% block title %}Cài lên máy của con{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Cài lên máy của {{ child_name }}</h1><p>Giữ trang này mở trên điện thoại hoặc máy của bạn, và làm theo trên máy tính của con.</p></div></div>
-<div class="note warn page-note">{{ icon('alert') }}<div><strong>Bản thử nghiệm.</strong> Bộ cài hiện chỉ chạy trong máy ảo Hyper-V dùng để thử. Trên máy tính thật, bộ cài sẽ dừng và không thay đổi gì.</div></div>
+<div class="note warn page-note">{{ icon('alert') }}<div><strong>Bản thử nghiệm.</strong> {% if ogk_is_lab() %}Bộ cài hiện chỉ chạy trong máy ảo Hyper-V dùng để thử. Trên máy tính thật, bộ cài sẽ dừng và không thay đổi gì.{% else %}Bộ cài thay đổi DNS và chạy dịch vụ quyền hệ thống trên máy của con. Hãy sao lưu máy và chỉ cài trên máy của gia đình bạn.{% endif %}</div></div>
 {% if details %}
 <ol class="steps">
   <li class="card"><h2>Chuẩn bị máy của con</h2>
     <ul>
-      <li>Máy ảo chạy Windows 11 64-bit, kết nối được tới máy chủ này.</li>
+      <li>{% if ogk_is_lab() %}Máy ảo chạy Windows 11 64-bit, kết nối được tới máy chủ này.{% else %}Windows 11 hoặc Windows 10 22H2, bản 64-bit trên máy Intel hoặc AMD, có kết nối mạng.{% endif %}</li>
       <li>Con dùng một tài khoản Windows thường, không có quyền quản trị. Bạn giữ mật khẩu của tài khoản quản trị.</li>
-      <li>Đã cài <a href="https://www.python.org/downloads/windows/" target="_blank" rel="noreferrer">Python 3.11 trở lên, bản 64-bit</a>, chọn cài cho mọi người dùng.</li>
+      {% if ogk_is_lab() %}<li>Đã cài <a href="https://www.python.org/downloads/windows/" target="_blank" rel="noreferrer">Python 3.11 trở lên, bản 64-bit</a>, chọn cài cho mọi người dùng.</li>{% endif %}
     </ul></li>
   <li class="card"><h2>Tải bộ cài trên máy của con</h2>
     <p>Mở trình duyệt trên máy của con và gõ địa chỉ dưới đây. Không cần đăng nhập tài khoản của bạn trên máy đó.</p>
     {{ copy_value(origin ~ '/install', 'địa chỉ tải') }}
     {% if ogk_is_lab() %}<p class="help">Trình duyệt có thể báo chứng chỉ chưa được tin cậy vì đây là máy chủ thử. Mã ở bước 4 giúp bạn chắc chắn đúng máy chủ.</p>{% endif %}</li>
   <li class="card"><h2>Giải nén rồi mở bộ cài</h2>
-    <p>Bấm chuột phải vào <strong>OpenGuardKids-Setup.zip</strong>, chọn <strong>Extract All</strong>. Trong thư mục vừa giải nén, mở <strong>OpenGuardKids-Agent-Lab-Setup.exe</strong> và nhập mật khẩu quản trị khi Windows hỏi.</p>
+    <p>Bấm chuột phải vào <strong>OpenGuardKids-Setup.zip</strong>, chọn <strong>Extract All</strong>. Trong thư mục vừa giải nén, mở <strong>{{ installer_name }}</strong> và nhập mật khẩu quản trị khi Windows hỏi.</p>
     <p class="help">Bộ cài thử nghiệm chưa có chữ ký số nên Windows có thể cảnh báo. Chỉ tiếp tục nếu bạn vừa tải file từ đúng địa chỉ ở bước 2.</p></li>
   <li class="card"><h2>Trả lời các câu hỏi</h2>
     <p>Chọn tài khoản Windows của con. Khi bộ cài hiện <strong>Mã chứng chỉ</strong>, so với mã này. Giống hệt thì gõ <strong>c</strong>; khác một ký tự thì gõ <strong>k</strong> rồi đóng bộ cài.</p>
     {{ copy_value(details.pin, 'mã chứng chỉ') }}
     <p>Khi bộ cài hỏi <strong>Địa chỉ máy chủ</strong>, nhập:</p>
     {{ copy_value(origin, 'địa chỉ máy chủ') }}
-    <p>Ở câu hỏi DNS, nhấn Enter. Sau đó gõ <strong>c</strong> để bắt đầu cài.</p></li>
+    <p>Ở câu hỏi {% if ogk_is_lab() %}DNS{% else %}lọc web{% endif %}, nhấn Enter. Sau đó gõ <strong>c</strong> để bắt đầu cài.</p></li>
   <li class="card"><h2>Nhập mã ghép</h2>
     <p>Khi bộ cài hỏi mã ghép, tạo mã ở đây rồi nhập vào máy của con. Mã hết hạn sau 10 phút và không hiện ra khi gõ.</p>
     <button class="btn btn-primary pair-button" type="button" data-child-id="{{ child_id }}">{{ icon('key') }}Tạo mã ghép</button>
@@ -45,7 +45,7 @@
 {% endblock %}
 {% block scripts %}
 <script>window.OGK_CSRF = {{ csrf_token|tojson }};</script>
-<script src="/static/js/pairing.js?v=20261213t"></script>
+<script src="/static/js/pairing.js?v=20261213cyber"></script>
 <script>
 document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", async () => {
   const label = button.querySelector("span");

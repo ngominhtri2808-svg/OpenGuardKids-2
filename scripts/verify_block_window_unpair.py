@@ -161,7 +161,7 @@ def verify_server(sessions) -> None:
     with sessions() as db:
         html = parent_policies.parent_dashboard(page, db).body.decode()
     check("/parent/devices/dev-b/remove" in html and "dev-a" not in html, "the dashboard list is wrong")
-    check("1 thiết bị đã ghép" in html, "the removed computer is still counted")
+    check("1/1 máy đang kết nối" in html or "0/1 máy đang kết nối" in html, "the removed computer is still counted")
     print("Dashboard lists and counts only paired computers: PASS")
 
 
@@ -178,7 +178,7 @@ class Enrollment:
         self.state = dict(state)
 
     def api(self, *_args) -> SimpleNamespace:
-        return SimpleNamespace(base_url="https://lab.invalid", post=lambda *_a: {
+        return SimpleNamespace(base_url="https://lab.invalid", server_key_pin="key-pin", post=lambda *_a: {
             "device_id": "new-device", "child_id": "new-kid", "access_token": "a", "refresh_token": "r",
             "access_expires_at": "2030-01-01T00:00:00+00:00",
         })

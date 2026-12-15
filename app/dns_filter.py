@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping
 from typing import Any, BinaryIO
 
 from app.schemas.domains import DomainFilterPolicy
+from app.schemas.events import registrable_domain
 from app.schemas.safe_search import SafeSearchPolicy
 from app.schemas.safety import SafetyExceptionPolicy
 from app.safe_search import safe_search_cname_target
@@ -19,6 +20,20 @@ from app.safety_exceptions import is_safety_exception
 
 class DnsQueryError(ValueError):
     """Malformed or unsupported DNS query packet."""
+
+
+REVIEW_UNKNOWN_DOMAINS = "review_unknown_domains"
+REVIEW_REASON = "Trang này chưa được phân loại. Hãy gửi yêu cầu để phụ huynh duyệt."
+REVIEW_RULE_SET_BY = "Quy tắc chờ duyệt trang web"
+LOCAL_DOMAIN_SUFFIXES = {"arpa", "home", "internal", "lan", "local", "localdomain"}
+LOCAL_DOMAINS = {"mshome.net"}
+
+
+class ReviewedDomainPolicy(DomainFilterPolicy):
+    """Agent-side derived rules. Catalogue and Backend exceptions are local inputs."""
+
+    catalogued_hosts: frozenset[str]
+    control_host: str | None = None
 
 
 def _canonical_hostname(value: str) -> str:
@@ -114,6 +129,13 @@ def decide_domain(
         if _domain_matches(host, rule):
             matches.append((rule.count("."), "allow", rule))
     if not matches:
+        if isinstance(domain_policy, ReviewedDomainPolicy) and host != domain_policy.control_host:
+            domain = registrable_domain(host)
+            suffixes = (".".join(labels[index:]) for index in range(len(labels) - 1))
+            if (domain and domain not in LOCAL_DOMAINS and labels[-1] not in LOCAL_DOMAIN_SUFFIXES
+                    and not any(suffix in domain_policy.catalogued_hosts for suffix in suffixes)):
+                return {"hostname": host, "action": "block", "reason": "pending_parent_approval",
+                        "matched_domain": domain}
         return {"hostname": host, "action": "forward", "reason": "no_matching_rule", "matched_domain": ""}
 
     # A more specific rule wins; allow wins if specificity is exactly tied.
@@ -276,7 +298,7 @@ class _FilteringDnsHandler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         query, client_socket = self.request
         if len(query) >= 12:
-            response = self.server.resolve_dns(query)
+            response = getattr(self.server, "resolver", self.server).resolve_dns(query)
             client_socket.sendto(response, self.client_address)
 
 
@@ -296,9 +318,21 @@ class _TcpDnsHandler(socketserver.StreamRequestHandler):
 class _TcpDnsListener(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
+    def __init__(self, resolver: LocalDnsFilteringProxy, *, ipv6: bool = False) -> None:
+        self.resolver = resolver
+        self.address_family = socket.AF_INET6 if ipv6 else socket.AF_INET
+        super().__init__(("::1", resolver.server_address[1]) if ipv6 else resolver.server_address, _TcpDnsHandler)
+
+
+class _UdpIpv6Listener(socketserver.ThreadingUDPServer):
+    allow_reuse_address = False
+    daemon_threads = True
+    max_packet_size = 65535
+    address_family = socket.AF_INET6
+
     def __init__(self, resolver: LocalDnsFilteringProxy) -> None:
         self.resolver = resolver
-        super().__init__(resolver.server_address, _TcpDnsHandler)
+        super().__init__(("::1", resolver.server_address[1]), _FilteringDnsHandler)
 
 
 class LocalDnsFilteringProxy(socketserver.ThreadingUDPServer):
@@ -376,6 +410,15 @@ class LocalDnsFilteringProxy(socketserver.ThreadingUDPServer):
     def tcp_listener(self) -> socketserver.ThreadingTCPServer:
         return _TcpDnsListener(self)
 
+    def ipv6_listeners(self) -> list[socketserver.BaseServer]:
+        """The same filter on ::1, for networks that also hand out an IPv6 resolver."""
+        udp = _UdpIpv6Listener(self)
+        try:
+            return [udp, _TcpDnsListener(self, ipv6=True)]
+        except OSError:
+            udp.server_close()
+            raise
+
     def _note_resolved(self, hostname: str, qtype: int, qclass: int, decision: Mapping[str, object]) -> None:
         """Report an answered address lookup, never one for a school or rescue service."""
         if (
@@ -399,9 +442,14 @@ class LocalDnsFilteringProxy(socketserver.ThreadingUDPServer):
         if self.debug:
             print(f"DNS query: {hostname} type={qtype} class={qclass}", flush=True)
         if decision["action"] == "block":
-            if self.on_blocked_domain is not None:
+            needs_review = decision["reason"] == "pending_parent_approval"
+            if self.on_blocked_domain is not None and (not needs_review or (qclass == 1 and qtype in {1, 28})):
                 try:
-                    self.on_blocked_domain(str(decision["matched_domain"]), self.block_reason, self.block_rule_set_by)
+                    self.on_blocked_domain(
+                        str(decision["matched_domain"]),
+                        REVIEW_REASON if needs_review else self.block_reason,
+                        REVIEW_RULE_SET_BY if needs_review else self.block_rule_set_by,
+                    )
                 except Exception as exc:
                     if self.debug:
                         print(f"Block notice callback failed: {type(exc).__name__}", flush=True)

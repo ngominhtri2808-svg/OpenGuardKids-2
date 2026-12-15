@@ -19,6 +19,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "app/openguard.ico",
+    "app/activity-icons.png",
+    "app/tray_page.html",
+    "app/webview2/WebView2Loader.dll",
+    "app/webview2/LICENSE.txt",
     "README.md",
     "PRIVACY.md",
     "LAB_WINDOWS_VM.md",

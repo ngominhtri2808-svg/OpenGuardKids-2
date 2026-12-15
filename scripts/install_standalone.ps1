@@ -16,6 +16,40 @@ function Start-StandaloneService([string]$Name) {
     throw 'Service chưa mở kênh cục bộ. Xem sự kiện OpenGuard Kids trong Event Viewer.'
 }
 
+function Get-KeptAccount([string]$DataRoot) {
+    # Trả về tài khoản của trẻ nếu dữ liệu để lại còn đủ để dùng tiếp.
+    foreach ($name in 'device-enrollment.dpapi', 'policy-trust.json', 'child-account.sid') {
+        if (-not (Test-Path -LiteralPath (Join-Path $DataRoot $name) -PathType Leaf)) { return }
+    }
+    try {
+        $sid = New-Object Security.Principal.SecurityIdentifier ([IO.File]::ReadAllText((Join-Path $DataRoot 'child-account.sid')).Trim())
+        $account = $sid.Translate([Security.Principal.NTAccount]).Value
+    } catch { return }
+    if (-not (Get-ChildAccountProblem $account)) { return $account }
+}
+
+function Read-KeptData([string]$DataRoot) {
+    # Dữ liệu của lần cài trước: trả về tài khoản để dùng tiếp, hoặc xóa để ghép mới.
+    if ((Get-Item -LiteralPath $DataRoot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'ProgramData\OpenGuardKids là một liên kết. Không cài để tránh ghi nhầm chỗ.'
+    }
+    foreach ($name in 'dns-ipv4-backup.json', 'browser-dns-backup.json') {
+        if (Test-Path -LiteralPath (Join-Path $DataRoot $name)) {
+            throw "Lần gỡ trước chưa trả xong cài đặt mạng của Windows ($name). Chưa cài để không mất bản ghi này."
+        }
+    }
+    $account = Get-KeptAccount $DataRoot
+    if ($account) {
+        Write-Host "Máy này còn dữ liệu OpenGuard của lần cài trước, cho tài khoản $account."
+        Write-Host 'Dùng tiếp thì không cần mã ghép mới. Nếu đã bấm "Gỡ máy" trên trang phụ huynh, hãy chọn k để ghép lại.'
+        if (Read-SetupYesNo 'Dùng tiếp dữ liệu cũ?') { return $account }
+    } else {
+        Write-Host 'Máy này còn dữ liệu OpenGuard của lần cài trước nhưng không đủ để dùng tiếp.'
+    }
+    if (-not (Read-SetupYesNo 'Xóa dữ liệu cũ trên máy này để cài và ghép mới? Không khôi phục được.')) { throw 'Đã hủy cài đặt.' }
+    Remove-Item -LiteralPath $DataRoot -Recurse -Force
+}
+
 function Install-StandaloneAgent([string]$SourceRoot) {
     if ([int](Get-CimInstance Win32_OperatingSystem).BuildNumber -lt 19045 -or
         @(Get-CimInstance Win32_Processor | Where-Object Architecture -ne 9).Count) {
@@ -40,13 +74,18 @@ function Install-StandaloneAgent([string]$SourceRoot) {
         }
         if (-not (Read-SetupYesNo 'Cập nhật hoặc sửa bản x64 hiện có, giữ dữ liệu ghép đôi?')) { throw 'Đã hủy cài đặt.' }
     } else {
-        if ((Test-Path -LiteralPath $installRoot) -or (Test-Path -LiteralPath $dataRoot) -or
+        if ((Test-Path -LiteralPath $installRoot) -or
             (Test-Path -LiteralPath $uninstall) -or (Test-Path -LiteralPath $linkFile) -or
             (Get-ScheduledTask -TaskName 'OpenGuard Kids Tray' -ErrorAction SilentlyContinue)) {
-            throw 'Còn dữ liệu hoặc đăng ký OpenGuard Kids. Dùng VM sạch hoặc lưu trữ bản cũ trước.'
+            throw 'Bản OpenGuard Kids trước chưa được gỡ hết. Gỡ bằng Settings > Apps rồi chạy lại bộ cài.'
         }
-        $packagedPython = Join-Path $SourceRoot 'runtime\python.exe'
-        $answers = Read-SetupAnswers @($env:OPENGUARD_SETUP_FOLDER, (Get-Location).ProviderPath) -PackagedRuntime $packagedPython
+        $keptAccount = if (Test-Path -LiteralPath $dataRoot) { Read-KeptData $dataRoot }
+        if ($keptAccount) {
+            $answers = [pscustomobject]@{ ChildAccount = $keptAccount }
+        } else {
+            $packagedPython = Join-Path $SourceRoot 'runtime\python.exe'
+            $answers = Read-SetupAnswers @($env:OPENGUARD_SETUP_FOLDER, (Get-Location).ProviderPath) -PackagedRuntime $packagedPython
+        }
         $addDesktop = -not (Test-Path -LiteralPath $desktopLink) -and (Read-SetupYesNo 'Tạo lối tắt trên Desktop?')
     }
 
@@ -83,17 +122,21 @@ function Install-StandaloneAgent([string]$SourceRoot) {
         [IO.Directory]::Move($pending, $installRoot)
         $promoted = $true
         if (-not $upgrade) {
-            # Create with a protected DACL before writing any credentials or provisioning IPC.
-            $acl = New-Object Security.AccessControl.DirectorySecurity
-            $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
-            $pendingData = Join-Path $env:ProgramData ('OpenGuardKids-New-' + [guid]::NewGuid().ToString('N'))
-            [IO.Directory]::CreateDirectory($pendingData, $acl) | Out-Null
-            [IO.Directory]::Move($pendingData, $dataRoot)
-            $createdData = $true
+            if (-not $keptAccount) {
+                # Create with a protected DACL before writing any credentials or provisioning IPC.
+                $acl = New-Object Security.AccessControl.DirectorySecurity
+                $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+                $pendingData = Join-Path $env:ProgramData ('OpenGuardKids-New-' + [guid]::NewGuid().ToString('N'))
+                [IO.Directory]::CreateDirectory($pendingData, $acl) | Out-Null
+                [IO.Directory]::Move($pendingData, $dataRoot)
+                $createdData = $true
+            }
             & (Join-Path $PSScriptRoot 'provision_task030_acl.ps1') -ChildAccount $answers.ChildAccount
-            Copy-Item -LiteralPath $answers.PolicyTrustFile -Destination (Join-Path $dataRoot 'policy-trust.json')
-            if ($answers.ServerCaFile) {
-                Copy-Item -LiteralPath $answers.ServerCaFile -Destination (Join-Path $dataRoot 'server-ca.pem')
+            if (-not $keptAccount) {
+                Copy-Item -LiteralPath $answers.PolicyTrustFile -Destination (Join-Path $dataRoot 'policy-trust.json')
+                if ($answers.ServerCaFile) {
+                    Copy-Item -LiteralPath $answers.ServerCaFile -Destination (Join-Path $dataRoot 'server-ca.pem')
+                }
             }
             Invoke-AgentCommand $python @('install')
             Register-TrayAtSignIn -Account $answers.ChildAccount -InstallRoot $installRoot -PackagedRuntime
@@ -120,12 +163,14 @@ function Install-StandaloneAgent([string]$SourceRoot) {
                 New-ItemProperty -Path $uninstall -Name $value.Key -Value $value.Value -PropertyType String | Out-Null
             }
             New-ItemProperty -Path $uninstall -Name NoModify -Value 1 -PropertyType DWord | Out-Null
-            Start-StandaloneService $serviceName
-            Stop-Service -Name $serviceName
-            $pairArgs = @('pair', $answers.ServerOrigin.AbsoluteUri, $answers.CertificatePin)
-            if ($answers.DnsUpstream) { $pairArgs += $answers.DnsUpstream }
-            Invoke-AgentCommand $python $pairArgs
-            $paired = $true
+            if (-not $keptAccount) {
+                Start-StandaloneService $serviceName
+                Stop-Service -Name $serviceName
+                $pairArgs = @('pair', $answers.ServerOrigin.AbsoluteUri, $answers.CertificatePin)
+                if ($answers.DnsUpstream) { $pairArgs += $answers.DnsUpstream }
+                Invoke-AgentCommand $python $pairArgs
+                $paired = $true
+            }
         }
         Start-StandaloneService $serviceName
         $task = Get-ScheduledTask -TaskName 'OpenGuard Kids Tray'
@@ -164,5 +209,5 @@ function Stop-StandaloneTray([string]$InstallRoot) {
     $scriptPath = Join-Path $InstallRoot 'app\tray_agent.py'
     Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" |
         Where-Object { $_.ExecutablePath -eq $trayPath -and $_.CommandLine -and $_.CommandLine.Contains('"' + $scriptPath + '"') } |
-        ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }

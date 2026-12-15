@@ -1,5 +1,5 @@
 {% extends "_parent_base.html" %}
-{% from "_ui.html" import empty, report_tabs %}
+{% from "_ui.html" import empty, report_tabs, activity_icon %}
 {% set nav_active = "top_apps" %}
 {% block title %}Ứng dụng dùng nhiều{% endblock %}
 {% block content %}
@@ -8,7 +8,7 @@
 <section class="card" aria-label="Xếp hạng ứng dụng theo thời lượng">
   {% if has_usage %}
   <div class="bars" role="list">
-    {% for app in apps %}<div class="barrow ranked" role="listitem"><span class="rank">{{ app.rank }}</span><span class="name" title="{{ app.name }}">{{ app.name }}</span><div class="track" aria-hidden="true"><div class="fill" style="--width:{{ app.width_percent }}%"></div></div><span class="value">{{ app.duration }}</span></div>{% endfor %}
+    {% for app in apps %}<div class="barrow ranked" role="listitem"><span class="rank">{{ app.rank }}</span><span class="name" title="{{ app.name }}">{{ activity_icon(app.name) }}{{ app.name }}</span><div class="track" aria-hidden="true"><div class="fill" style="--width:{{ app.width_percent }}%"></div></div><span class="value">{{ app.duration }}</span></div>{% endfor %}
   </div>
   <p class="summary">Tổng {{ apps|length }} ứng dụng đang hiện: {{ top_total }}{% if total_apps > apps|length %} <span class="muted">(trong {{ total_apps }} ứng dụng)</span>{% endif %}</p>
   {% else %}

@@ -26,3 +26,7 @@ TASK-019 device-token verification: PASS
 ```
 
 Script dùng hai thiết bị và dữ liệu tổng hợp trong SQLite tạm; đồng hồ giả lập kiểm tra hết hạn mà không cần chờ thực tế.
+
+## Bổ sung 15/12/2026: sau khi khôi phục cơ sở dữ liệu
+
+Bản sao lưu chứa hash refresh token cũ hơn token mà máy con đang giữ. `restore` thay hash bằng một dấu hiệu riêng; máy chủ nhận đúng một refresh token còn hạn, có chữ ký hợp lệ của thiết bị đó rồi xoay token như thường. Trong khoảng này, token cũ đã xoay nhưng chưa quá 30 ngày cũng có thể được dùng trước. Chấp nhận rủi ro đó vì nếu không, mọi máy con phải ghép lại sau mỗi lần khôi phục.

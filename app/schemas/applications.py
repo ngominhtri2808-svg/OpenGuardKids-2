@@ -47,3 +47,23 @@ class ApplicationPolicy(BaseModel):
         if len(set(names)) != len(names):
             raise ValueError("application names without a hash must be unique")
         return self
+
+
+class CatalogApplicationHash(BaseModel):
+    """A parent-approved executable version for an existing catalogue entry."""
+
+    model_config = ConfigDict(extra="forbid", str_to_lower=True)
+
+    process_name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,120}\.exe$", max_length=128)
+    sha256: str = Field(pattern=r"^[A-Fa-f0-9]{64}$")
+
+
+class ApplicationPolicyWriteRequest(ApplicationPolicy):
+    catalog_hashes: list[CatalogApplicationHash] | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def require_unique_catalog_hashes(self) -> ApplicationPolicyWriteRequest:
+        hashes = [item.sha256 for item in self.catalog_hashes or []]
+        if len(set(hashes)) != len(hashes):
+            raise ValueError("catalogue application hashes must be unique")
+        return self

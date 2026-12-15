@@ -12,6 +12,7 @@
       <p class="status-line" id="add-status" role="status" aria-live="polite"></p>
     </div>
     <p class="help" id="new-site-help">Dán cả địa chỉ cũng được. Lựa chọn áp dụng cho cả trang, ví dụ youtube.com gồm cả m.youtube.com.</p>
+    <p class="help">Trang trẻ đã mở trước khi bị chặn có thể còn hiện một thời gian từ bản trình duyệt đã lưu. Muốn thử ngay, nhấn Ctrl + F5 trên máy của trẻ.</p>
     <div class="two site-lists">
       <div class="domain-panel blocked"><h3>{{ icon('blocked') }}Bị chặn <span class="muted" data-count="blocked"></span></h3><p class="help">Trẻ không mở được các trang này.</p><ul class="site-list" data-list="blocked" data-empty="Chưa chặn trang nào."></ul></div>
       <div class="domain-panel allowed"><h3>{{ icon('check') }}Luôn cho phép <span class="muted" data-count="allowed"></span></h3><p class="help">Vẫn mở được dù thuộc nhóm bị lọc bên dưới.</p><ul class="site-list" data-list="allowed" data-empty="Chưa có trang nào."></ul></div>
@@ -33,6 +34,10 @@
   <div class="card-head"><div><h2>Lọc theo nhóm nội dung</h2><p>Dành cho trẻ 6–11 tuổi, áp dụng cho trang web và ứng dụng phổ biến đã được phân nhóm. Danh sách bạn nhập ở trên luôn được ưu tiên.</p></div></div>
   <form id="protection-form" data-unsaved="input,select,textarea" data-csrf="{{ csrf_token }}" data-url="/parent/children/{{ child_id }}/protection">
     <label class="switch"><input id="category-enabled" type="checkbox" role="switch" {% if category_enabled %}checked{% endif %}>Bật lọc theo nhóm</label>
+    {% if review_unknown_domains is defined %}
+    <label class="switch"><input id="review-unknown-domains" type="checkbox" role="switch" {% if review_unknown_domains %}checked{% endif %}>Chặn trang chưa phân loại, chờ phụ huynh duyệt</label>
+    <p class="help">Cần Agent hỗ trợ. Khi bật, trẻ có thể xin mở trang từ Tray. Ngoại lệ trường học, cứu hộ và danh sách cho phép vẫn được áp dụng.</p>
+    {% endif %}
     <div class="rows section-gap">
       {% for item in categories %}
       <label class="category-row"><span>{{ item.label }}<span class="help">{{ item.help }}</span></span>
@@ -145,14 +150,17 @@
     busy(saveProtection, true); say(protectionStatus, "Đang lưu…");
     const category_filter = enabled.checked ? Object.fromEntries(selects.map(select => [select.name, select.value])) : null;
     try {
-      await api(protection.dataset.url, { method: "PUT", csrf: protection.dataset.csrf, body: { category_filter, school_portal_domains: domainsFrom("school"), rescue_service_domains: domainsFrom("rescue") } });
+      const body = {category_filter, school_portal_domains: domainsFrom("school"), rescue_service_domains: domainsFrom("rescue")};
+      const review = document.getElementById("review-unknown-domains");
+      if (review) body.review_unknown_domains = review.checked;
+      await api(protection.dataset.url, {method: "PUT", csrf: protection.dataset.csrf, body});
       protection.dispatchEvent(new Event("ogk-saved"));
       say(protectionStatus, "Đã lưu. Máy của trẻ sẽ nhận ở lần đồng bộ kế tiếp.", "ok");
     } catch (error) { say(protectionStatus, `Không lưu được: ${error.message}`, "error"); }
     finally { busy(saveProtection, false); }
   });
 
-  const reasons = { safety_exception: "trang luôn mở được", no_matching_rule: "chưa có cài đặt nào cho trang này", block_rule: "nằm trong danh sách bị chặn", allow_rule: "nằm trong danh sách cho phép", category_rule: "theo nhóm nội dung bạn chọn" };
+  const reasons = { safety_exception: "trang luôn mở được", no_matching_rule: "chưa có cài đặt nào cho trang này", block_rule: "nằm trong danh sách bị chặn", allow_rule: "nằm trong danh sách cho phép", category_rule: "theo nhóm nội dung bạn chọn", pending_parent_approval: "trang chưa phân loại, chờ phụ huynh duyệt" };
   const previewStatus = document.getElementById("preview-status"), previewButton = document.getElementById("preview");
   document.getElementById("preview-form").addEventListener("submit", async event => {
     event.preventDefault();

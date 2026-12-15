@@ -90,6 +90,39 @@ $script:asked = @(); $script:queue = New-Object System.Collections.Queue; $scrip
 $refused = $false
 try { Read-ServerOrigin ('0' * 64) | Out-Null } catch { $refused = $_.Exception.Message -like 'Unexpected question*' }
 Expect $refused 'a server with another certificate was accepted'
+
+# Data kept by an uninstall: used again, replaced, or left alone. Only a temporary folder is touched.
+. (Join-Path $env:OGK_ROOT 'scripts\install_standalone.ps1')
+function Get-ChildAccountProblem([string]$Account) { if ($script:badAccount) { 'administrator' } }
+$me = [Security.Principal.WindowsIdentity]::GetCurrent()
+$kept = Join-Path $env:OGK_TEST 'kept'
+function Keep([string[]]$Names) {
+    if (Test-Path $kept) { Remove-Item $kept -Recurse -Force }
+    New-Item -ItemType Directory (Join-Path $kept 'IPC') | Out-Null
+    foreach ($name in $Names) { Set-Content (Join-Path $kept $name) 'x' }
+    [IO.File]::WriteAllText((Join-Path $kept 'child-account.sid'), $me.User.Value) }
+function Decide([string[]]$Answers) {
+    $script:queue = New-Object System.Collections.Queue
+    $Answers | ForEach-Object { $script:queue.Enqueue($_) }
+    $result = try { Read-KeptData $kept } catch { "ERR $($_.Exception.Message)" }
+    Expect ($script:queue.Count -eq 0) 'unused kept-data answers'
+    return $result }
+$full = 'device-enrollment.dpapi', 'policy-trust.json'
+Keep $full
+Expect ((Decide 'c') -eq $me.Name -and (Test-Path $kept)) 'kept pairing was not offered'
+Expect ((Decide 'k', 'k') -like 'ERR*' -and (Test-Path $kept)) 'refusing both must change nothing'
+Expect (-not (Decide 'k', 'c') -and -not (Test-Path $kept)) 'old data was not removed for a new pairing'
+Keep 'policy-trust.json'
+Expect (-not (Decide 'c') -and -not (Test-Path $kept)) 'incomplete data must only be offered for removal'
+Keep $full; $script:badAccount = $true
+Expect ((Decide 'k') -like 'ERR*') 'an account that is now an administrator must not be used again'
+$script:badAccount = $false
+foreach ($name in 'dns-ipv4-backup.json', 'browser-dns-backup.json') {
+    Keep ($full + $name)
+    $script:queue = New-Object System.Collections.Queue
+    $refused = try { Read-KeptData $kept; '' } catch { $_.Exception.Message }
+    Expect ($refused -like "*$name*" -and (Test-Path $kept)) 'unrestored Windows settings must stop the setup'
+}
 'QUESTIONS PASS'
 """
 
@@ -128,6 +161,7 @@ def verify_questions(folder: Path) -> None:
         server.shutdown()
         server.server_close()
     assert "QUESTIONS PASS" in result.stdout, (result.stdout[-1500:], result.stderr[-1500:])
+    print("Kept data: used again, replaced only with consent, never over unrestored settings: PASS")
     print("Files found, wrong answers asked again, other certificates refused: PASS")
 
 
@@ -157,7 +191,7 @@ def verify_pairing_retry(folder: Path) -> None:
 
     enrollment = SimpleNamespace(
         path=folder / "absent", trust_file=None, write=saved.append,
-        api=lambda *_args: SimpleNamespace(base_url="https://lab.invalid", post=post),
+        api=lambda *_args: SimpleNamespace(base_url="https://lab.invalid", post=post, server_key_pin="key-pin"),
     )
 
     def pair(answers: list[str], results: list[object]) -> str:
@@ -174,7 +208,7 @@ def verify_pairing_retry(folder: Path) -> None:
         return output.getvalue()
 
     text = pair(["short", "AAAA2222", "BBBB3333", "CCCC4444"], [404, 410, accepted])
-    assert len(saved) == 1 and saved[0]["device_id"] == "d"
+    assert len(saved) == 1 and saved[0]["device_id"] == "d" and saved[0]["certificate_pin"] == "key-pin"
     assert "hết hạn" in text and "AAAA2222" not in text and "BBBB3333" not in text
     try:
         pair(["DDDD5555"], [503])

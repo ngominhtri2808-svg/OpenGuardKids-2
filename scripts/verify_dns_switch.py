@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import winreg
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -31,6 +34,9 @@ $ErrorActionPreference = 'Stop'
 $script:A = @{ ifIndex = 7; Name = 'Synthetic A'; InterfaceGuid = '{11111111-1111-4111-8111-111111111111}' }
 $script:B = @{ ifIndex = 9; Name = 'Synthetic B'; InterfaceGuid = '{22222222-2222-4222-8222-222222222222}' }
 $script:Static = @{ 7 = ''; 9 = '' }
+$script:Static6 = @{ 7 = ''; 9 = '' }
+$script:Has6 = $true
+$script:Fail6 = $false
 $script:Dhcp = @{ 7 = '192.0.2.1'; 9 = '198.51.100.1' }
 $script:FailReset = $false
 function Get-NetAdapter { param($InterfaceIndex)
@@ -38,19 +44,24 @@ function Get-NetAdapter { param($InterfaceIndex)
     if ($InterfaceIndex) { $all | Where-Object ifIndex -eq $InterfaceIndex } else { $all } }
 function Get-ItemProperty { param($LiteralPath)
     $index = if ($LiteralPath -like '*11111111*') { 7 } elseif ($LiteralPath -like '*22222222*') { 9 } else { throw "unexpected $LiteralPath" }
-    [pscustomobject]@{ NameServer = $script:Static[$index] } }
+    [pscustomobject]@{ NameServer = if ($LiteralPath -like '*\Tcpip6\*') { $script:Static6[$index] } else { $script:Static[$index] } } }
 function Get-DnsClientServerAddress { param($InterfaceIndex, $AddressFamily)
     $index = [int]$InterfaceIndex
+    if ($AddressFamily -eq 'IPv6') {
+        $value = if ($script:Static6[$index]) { $script:Static6[$index] } else { '2001:db8::53' }
+        return [pscustomobject]@{ InterfaceIndex = $index; Family = 6; ServerAddresses = @($value -split ',') } }
     $value = if ($script:Static[$index]) { $script:Static[$index] } else { $script:Dhcp[$index] }
-    [pscustomobject]@{ InterfaceIndex = $index; ServerAddresses = @($value -split ',') } }
+    [pscustomobject]@{ InterfaceIndex = $index; Family = 4; ServerAddresses = @($value -split ',') } }
 function Set-DnsClientServerAddress { param($InputObject, [string[]]$ServerAddresses, [switch]$ResetServerAddresses, $Confirm)
     $index = [int]$InputObject.InterfaceIndex
-    if ($ResetServerAddresses) { $script:Static[$index] = ''; if ($script:FailReset) { throw 'interrupted' } }
+    # The strictest reading of the cmdlet: a reset clears both families.
+    if ($ResetServerAddresses) { $script:Static[$index] = ''; $script:Static6[$index] = ''; if ($script:FailReset) { throw 'interrupted' } }
+    elseif ($InputObject.Family -eq 6) { if ($script:Fail6) { throw 'no IPv6' }; $script:Static6[$index] = $ServerAddresses -join ',' }
     else { $script:Static[$index] = $ServerAddresses -join ',' } }
 function Clear-DnsClientCache { }
 function Get-CimInstance { [pscustomobject]@{ State = 'Running'; ProcessId = 42 } }
-function Get-NetUDPEndpoint { [pscustomobject]@{ OwningProcess = 42 } }
-function Get-NetTCPConnection { [pscustomobject]@{ OwningProcess = 42 } }
+function Get-NetUDPEndpoint { param($LocalAddress) if ($LocalAddress -eq '::1' -and -not $script:Has6) { return }; [pscustomobject]@{ OwningProcess = 42 } }
+function Get-NetTCPConnection { param($LocalAddress) if ($LocalAddress -eq '::1' -and -not $script:Has6) { return }; [pscustomobject]@{ OwningProcess = 42 } }
 
 $source = Get-Content -LiteralPath $env:OGK_DNS_SCRIPT -Raw
 $guardStart = $source.IndexOf('$principal = ')
@@ -61,6 +72,8 @@ $source = $source.Remove($guardStart, $guardEnd - $guardStart)
 $rootLine = "`$root = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'OpenGuardKids'"
 if (-not $source.Contains($rootLine)) { throw 'Data folder line not found.' }
 $source = $source.Replace($rootLine, '$root = $env:OGK_DNS_ROOT')
+if (($source -split 'HKLM:\\SOFTWARE\\Policies').Count -ne 6) { throw 'Browser policy paths not found.' }
+$source = $source.Replace('HKLM:\SOFTWARE\Policies', "$env:OGK_POLICY_KEY\Policies")
 foreach ($name in 'Set-DnsClientServerAddress', 'Get-DnsClientServerAddress', 'Clear-DnsClientCache', 'Get-NetAdapter', 'Get-ItemProperty') {
     if ((Get-Command $name).CommandType -ne 'Function') { throw "$name is not synthetic." }
 }
@@ -103,6 +116,60 @@ foreach ($action in { Off }, { On 7 }) {
     try { & $action; throw 'missed' } catch { Check ($_.Exception.Message -like '*changed after backup*') 'an administrator change is kept' }
 }
 Check ($script:Static[7] -eq '203.0.113.53') 'the administrator DNS stays'
+$script:Static[7] = '127.0.0.1'
+Off
+
+# IPv6
+On 7
+Check ($script:Static6[7] -eq '::1') 'the IPv6 resolver of the network is replaced as well'
+Off
+Check ($script:Static[7] -eq '' -and $script:Static6[7] -eq '') 'both families return'
+$script:Static6[7] = '2001:db8::a,2001:db8::b'
+On 7; Off
+Check ($script:Static[7] -eq '' -and $script:Static6[7] -eq '2001:db8::a,2001:db8::b') 'static IPv6 servers survive the IPv4 reset'
+$script:Static6[7] = ''
+On 7
+$script:Static6[7] = '2001:db8::99'
+try { Off; throw 'missed' } catch { Check ($_.Exception.Message -like '*IPv6 DNS settings changed after backup*') 'an administrator IPv6 change is kept' }
+Check ($script:Static6[7] -eq '2001:db8::99' -and $script:Static[7] -eq '127.0.0.1') 'nothing is half restored'
+$script:Static6[7] = '::1'; Off
+$script:Fail6 = $true
+try { On 7; throw 'missed' } catch { Check ($_.Exception.Message -eq 'no IPv6') 'synthetic IPv6 failure' }
+$script:Fail6 = $false
+Check ($script:Static[7] -eq '' -and -not (Test-Path $backup)) 'a failed IPv6 switch gives IPv4 back'
+$script:Has6 = $false
+On 7
+Check ($script:Static[7] -eq '127.0.0.1' -and $script:Static6[7] -eq '') 'without an IPv6 listener only IPv4 is switched'
+Off; $script:Has6 = $true
+# A backup of an earlier version has no IPv6 entry.
+On 7
+$old = Get-Content $backup -Raw | ConvertFrom-Json; $old.PSObject.Properties.Remove('IPv6')
+$old | ConvertTo-Json | Set-Content $backup -Encoding UTF8; $script:Static6[7] = ''
+On 7
+Check ($script:Static6[7] -eq '::1' -and (Get-Content $backup -Raw | ConvertFrom-Json).IPv6.Source -eq 'automatic') 'an older switch is renewed'
+Off
+
+# Browser policies
+function Policy([string]$Key, [string]$Name) {
+    $item = Get-Item -LiteralPath "$env:OGK_POLICY_KEY\Policies\$Key" -ErrorAction SilentlyContinue
+    if ($item) { $item.GetValue($Name) } }
+$edge = 'Microsoft\Edge'; $chrome = 'Google\Chrome'; $firefox = 'Mozilla\Firefox\DNSOverHTTPS'
+Check ((Policy $edge DnsOverHttpsMode) -eq 'off' -and (Policy $chrome DnsOverHttpsMode) -eq 'off' -and
+    (Policy $firefox Enabled) -eq 0 -and (Policy $firefox Locked) -eq 1) 'encrypted browser DNS is off and stays off after sign-out'
+& $script:Dns -Mode Restore -RemoveBrowserPolicy
+Check (-not (Get-ChildItem "$env:OGK_POLICY_KEY\Policies")) 'uninstall leaves no policy key behind'
+New-Item "$env:OGK_POLICY_KEY\Policies\$chrome" -Force | Out-Null
+New-ItemProperty "$env:OGK_POLICY_KEY\Policies\$chrome" -Name DnsOverHttpsMode -Value automatic | Out-Null
+New-ItemProperty "$env:OGK_POLICY_KEY\Policies\$chrome" -Name HomepageLocation -Value about:blank | Out-Null
+On 7
+Check ((Policy $chrome DnsOverHttpsMode) -eq 'off') 'an existing policy is replaced'
+Set-ItemProperty "$env:OGK_POLICY_KEY\Policies\$edge" -Name DnsOverHttpsMode -Value secure
+On 7
+Check ((Policy $edge DnsOverHttpsMode) -eq 'secure') 'a later administrator change is not fought'
+& $script:Dns -Mode Restore -RemoveBrowserPolicy
+Check ((Policy $chrome DnsOverHttpsMode) -eq 'automatic' -and (Policy $chrome HomepageLocation) -eq 'about:blank' -and
+    (Policy $edge DnsOverHttpsMode) -eq 'secure') 'uninstall returns earlier policies only'
+& $script:Dns -Mode Restore -RemoveBrowserPolicy
 'PASS'
 """
 
@@ -112,11 +179,17 @@ def verify_script() -> None:
     with tempfile.TemporaryDirectory(prefix="ogk-dns-") as temp:
         harness = Path(temp) / "harness.ps1"
         harness.write_text(HARNESS, encoding="utf-8-sig")
-        result = subprocess.run(
-            [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(harness)],
-            env={**os.environ, "OGK_DNS_ROOT": temp, "OGK_DNS_SCRIPT": str(ROOT / "scripts/lab_dns.ps1")},
-            capture_output=True, text=True, timeout=90,
-        )
+        policy_key = f"Software\\OpenGuardKids-Test-{os.getpid()}"
+        winreg.CreateKey(winreg.HKEY_CURRENT_USER, policy_key + "\\Policies").Close()
+        try:
+            result = subprocess.run(
+                [str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(harness)],
+                env={**os.environ, "OGK_DNS_ROOT": temp, "OGK_DNS_SCRIPT": str(ROOT / "scripts/lab_dns.ps1"),
+                     "OGK_POLICY_KEY": "HKCU:\\" + policy_key},
+                capture_output=True, text=True, timeout=90,
+            )
+        finally:
+            subprocess.run(["reg.exe", "delete", "HKCU\\" + policy_key, "/f"], check=True, capture_output=True)
     assert result.returncode == 0 and result.stdout.strip().endswith("PASS"), result.stdout + result.stderr
     print("DNS script: apply, repeat, network change, interruption, administrator change and restore: PASS")
 
@@ -141,8 +214,9 @@ def verify_switch() -> None:
                     "Guest": "SYNTHETIC", "InterfaceGuid": network.guid,
                     "Source": "static" if network.static else "automatic",
                     "Servers": list(network.static or network.dhcp),
+                    "IPv6": {"Source": "automatic", "Servers": []},
                 }), encoding="utf-8-sig")
-                network = NetworkDns(network.index, network.guid, ("127.0.0.1",), network.dhcp)
+                network = NetworkDns(network.index, network.guid, ("127.0.0.1",), network.dhcp, ("::1",))
             else:
                 (root / BACKUP_NAME).unlink()
                 network = NetworkDns(network.index, network.guid, (), network.dhcp)
@@ -159,6 +233,7 @@ def verify_switch() -> None:
         with patch.object(dns_switch, "time", SimpleNamespace(monotonic=lambda: now)):
             tick(True)
             assert not calls, "offline must not touch Windows DNS"
+            assert switch.state is None, "no network is not a filter fault"
             network = NetworkDns(7, GUID_A, (), ("192.0.2.1",))
             switch.start()
             assert not calls and upstreams == ["192.0.2.1"], "start learns the upstream at once"
@@ -166,8 +241,8 @@ def verify_switch() -> None:
             assert not calls and upstreams == ["192.0.2.1"], "nobody signed in: only the upstream is known"
             tick(True)
             tick(True)
-            assert calls == [("Apply", 7)]
-            network = NetworkDns(7, GUID_A, ("127.0.0.1",), ("192.0.2.200",))
+            assert calls == [("Apply", 7)] and switch.state == "on"
+            network = NetworkDns(7, GUID_A, ("127.0.0.1",), ("192.0.2.200",), ("::1",))
             tick(True)
             assert upstreams[-1] == "192.0.2.200" and len(calls) == 1, "a new DHCP resolver is followed in place"
             network = NetworkDns(9, GUID_B, (), ("198.51.100.1",))
@@ -176,6 +251,7 @@ def verify_switch() -> None:
             tick(False)
             tick(False)
             assert calls[2:] == [("Restore", None)], "sign-out restores once"
+            assert switch.state is None
 
             network = NetworkDns(7, GUID_A, ("203.0.113.53",), ("192.0.2.1",))
             tick(True)
@@ -187,14 +263,17 @@ def verify_switch() -> None:
             before = len(calls)
             tick(True)
             assert len(calls) == before, "without a resolver the switch must stay off"
+            assert switch.state == "unavailable"
 
             network, fail = NetworkDns(7, GUID_A, (), ("192.0.2.1",)), True
             tick(True)
             tick(True, 10)
             assert len(calls) == before + 1, "a failure waits before it retries"
+            assert switch.state == "unavailable", "a failure must be visible"
             fail = False
             tick(True, 30)
             assert len(calls) == before + 2 and "127.0.0.1" not in upstreams
+            assert switch.state == "on", "a later success clears the fault"
         assert sum("requires attention" in line for line in logs) == 1
         assert not any(part in " ".join(logs) for part in ("192.0.2", "198.51", "203.0.113")), "logs hold no addresses"
     print("Service switch: offline, sign-in, new network, sign-out, static DNS, missing DNS and retry: PASS")
@@ -215,6 +294,24 @@ def verify_upstream() -> None:
             except ValueError:
                 continue
             raise AssertionError(f"{bad} must be refused")
+        blocked = b"\x56\x78\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03net\x00\x00\x1c\x00\x01"
+        proxy.policy = DomainFilterPolicy(blocked_domains=["example.net"])
+        udp6, tcp6 = proxy.ipv6_listeners()
+        for listener in (udp6, tcp6):
+            threading.Thread(target=listener.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        try:
+            assert udp6.server_address[0] == tcp6.server_address[0] == "::1", "only loopback may be served"
+            with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as client:
+                client.settimeout(3)
+                client.sendto(blocked, ("::1", 45953))
+                assert client.recv(512)[3] & 0x0F == 5, "IPv6 UDP must be filtered"
+            with socket.create_connection(("::1", 45953), timeout=3) as client:
+                client.sendall(len(blocked).to_bytes(2, "big") + blocked)
+                assert client.recv(512)[5] & 0x0F == 5, "IPv6 TCP must be filtered"
+        finally:
+            for listener in (udp6, tcp6):
+                listener.shutdown()
+                listener.server_close()
     finally:
         proxy.server_close()
     print("Proxy waits for an upstream and never forwards to itself: PASS")
@@ -302,35 +399,43 @@ def verify_quick_restore() -> None:
     with tempfile.TemporaryDirectory(prefix="ogk-quick-") as temp:
         root = Path(temp)
         backup = root / BACKUP_NAME
-        static = {GUID_A: ("127.0.0.1",)}
+        static = {(GUID_A, 4): ("127.0.0.1",), (GUID_A, 6): ()}
         broken = False
 
         def save(**changes: object) -> None:
             backup.write_text(json.dumps({"Guest": socket.gethostname(), "InterfaceGuid": GUID_A,
                                           "Source": "automatic", "Servers": ["192.0.2.1"], **changes}),
                               encoding="utf-8-sig")
-            static[GUID_A] = ("127.0.0.1",)
+            static[GUID_A, 4] = ("127.0.0.1",)
+            static[GUID_A, 6] = ("::1",) if changes.get("IPv6") else ()
 
-        def write(guid: str, servers: tuple[str, ...]) -> None:
+        def write(guid: str, servers: tuple[str, ...], family: int) -> None:
             if broken:
                 raise OSError("synthetic")
-            static[guid] = servers
+            static[guid, family] = servers
 
         def restore() -> bool:
-            return dns_switch.restore_quickly(root, read=static.__getitem__, write=write)
+            return dns_switch.restore_quickly(root, read=lambda guid, family: static[guid, family], write=write)
 
         assert not restore(), "nothing to undo"
         save()
-        assert restore() and static[GUID_A] == () and not backup.exists()
+        assert restore() and static[GUID_A, 4] == () and not backup.exists()
         save(Source="static", Servers=["192.0.2.10", "192.0.2.11"])
-        assert restore() and static[GUID_A] == ("192.0.2.10", "192.0.2.11") and not backup.exists()
+        assert restore() and static[GUID_A, 4] == ("192.0.2.10", "192.0.2.11") and not backup.exists()
+        save(IPv6={"Source": "automatic", "Servers": []})
+        assert restore() and static[GUID_A, 4] == static[GUID_A, 6] == () and not backup.exists()
+        save(IPv6={"Source": "static", "Servers": ["2001:db8::a"]})
+        assert restore() and static[GUID_A, 6] == ("2001:db8::a",)
+        save(IPv6={"Source": "automatic", "Servers": []})
+        static[GUID_A, 6] = ("2001:db8::99",)
+        assert not restore() and static[GUID_A, 4] == ("127.0.0.1",) and backup.exists(), "changed IPv6 DNS stays"
         for changes in ({"Guest": "ANOTHER"}, {"Source": "other"}, {"Source": "static", "Servers": ["bad"]},
                         {"InterfaceGuid": GUID_B}, {"InterfaceGuid": "bad"}):
             save(**changes)
-            assert not restore() and static[GUID_A] == ("127.0.0.1",) and backup.exists(), changes
+            assert not restore() and static[GUID_A, 4] == ("127.0.0.1",) and backup.exists(), changes
         save()
-        static[GUID_A] = ("203.0.113.53",)
-        assert not restore() and static[GUID_A] == ("203.0.113.53",) and backup.exists(), "administrator DNS must stay"
+        static[GUID_A, 4] = ("203.0.113.53",)
+        assert not restore() and static[GUID_A, 4] == ("203.0.113.53",) and backup.exists(), "administrator DNS must stay"
         save()
         broken = True
         assert not restore() and backup.exists(), "a failed write must keep the backup"
@@ -352,6 +457,7 @@ def verify_quick_restore() -> None:
 def verify_packaged_scripts() -> None:
     uninstall = (ROOT / "scripts/uninstall_agent.ps1").read_text(encoding="utf-8-sig")
     assert uninstall.index("Stop-Service") < uninstall.index("-Mode Restore") < uninstall.index("sc.exe delete")
+    assert "-RemoveBrowserPolicy" in uninstall, "uninstall must give the browsers their settings back"
     install = (ROOT / "scripts/install_agent.ps1").read_text(encoding="utf-8-sig")
     assert install.count("'lab_dns.ps1') -Destination $installRoot") == 2 and "set-dns-upstream default" in install
     print("Uninstall stops the service before restoring DNS; install and update ship the DNS script: PASS")

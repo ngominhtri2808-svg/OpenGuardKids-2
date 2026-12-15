@@ -288,13 +288,16 @@ class OpenGuardKidsService(win32serviceutil.ServiceFramework):
                     channel.wait_for_tray()
                     if dns_switch is not None:
                         dns_switch.update(filtering=False)
+                        runtime.web_filter = None
                 elif not channel.tray_present():
                     servicemanager.LogInfoMsg(
                         f"{SERVICE_DISPLAY_NAME} stopping because the visible tray heartbeat is unavailable"
                     )
                     break
                 elif dns_switch is not None and channel.tray_active():
-                    dns_switch.update(filtering=not standalone or child_is_only_session())
+                    alone = not standalone or child_is_only_session()
+                    dns_switch.update(filtering=alone)
+                    runtime.web_filter = dns_switch.state if alone else "other_account"
                 if runtime is not None and not runtime.thread.is_alive():
                     if runtime.stop_event.is_set():
                         break

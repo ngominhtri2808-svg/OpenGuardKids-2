@@ -12,6 +12,7 @@ from app.models import Device, FalseBlockReport
 from app.schemas.false_block_reports import FalseBlockReportRequest, FalseBlockReportResponse
 from app.security.data_cipher import DataCipher
 from app.security.device_tokens import DeviceTokenError, validate_access_token
+from app.services.child_voice import save_note
 
 
 router = APIRouter(tags=["false-block reports"])
@@ -40,7 +41,8 @@ def create_false_block_report(
     if device is None or device.revoked_at is not None:
         raise HTTPException(status_code=401, detail="device_unavailable")
     try:
-        encrypted = DataCipher.from_environment().encrypt_text(
+        cipher = DataCipher.from_environment()
+        encrypted = cipher.encrypt_text(
             payload.domain,
             purpose="false_block_reports.domain",
         )
@@ -55,6 +57,9 @@ def create_false_block_report(
         domain_key_id=encrypted.key_id,
     )
     db.add(report)
+    db.flush()
+    save_note(db, cipher, child_id=device.child_id, kind="false_block", ref_id=report.id, author="child",
+              text=payload.note)
     db.commit()
     db.refresh(report)
     return FalseBlockReportResponse(report_id=report.id, status=report.status, created_at=report.created_at)

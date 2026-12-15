@@ -1,5 +1,7 @@
 # Báo cáo nâng cấp UI/UX OpenGuard Kids
 
+Lượt Cyber Security Premium cuối ngày 13/12/2026 có biên bản riêng với phạm vi, kiểm thử và bộ cài x64. [Xem biên bản](../../evidence/cyber-security-ui-20261213.md)
+
 Ngày 13/12/2026. Trạng thái ghi theo bốn mức: PASS, FAIL, NOT RUN, BLOCKED.
 
 ## 1. Kết luận

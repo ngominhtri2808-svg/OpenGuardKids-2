@@ -105,6 +105,13 @@ class LocalStateStore:
             if "batch_size" not in event_columns:
                 connection.execute("ALTER TABLE pending_events ADD COLUMN batch_size INTEGER")
             connection.execute(
+                """CREATE TABLE IF NOT EXISTS pending_notes (
+                    event_id TEXT PRIMARY KEY,
+                    event_ts TEXT NOT NULL,
+                    note TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
                 """CREATE TABLE IF NOT EXISTS daily_quota_state (
                     local_day TEXT PRIMARY KEY,
                     used_seconds INTEGER NOT NULL CHECK (used_seconds >= 0),
@@ -346,6 +353,27 @@ class LocalStateStore:
             )
         return event_id
 
+    def save_request_note(self, event_id: str, event_ts: str, note: str) -> None:
+        """Keep the child's optional words until the matching request reaches the server."""
+        with self._connection() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO pending_notes(event_id, event_ts, note) VALUES(?, ?, ?)",
+                (event_id, event_ts, note),
+            )
+
+    def sendable_notes(self) -> list[dict[str, str]]:
+        """Notes whose request already left the outbox."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT event_id, event_ts, note FROM pending_notes "
+                "WHERE event_id NOT IN (SELECT event_id FROM pending_events) LIMIT 20"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def remove_request_note(self, event_id: str) -> None:
+        with self._connection() as connection:
+            connection.execute("DELETE FROM pending_notes WHERE event_id = ?", (event_id,))
+
     def pending_events(self, limit: int = 100) -> list[dict[str, object]]:
         if not 1 <= limit <= 500:
             raise ValueError("limit must be between 1 and 500")
@@ -509,6 +537,7 @@ class LocalStateStore:
                     ((event_id,) for event_id in stale_ids),
                 )
                 counts["pending_events"] = len(stale_ids)
+            connection.execute("DELETE FROM pending_notes")  # Only ever holds this paired child's words.
 
             cached = connection.execute(
                 "SELECT child_id FROM remote_policy WHERE singleton = 1"

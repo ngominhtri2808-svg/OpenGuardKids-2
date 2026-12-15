@@ -15,9 +15,11 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.database_dependencies import get_db
-from app.models import AuditRecord, AuthSession, Child, ChildViewSession
+from app.models import AuditRecord, AuthSession, Child, ChildViewSession, RewardTask
 from app.repositories import get_child_for_parent
 from app.routes.parent_usage_reports import build_child_report_context
+from app.services.child_voice import request_notes
+from app.services.parent_overview import child_policy_summary
 from app.routes.reward_tasks import _device
 from app.security.child_view_sessions import (
     CHILD_VIEW_COOKIE_NAME,
@@ -30,6 +32,8 @@ from app.security.csrf import require_csrf
 from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import SESSION_COOKIE_NAME
 from app.services.audit_log import child_audit_scope, decrypt_audit_value
+from app.services.reward_tasks import task_view
+from app.services.rule_changes import change_rows
 from app.services.usage_reports import REPORT_TZ
 from app.deployment import install_template_globals
 
@@ -40,12 +44,12 @@ install_template_globals(_templates)
 _require_parent_csrf = require_csrf(get_db)
 _bearer = HTTPBearer(auto_error=False)
 _POLICY_ACTIONS = {
-    "policy.quota.update": "Hạn mức thời gian",
-    "policy.weekly_schedule.update": "Lịch trong tuần",
-    "policy.applications.update": "Danh sách ứng dụng",
-    "policy.domains.update": "Danh sách trang web",
-    "policy.protection.update": "Lọc theo nhóm và trang luôn mở",
-    "child.manual_lock": "Khoá / mở khoá trò chơi",
+    "policy.quota.update": "Giờ dùng máy mỗi ngày",
+    "policy.weekly_schedule.update": "Khung giờ được dùng máy",
+    "policy.applications.update": "Ứng dụng",
+    "policy.domains.update": "Trang web",
+    "policy.protection.update": "Các nhóm trang web",
+    "child.manual_lock": "Khoá trò chơi",
     "child.exit_code": "Mã thoát ứng dụng",
     "device.enroll": "Ghép máy tính",
     "device.rename": "Tên máy tính",
@@ -177,6 +181,7 @@ def get_child_view_report(request: Request, db: Session = Depends(get_db)) -> Re
             purpose="children.display_name",
         )
         context = build_child_report_context(db, child.id, child_name, cipher)
+        context["saved_rules"] = child_policy_summary(db, cipher, child.id)
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="child_report_unavailable") from exc
     response = _templates.TemplateResponse(
@@ -295,6 +300,8 @@ def child_policy_entries(db: Session, parent_id: str, child_id: str, cipher: Dat
                 "created_at": created_at.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
                 "before": _summarize_policy(row.action, before),
                 "after": _summarize_policy(row.action, after),
+                "action": row.action,
+                "rows": change_rows(row.action, json.loads(before), json.loads(after)),
             }
         )
     return entries
@@ -321,6 +328,32 @@ def get_child_view_policy_history(request: Request, db: Session = Depends(get_db
     return response
 
 
+def _child_requests(db: Session, cipher: DataCipher, child_id: str, rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The child's latest requests of all three kinds with the words both sides wrote."""
+    requests = [dict(row) for row in rows[:20]]
+    for task in db.scalars(
+        select(RewardTask)
+        .where(RewardTask.child_id == child_id, RewardTask.submitted_at.is_not(None))
+        .order_by(desc(RewardTask.submitted_at), desc(RewardTask.id))
+        .limit(10)
+    ):
+        view = task_view(task, cipher)
+        submitted = task.submitted_at if task.submitted_at.tzinfo else task.submitted_at.replace(tzinfo=timezone.utc)
+        requests.append({
+            "kind": "Nhiệm vụ", "subject": view["title"], "note_kind": "reward", "ref_id": task.id,
+            "status": "pending" if task.status == "submitted" else task.status,
+            "requested_at": submitted.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
+        })
+    for kind in ("extra_time", "false_block", "reward"):
+        same = [item for item in requests if item["note_kind"] == kind]
+        notes = request_notes(db, cipher, child_id, kind, [item["ref_id"] for item in same])
+        for item in same:
+            item.update(notes[item["ref_id"]])
+    requests.sort(key=lambda item: datetime.strptime(item["requested_at"], "%d/%m/%Y %H:%M:%S"), reverse=True)
+    keys = ("kind", "subject", "status", "requested_at", "child_note", "parent_note")
+    return [{key: item[key] for key in keys} for item in requests[:20]]
+
+
 @router.get("/device/child-report")
 def get_device_child_report(
     request: Request,
@@ -335,6 +368,7 @@ def get_device_child_report(
         cipher = DataCipher.from_environment()
         report = build_child_report_context(db, child.id, "", cipher)
         changes = child_policy_entries(db, child.parent_id, child.id, cipher)
+        requests = _child_requests(db, cipher, child.id, report["requests"])
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="child_report_unavailable") from exc
     return {
@@ -346,10 +380,13 @@ def get_device_child_report(
         "blocked_apps": report["blocked_app_count"],
         "blocked_domains": report["blocked_domain_count"],
         "blocks": [{key: item[key] for key in ("kind", "subject", "occurred_at")} for item in report["blocks"][:20]],
-        "requests": [
-            {key: item[key] for key in ("kind", "subject", "status", "requested_at")} for item in report["requests"][:20]
-        ],
-        "changes": [{key: text[:600] for key, text in item.items()} for item in changes[:20]],
+        "requests": requests,
+        # Decisions on requests and tasks already appear, with both notes, in ``requests``.
+        "changes": [
+            {**{key: str(item[key])[:600] for key in ("change", "created_at", "before", "after", "action")},
+             "rows": item["rows"]}
+            for item in changes if not item["action"].startswith(("request.", "reward."))
+        ][:20],
     }
 
 

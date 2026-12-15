@@ -14,6 +14,8 @@ class HeartbeatRequest(BaseModel):
     agent_status: Literal["running", "degraded"]
     quota_used_seconds: int = Field(strict=True, ge=0)
     policy_version: int = Field(strict=True, ge=0)
+    # Absent from older agents and while the filter is not expected to run. Never names an account.
+    web_filter: Literal["on", "other_account", "unavailable"] | None = None
 
 
 class PendingCommand(BaseModel):

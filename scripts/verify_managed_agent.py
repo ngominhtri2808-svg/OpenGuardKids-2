@@ -311,7 +311,7 @@ def verify_dashboard(root: Path) -> None:
                 result = parent_dashboard(request, db)
             assert result.status_code == 200
             html = result.body.decode()
-            assert "own-devi" in html and "Hôm nay 2 phút" in html and "Máy tính 1" in html and "Chính sách 3" not in html
+            assert "own-devi" in html and "Đã dùng 2 phút</div>" in html and "Máy tính 1" in html and "Chính sách 3" not in html
             assert "stale-de" in html and "Mất liên lạc" in html and "9 phút 59" not in html
             assert "other-de" not in html and "Child fixture other" not in html
     finally:

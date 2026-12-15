@@ -175,9 +175,9 @@ def main() -> None:
                         )
 
                     decision_request = make_request(f"{prefix}/requests/extra-time/{unlock_id}/approved", token, method="POST")
-                    decide_child_request(child_id, "extra-time", str(unlock_id), "approved", decision_request, auth_session, session)
+                    decide_child_request(child_id, "extra-time", str(unlock_id), "approved", decision_request, auth_session=auth_session, db=session)
                     decision_request = make_request(f"{prefix}/requests/false-block/{false_report.id}/rejected", token, method="POST")
-                    decide_child_request(child_id, "false-block", false_report.id, "rejected", decision_request, auth_session, session)
+                    decide_child_request(child_id, "false-block", false_report.id, "rejected", decision_request, auth_session=auth_session, db=session)
                     session.commit()
                     print("Quota, schedule, application, domain, and both request decisions save successfully: PASS")
 

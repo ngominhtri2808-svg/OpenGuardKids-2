@@ -1,14 +1,17 @@
-{% from "_ui.html" import icon %}<!doctype html>
+{% from "_ui.html" import icon, activity_icon, app_name %}<!doctype html>
 <html lang="vi" data-audience="child">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hôm nay em đã dùng gì? — OpenGuard Kids</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
-  <link rel="stylesheet" href="/static/css/child.css?v=20261213t">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213cyber">
+  <link rel="stylesheet" href="/static/css/child.css?v=20261214activity">
+  <link rel="stylesheet" href="/static/css/motion-child.css?v=20261215auth">
+  <script src="/static/js/motion.js?v=20261215auth"></script>
 </head>
 <body>
+  {% set rules = saved_rules | default({}) %}
   <header class="kid-top">
     {% if viewer_mode == 'child' %}
     <a class="kid-brand" href="/child-view/report"><img src="/static/favicon.svg" alt="">OpenGuard Kids</a>
@@ -21,28 +24,56 @@
   </header>
   <main>
     {% if viewer_mode == 'child' %}<p class="notice">{{ icon('info') }}<span>Em chỉ xem được ở đây. Người lớn đã mở trang này cho em; trang tự đóng sau 30 phút.</span></p>{% endif %}
-    <section class="hello"><h1>Hôm nay em đã dùng gì?</h1><p>{{ child_name }} · {{ today_label }}, {{ today_date }}</p></section>
-
-    <section class="card today" aria-label="Thời lượng hôm nay">
-      <h2>Thời gian dùng ứng dụng hôm nay</h2>
-      <strong>{{ today_duration }}</strong>
-      <p class="muted">{% if has_today_usage %}Cộng từ các ứng dụng em đã đóng.{% else %}Chưa có ứng dụng nào được ghi nhận hôm nay.{% endif %}</p>
+    <section class="hello">
+      <div><h1>Xin chào, <span>{{ child_name }}!</span></h1><p>{{ today_label }}, {{ today_date }}</p></div>
+      <img src="/static/child-art.svg" width="340" height="252" alt="">
     </section>
+
+    <div class="pair kid-bento">
+      <section class="card today" aria-labelledby="kid-time">
+        <h2 id="kid-time">{{ icon('clock') }}Thời gian hôm nay</h2>
+        {% if rules.get('remaining') %}
+        <div class="time-ring">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="ring-fill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="{{ rules.remaining_percent }} 100"/></svg>
+          <div><span>Còn lại</span><strong>{{ rules.remaining }}</strong><span>/ {{ rules.quota }}</span></div>
+        </div>
+        <p class="muted">Theo hạn mức cơ bản, chưa cộng giờ thưởng.</p>
+        {% elif rules.get('quota') %}
+        <p class="muted">Hạn mức cơ bản là <strong>{{ rules.quota }}</strong>. Khi máy kết nối, em sẽ xem được thời gian còn lại.</p>
+        {% endif %}
+        <p class="muted">{% if has_today_usage %}Các ứng dụng đã đóng hôm nay ghi nhận <b>{{ today_duration }}</b>.{% else %}Chưa có thời lượng ứng dụng nào được ghi nhận hôm nay.{% endif %}</p>
+      </section>
+      <section class="card" aria-labelledby="kid-schedule">
+        <h2 id="kid-schedule">{{ icon('calendar') }}Khung giờ hôm nay</h2>
+        {% if rules.get('time_ranges') %}
+        <ul class="kid-times">{% for window in rules.time_ranges %}<li>{{ icon('clock') }}{{ window }}</li>{% endfor %}</ul>
+        {% elif rules.get('time_ranges') is not none %}<p class="empty">Hôm nay không có khung giờ được đặt lịch.</p>
+        {% else %}<p class="empty">Chưa có lịch đã lưu.</p>{% endif %}
+        {% if viewer_mode == 'child' %}<a href="/child-view/changes">Xem các thay đổi gần đây</a>{% endif %}
+      </section>
+    </div>
+
+    {% if rules.get('allowed_apps') %}
+    <section class="card" aria-labelledby="kid-apps">
+      <h2 id="kid-apps">{{ icon('apps') }}Ứng dụng được cho phép trong cài đặt</h2>
+      <ul class="kid-apps">{% for name in rules.allowed_apps %}<li>{{ activity_icon(name) }}{{ app_name(name) }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
 
     <div class="pair">
       <section class="card">
         <h2>Ứng dụng em dùng nhiều</h2><p class="muted">{{ window_start }}–{{ window_end }}</p>
-        {% if has_apps %}<ol class="list">{% for item in apps %}<li><span class="rank" aria-hidden="true">{{ loop.index }}</span><span class="main"><span class="name">{{ item.name }}</span><span class="muted">{{ item.duration }}</span></span></li>{% endfor %}</ol>{% else %}<p class="empty">Chưa có ứng dụng nào để kể cho em.</p>{% endif %}
+        {% if has_apps %}<ol class="list">{% for item in apps %}<li>{{ activity_icon(item.name) }}<span class="main"><span class="name">{{ app_name(item.name) }}</span><span class="muted">{{ item.duration }}</span></span></li>{% endfor %}</ol>{% else %}<p class="empty">Chưa có ứng dụng nào để kể cho em.</p>{% endif %}
       </section>
       <section class="card">
         <h2>Trang web em mở nhiều</h2><p class="muted">{{ window_start }}–{{ window_end }}, đếm theo lượt mở</p>
-        {% if has_domains %}<ol class="list">{% for item in domains %}<li><span class="rank" aria-hidden="true">{{ loop.index }}</span><span class="main"><span class="name">{{ item.domain }}</span><span class="muted">{{ item.count }} lượt</span></span></li>{% endfor %}</ol>{% else %}<p class="empty">Chưa có trang web nào.</p>{% endif %}
+        {% if has_domains %}<ol class="list">{% for item in domains %}<li>{{ activity_icon(item.domain, true) }}<span class="main"><span class="name">{{ item.domain }}</span><span class="muted">{{ item.count }} lượt</span></span></li>{% endfor %}</ol>{% else %}<p class="empty">Chưa có trang web nào.</p>{% endif %}
       </section>
     </div>
 
     <section class="card">
       <h2>Yêu cầu của em</h2><p class="muted">Những lần em xin thêm giờ hoặc báo chặn nhầm</p>
-      {% if has_requests %}<ul class="list">{% for item in requests %}<li>{{ icon('clock' if item.kind == 'Xin thêm 15 phút' else 'message') }}<span class="main"><span class="name">{{ item.kind }}{% if item.subject %} · {{ item.subject }}{% endif %}</span><span class="muted">{{ item.requested_at }}</span></span><span class="pill{% if item.status == 'approved' %} green{% elif item.status == 'rejected' %} calm{% endif %}">{% if item.status == 'approved' %}Đã đồng ý{% elif item.status == 'rejected' %}Chưa đồng ý{% else %}Đang chờ{% endif %}</span></li>{% endfor %}</ul>{% else %}<p class="empty">Em chưa gửi yêu cầu nào.</p>{% endif %}
+      {% if has_requests %}<ul class="list">{% for item in requests %}<li>{{ icon('clock' if item.kind == 'Xin thêm 15 phút' else 'message') }}<span class="main"><span class="name">{{ item.kind }}{% if item.subject and item.subject not in item.kind %} · {{ item.subject }}{% endif %}</span><span class="muted">{{ item.requested_at }}</span></span><span class="pill{% if item.status == 'approved' %} green{% elif item.status == 'rejected' %} calm{% endif %}">{% if item.status == 'approved' %}Đã đồng ý{% elif item.status == 'rejected' %}Chưa đồng ý{% else %}Đang chờ{% endif %}</span></li>{% endfor %}</ul>{% else %}<p class="empty">Em chưa gửi yêu cầu nào.</p>{% endif %}
     </section>
 
     <section class="card">
@@ -50,7 +81,7 @@
       <div class="figures"><div><strong>{{ blocked_total }}</strong><span>lần tất cả</span></div><div><strong>{{ blocked_app_count }}</strong><span>ứng dụng</span></div><div><strong>{{ blocked_domain_count }}</strong><span>trang web</span></div></div>
       <p class="tip">{{ icon('message') }}<span>Em thấy có gì bị chặn nhầm? Hãy bấm “Báo chặn nhầm” trên máy hoặc nói với người lớn nhé.</span></p>
       <h3>Gần đây</h3>
-      {% if has_blocks %}<ul class="list">{% for item in blocks %}<li>{{ icon('shield') }}<span class="main"><span class="name">{{ item.subject }}</span><span class="muted">{{ 'Ứng dụng' if item.kind.startswith('Ứng dụng') else 'Trang web' }} · {{ item.occurred_at }}</span></span></li>{% endfor %}</ul>{% else %}<p class="empty">Chưa có lần nào.</p>{% endif %}
+      {% if has_blocks %}<ul class="list">{% for item in blocks %}<li>{{ activity_icon(item.subject, not item.kind.startswith("Ứng dụng")) }}<span class="main"><span class="name">{{ app_name(item.subject) if item.kind.startswith('Ứng dụng') else item.subject }}</span><span class="muted">{{ 'Ứng dụng' if item.kind.startswith('Ứng dụng') else 'Trang web' }} · {{ item.occurred_at }}</span></span></li>{% endfor %}</ul>{% else %}<p class="empty">Chưa có lần nào.</p>{% endif %}
     </section>
     <p class="foot">Báo cáo chỉ kể lại những gì máy đã gửi. Nếu thấy điều gì chưa đúng, em hãy trao đổi với người lớn.</p>
   </main>

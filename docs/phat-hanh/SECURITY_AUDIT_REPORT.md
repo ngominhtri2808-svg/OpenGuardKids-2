@@ -9,8 +9,8 @@ Dashboard là Jinja2 và JavaScript do FastAPI/Uvicorn phục vụ. Backend lưu
 | IPC | HTTP loopback, token ngẫu nhiên ACL theo SID, danh sách lệnh và schema, giới hạn thời gian và kích thước. Tray dùng kết nối trực tiếp và từ chối redirect | Chưa có xác thực danh tính service ở tầng Windows hoặc thực thi named pipe của TASK-005. |
 | LocalSystem | Program Files cho binary, ProgramData cho dữ liệu, tray limited. Service cấu hình DNS, đọc phiên Windows và xử lý tiến trình của SID ghép đôi | Chưa có bằng chứng cho tài khoản service hạn quyền hoặc tác vụ đặc quyền được tách. |
 | Installer/update | UAC, staging Program Files, runtime tự tìm module nội bộ, cài offline phụ thuộc, có đường rollback runtime | Cần chạy cài sạch, upgrade, rollback, mất điện và Authenticode. Cập nhật qua bộ cài. |
-| Quyền riêng tư | Tray minh bạch, xử lý dữ liệu tối thiểu, luồng xóa và thời hạn lưu. Dữ liệu ProgramData giữ lại khi gỡ | Thử nhiều phiên và trình duyệt. [PRIVACY](PRIVACY.md) |
+| Quyền riêng tư | Tray minh bạch, xử lý dữ liệu tối thiểu, luồng xóa và thời hạn lưu. Dữ liệu ProgramData giữ lại khi gỡ | Thử nhiều phiên và trình duyệt. [PRIVACY](../../PRIVACY.md) |
 
 Ứng dụng chạy ở user mode, dùng API Windows. Mã không ghi phím, thu thập màn hình, nội dung tin nhắn hoặc URL đầy đủ. Chưa có kiểm thử bảo mật độc lập. SHA-256 dùng đối chiếu tính toàn vẹn qua nguồn tin cậy. Authenticode xác minh nhà phát hành khi có chứng thư phù hợp.
 
-Lint tĩnh kiểm các lỗi Python nghiêm trọng. Kiểm tra phụ thuộc bằng pip-audit ngày 13/12/2026 không tìm thấy mục công bố cho danh sách phiên bản đã ghim. Phạm vi này là các gói Python trong lock, chưa bao phủ toàn bộ thư viện native, Windows và trình duyệt. [Inventory](scripts/agent-runtime.lock)
+Lint tĩnh kiểm các lỗi Python nghiêm trọng. Kiểm tra phụ thuộc bằng pip-audit ngày 13/12/2026 không tìm thấy mục công bố cho danh sách phiên bản đã ghim. Phạm vi này là các gói Python trong lock, chưa bao phủ toàn bộ thư viện native, Windows và trình duyệt. [Inventory](../../scripts/agent-runtime.lock)

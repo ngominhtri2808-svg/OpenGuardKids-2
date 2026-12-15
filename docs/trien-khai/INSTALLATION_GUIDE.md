@@ -1,10 +1,10 @@
 # Cài OpenGuard Kids x64 Alpha
 
-Bộ cài dành cho người chạy nghiệm thu có quyền quản trị trên Windows x64 được cấp phép. Dùng VM sạch để chạy bản độc lập. Nếu VM đã ghép đôi bằng bộ cài cũ, quy trình nâng cấp cũ ở [sổ tay VM](LAB_WINDOWS_VM.md).
+Bộ cài dành cho người chạy nghiệm thu có quyền quản trị trên Windows x64 được cấp phép. Dùng VM sạch để chạy bản độc lập. Nếu VM đã ghép đôi bằng bộ cài cũ, quy trình nâng cấp cũ ở [sổ tay VM](../../LAB_WINDOWS_VM.md).
 
 1. Tạo checkpoint và chọn tài khoản Windows chuẩn cho trẻ thử nghiệm. Giữ UAC, Firewall và Defender theo cấu hình hiện hành.
 2. Khởi động backend HTTPS của lab. Đăng ký bằng địa chỉ tổng hợp như `parent.release@example.test` với mật khẩu do người thử đặt. Tạo hồ sơ trẻ tổng hợp, đồng ý ghép đôi và tạo mã mới trên dashboard.
-3. Đặt EXE từ `dist/release-x64` cạnh `policy-trust.json` và `server-cert.pem` công khai của backend. Đối chiếu [SHA-256](dist/release-x64/SHA256SUMS.txt) từ kênh tin cậy. Nếu Windows chặn bản chưa ký, ghi nhận hành vi và dùng quy trình cho phép riêng của lab.
+3. Đặt EXE từ `dist/release-x64` cạnh `policy-trust.json` và `server-cert.pem` công khai của backend. Đối chiếu [SHA-256](../../dist/release-x64/SHA256SUMS.txt) từ kênh tin cậy. Nếu Windows chặn bản chưa ký, ghi nhận hành vi và dùng quy trình cho phép riêng của lab.
 4. Mở EXE, xác nhận UAC và chọn tài khoản Windows chuẩn. Đối chiếu mã chứng chỉ trên trang cài của phụ huynh. Chọn địa chỉ HTTPS gốc, chế độ DNS và lối tắt Desktop nếu cần. Bộ cài kiểm CA, tên máy chủ và mã chứng chỉ trước khi ghi cấu hình. Nhập mã ghép đôi khi được hỏi.
 5. Đăng nhập tài khoản trẻ. Kiểm tra tray, hạn mức và thời gian đồng bộ trên dashboard. Dùng dữ liệu tổng hợp để thử khóa/mở khóa, chặn ứng dụng và lọc DNS.
 

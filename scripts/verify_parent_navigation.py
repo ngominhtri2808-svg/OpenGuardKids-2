@@ -149,8 +149,8 @@ def main() -> None:
     waiting, decided = html.split("Đã xử lý</h2>")
     check("Chờ bạn duyệt</h2>" in waiting and waiting.count('<article class="card request" data-kind=') == 3
           and all(f'<article class="card request" data-kind="{kind}"' in waiting for kind in ("extra_time", "false_block", "reward"))
-          and decided.count("card request done") == 5, "requests page must list all three kinds, waiting ones first")
-    for base in ("requests/extra-time/101/", "requests/false-block/205/", "reward-tasks/demo-task-1/"):
+          and decided.count("card request done") == 2, "requests page must list all three kinds, waiting ones first")
+    for base in ("requests/extra-time/101/", "requests/false-block/205/", "reward-tasks/demo-task-104/"):
         check(f'data-url="/parent/children/demo-child-1/{base}"' in waiting, f"decision address {base} missing")
     check(html.count('type="button" data-kind="') == 4 and html.count("data-decision=") >= 6, "request filter missing")
     print("Requests: extra time, false blocks and rewards on one page, waiting first, filter by kind: PASS")
@@ -192,8 +192,8 @@ def main() -> None:
 
     html = client.get("/parent-preview").text
     check('href="#child-demo-child-1"' in html and 'id="child-demo-child-1"' in html, "dashboard child anchors missing")
-    check(html.count('class="setting-group ') == 2 * 3, "dashboard setting groups missing")
-    print("Dashboard: child anchors and grouped settings for every child: PASS")
+    check(html.count('<nav class="child-links"') == 2, "dashboard main links missing")
+    print("Dashboard: child anchors and main links for every child: PASS")
     html = client.get("/parent-preview").text
     more = html[html.index('<div class="more-links">'):html.index('<div class="danger-zone">')]
     check("delete-button" not in more and html.count('<div class="danger-zone">') == 2, "delete button not separated")
@@ -216,7 +216,7 @@ def main() -> None:
     html = client.get("/register-preview").text
     check('class="art-panel"' in html and 'class="family-art"' in html, "register illustration missing")
     for needle in ('id="registration-form"', 'id="email"', 'id="password"', 'id="password-confirmation"',
-                   'id="message" role="status"', 'api("/auth/csrf"', 'api("/auth/register"', "Email chưa được xác minh"):
+                   'id="message" role="status"', 'api("/auth/csrf"', 'api("/auth/register"', "email xác minh"):
         check(needle in html, f"register page lost {needle}")
     print("Register page has the family illustration and keeps its form, CSRF and lab notice: PASS")
 
@@ -236,12 +236,12 @@ def main() -> None:
     try:
         check(environment() == "lab", "default environment must be lab")
         lab = render_static_page(raw)
-        check("bản lab" in lab and "máy lab" in lab and "ogk:" not in lab, "lab wording missing in lab mode")
+        check("máy chủ lab đã bật gửi thư" in lab and "ogk:" not in lab, "lab wording missing in lab mode")
         check("Môi trường lab" in client.get("/parent-preview").text, "lab pill missing in lab mode")
         os.environ["OGK_ENVIRONMENT"] = "production"
         prod = render_static_page(raw)
-        check("lab" not in prod.replace("label", "").replace("aria-labelledby", "") and "ogk:" not in prod, "lab wording left in production")
-        check("Email chưa được xác minh" in prod and "máy chủ" in prod, "production wording missing")
+        check(" lab" not in prod and "ogk:" not in prod, "lab wording left in production")
+        check("mở thư xác minh để hoàn tất tài khoản" in prod, "production wording missing")
         check("Môi trường lab" not in client.get("/parent-preview").text, "lab pill shown in production")
         os.environ["OGK_ENVIRONMENT"] = "anything-else"
         check(environment() == "lab", "unknown value must fall back to lab")

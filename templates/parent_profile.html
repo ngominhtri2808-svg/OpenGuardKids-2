@@ -1,0 +1,122 @@
+{% extends "_parent_base.html" %}
+{% from "_ui.html" import icon %}
+{% set nav_active = 'profile' %}
+{% set narrow = true %}
+{% block title %}Hồ sơ phụ huynh{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Hồ sơ phụ huynh</h1><p>Chọn cách trẻ gọi bạn khi gửi yêu cầu trên Tray.</p></div></div>
+{% if profile_demo %}<p class="note">Bản xem thử. Thay đổi chỉ dùng để xem trước.</p>{% endif %}
+<div class="profile-grid">
+  <section class="card">
+    <div class="card-head"><h2>{{ icon('user') }} Thông tin của bạn</h2></div>
+    <p class="muted">Email tài khoản</p><p class="profile-email">{{ email }}</p>
+    <form class="form-narrow" id="profile-form" data-csrf="{{ csrf_token }}">
+      <div class="field"><label for="display-name">Tên hiển thị</label><input class="input" id="display-name" name="display_name" value="{{ profile.display_name }}" maxlength="60" placeholder="Ví dụ: Lan Nguyễn"></div>
+      <div class="field"><label for="child-label">Trẻ gọi bạn là gì?</label><input class="input" id="child-label" name="child_label" value="{{ profile.child_label }}" maxlength="30" placeholder="Ví dụ: Mẹ Lan" aria-describedby="child-label-help"><span class="help" id="child-label-help">Để trống để dùng cách gọi “Bố mẹ”.</span></div>
+      <button class="btn btn-primary" type="submit">{{ 'Áp dụng cho bản xem thử' if profile_demo else 'Lưu hồ sơ' }}</button>
+      <p class="status-line" id="profile-status" role="status"></p>
+    </form>
+    <a href="/auth/totp">Xác thực hai bước</a>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>{{ icon('monitor') }} Xem trước trên Tray</h2></div>
+    <div class="rows">
+      <p class="note" id="preview-recipient">Gửi cho {{ profile.child_label or 'Bố mẹ' }}</p>
+      <p class="note" id="preview-pending">Đang chờ {{ profile.child_label or 'Bố mẹ' }} xem.</p>
+      <p class="note" id="preview-reply">{{ profile.child_label or 'Bố mẹ' }} đã đồng ý cho em thêm 15 phút.</p>
+    </div>
+    <p class="help">Ví dụ thông tin trẻ thấy khi gửi yêu cầu và khi được duyệt.</p>
+  </section>
+</div>
+{% if not profile_demo %}
+<section class="card" id="delete-account">
+  <h2>Xóa tài khoản và dữ liệu</h2>
+  <p>Thao tác này xóa vĩnh viễn tài khoản, hồ sơ trẻ, quy tắc và báo cáo trên máy chủ, đồng thời đăng xuất mọi phiên. Máy trẻ cần kết nối lại để nhận yêu cầu xóa dữ liệu OpenGuard Kids trên máy. Phần mềm Windows vẫn cần được gỡ riêng nếu bạn muốn.</p>
+  <details id="account-delete-details">
+    <summary>Xem cách xóa tài khoản</summary>
+    <form class="form-narrow" id="account-delete-form">
+      <div class="field"><label for="delete-password">Mật khẩu hiện tại</label><input class="input" id="delete-password" type="password" autocomplete="current-password" maxlength="256" required></div>
+      {% if totp_enabled %}
+      <div class="field"><label for="delete-totp">Mã xác thực 6 số đang hiện trên điện thoại</label><input class="input" id="delete-totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+      {% endif %}
+      <button class="btn btn-danger" type="submit">Xóa vĩnh viễn tài khoản</button>
+      <p class="status-line" id="account-delete-status" role="status" aria-live="polite"></p>
+    </form>
+  </details>
+</section>
+<section class="card" id="account-delete-result" hidden tabindex="-1">
+  <h2>Đã xóa tài khoản trên máy chủ</h2>
+  <p id="account-delete-result-text"></p>
+  <a href="/auth/login">Về trang đăng nhập</a>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const {api, busy, say} = window.OGK;
+  const form = document.getElementById("profile-form");
+  const name = document.getElementById("display-name");
+  const label = document.getElementById("child-label");
+  const status = document.getElementById("profile-status");
+  const submit = form.querySelector("button");
+  function preview() {
+    const value = label.value.trim() || "Bố mẹ";
+    document.getElementById("preview-recipient").textContent = `Gửi cho ${value}`;
+    document.getElementById("preview-pending").textContent = `Đang chờ ${value} xem.`;
+    document.getElementById("preview-reply").textContent = `${value} đã đồng ý cho em thêm 15 phút.`;
+  }
+  label.addEventListener("input", preview);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    busy(submit, true);
+    say(status, "Đang lưu…");
+    try {
+      const saved = await api("/parent/profile", {
+        method: "PUT", csrf: form.dataset.csrf,
+        body: {display_name: name.value, child_label: label.value}
+      });
+      name.value = saved.display_name;
+      label.value = saved.child_label;
+      preview();
+      say(status, {{ ('Đã áp dụng cho bản xem thử.' if profile_demo else 'Đã lưu hồ sơ.') | tojson }}, "ok");
+    } catch (error) { say(status, error.message, "error"); }
+    finally { busy(submit, false); }
+  });
+  const deletionForm = document.getElementById("account-delete-form");
+  deletionForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const accepted = await window.OGK.confirm({
+      title: "Xóa tài khoản và toàn bộ dữ liệu của gia đình?",
+      message: "Không thể hoàn tác. Hãy giữ máy trẻ kết nối nếu bạn muốn Agent tự nhận yêu cầu xóa dữ liệu trên máy.",
+      danger: true, confirm: "Xóa vĩnh viễn", typed: "XOA TAI KHOAN"
+    });
+    if (!accepted) return;
+    const button = deletionForm.querySelector("button");
+    const feedback = document.getElementById("account-delete-status");
+    busy(button, true);
+    try {
+      const {csrf_token} = await api("/auth/session", {method: "GET"});
+      const {pending_devices} = await api("/parent/account/delete", {
+        csrf: csrf_token,
+        body: {confirmation: "XOA TAI KHOAN", password: document.getElementById("delete-password").value,
+               totp_code: document.getElementById("delete-totp")?.value || null},
+        errors: {invalid_or_locked_password: "Mật khẩu không đúng hoặc tài khoản đang bị khóa tạm thời.",
+                 invalid_or_expired_totp: "Mã xác thực sai, hết hạn hoặc đã dùng.",
+                 totp_temporarily_locked: "Xác thực hai bước đang bị khóa tạm thời."}
+      });
+      deletionForm.reset();
+      document.querySelector(".profile-grid").hidden = true;
+      document.getElementById("delete-account").hidden = true;
+      const result = document.getElementById("account-delete-result");
+      document.getElementById("account-delete-result-text").textContent = pending_devices
+        ? `Còn ${pending_devices} máy chưa xác nhận xóa dữ liệu. Các máy này có thể nhận yêu cầu khi kết nối lại.`
+        : "Không còn máy nào đang chờ xác nhận xóa dữ liệu.";
+      result.hidden = false;
+      result.focus();
+    } catch (error) { say(feedback, error.message, "error"); }
+    finally { busy(button, false); }
+  });
+})();
+</script>
+{% endblock %}

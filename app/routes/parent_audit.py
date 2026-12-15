@@ -29,6 +29,7 @@ install_template_globals(_templates)
 _ACTION_LABELS = {
     "device.enroll": "Ghép thiết bị",
     "policy.quota.update": "Thay đổi hạn mức",
+    "policy.time_pause.update": "Tạm dừng hoặc áp dụng lại giới hạn thời gian",
     "policy.weekly_schedule.update": "Thay đổi lịch tuần",
     "policy.applications.update": "Thay đổi luật ứng dụng",
     "policy.domains.update": "Thay đổi danh sách trang web",

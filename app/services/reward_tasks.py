@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models import RewardTask
+from app.models import Device, RewardTask
 from app.repositories import get_child_for_parent
 from app.security.data_cipher import DataCipher, EncryptedValue
+from app.services.retention import RETENTION_DAYS
 
 
 class RewardTaskError(ValueError):
@@ -48,6 +49,27 @@ def task_view(task: RewardTask, cipher: DataCipher) -> dict[str, object]:
         "id": task.id, "child_id": task.child_id, "title": title,
         "reward_minutes": task.reward_minutes, "status": task.status,
     }
+
+
+def device_reward_tasks(db: Session, device: Device) -> list[RewardTask]:
+    """Tasks this computer may show or credit, newest first.
+
+    A computer credits every approved task it has no local record of. It therefore must not see
+    approvals from before it was paired, nor any old enough (90 days) for its own record to be purged.
+    """
+    oldest = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)
+    return list(db.scalars(
+        select(RewardTask)
+        .join(Device, Device.child_id == RewardTask.child_id)
+        .where(
+            Device.id == device.id,
+            or_(
+                RewardTask.status != "approved",
+                and_(RewardTask.decided_at >= Device.enrolled_at, RewardTask.decided_at >= oldest),
+            ),
+        )
+        .order_by(RewardTask.created_at.desc())
+    ))
 
 
 def submit_reward_task(db: Session, *, task_id: str, child_id: str) -> RewardTask:

@@ -20,7 +20,9 @@ from app.schemas.quota import DailyQuotaPolicy
 from app.schemas.schedule import WeeklySchedule
 from app.schemas.safety import SafetyExceptionPolicy
 from app.schemas.domains import DomainFilterPolicy
-from app.schemas.applications import ApplicationPolicy
+from app.schemas.applications import ApplicationPolicy, CatalogApplicationHash
+from app.category_filter import CATALOG_HASHES
+from app.dns_filter import REVIEW_UNKNOWN_DOMAINS
 from app.schemas.category_filter import CategoryFilterPolicy
 
 
@@ -203,6 +205,7 @@ def save_daily_quota_version(
     data_cipher: DataCipher,
     signing_key: Ed25519PrivateKey,
     signing_key_id: str,
+    lock_windows_on_quota: bool | None = None,
 ) -> Policy:
     """Create a signed policy version with updated quota and other fields preserved."""
     if get_child_for_parent(session, parent_id, child_id) is None:
@@ -218,6 +221,10 @@ def save_daily_quota_version(
         weekday_minutes=weekday_minutes,
         weekend_minutes=weekend_minutes,
     ).model_dump()
+    if lock_windows_on_quota is True:
+        payload["lock_windows_on_quota"] = True
+    elif lock_windows_on_quota is False:
+        payload.pop("lock_windows_on_quota", None)
     return save_policy_version(
         session,
         parent_id=parent_id,
@@ -270,6 +277,7 @@ def save_application_policy_version(
     data_cipher: DataCipher,
     signing_key: Ed25519PrivateKey,
     signing_key_id: str,
+    catalog_hashes: list[CatalogApplicationHash] | None = None,
 ) -> Policy:
     """Create a signed application-list revision, preserving other policy fields."""
     if get_child_for_parent(session, parent_id, child_id) is None:
@@ -282,6 +290,8 @@ def save_application_policy_version(
     )
     payload = decode_policy_payload(latest, data_cipher=data_cipher) if latest is not None else {}
     payload["application_policy"] = ApplicationPolicy.model_validate(application_policy).model_dump()
+    if catalog_hashes is not None:
+        payload[CATALOG_HASHES] = [entry.model_dump(mode="json") for entry in catalog_hashes]
     return save_policy_version(
         session,
         parent_id=parent_id,
@@ -343,6 +353,7 @@ def save_protection_version(
     data_cipher: DataCipher,
     signing_key: Ed25519PrivateKey,
     signing_key_id: str,
+    review_unknown_domains: bool | None = None,
 ) -> Policy:
     """Create a signed revision of category rules and protected sites, preserving other policy fields."""
     if get_child_for_parent(session, parent_id, child_id) is None:
@@ -355,6 +366,8 @@ def save_protection_version(
     if category_filter is not None:
         payload["category_filter"] = category_filter.model_dump()
     payload["safety_exception_policy"] = safety_exceptions.model_dump()
+    if review_unknown_domains is not None:
+        payload[REVIEW_UNKNOWN_DOMAINS] = review_unknown_domains
     return save_policy_version(
         session, parent_id=parent_id, child_id=child_id, payload=payload,
         data_cipher=data_cipher, signing_key=signing_key, signing_key_id=signing_key_id,

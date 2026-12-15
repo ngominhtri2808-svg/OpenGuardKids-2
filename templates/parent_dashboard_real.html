@@ -1,5 +1,6 @@
 {% extends "_parent_base.html" %}
 {% from "_ui.html" import icon, empty %}
+{% from "_voice.html" import notes, reply_note, opinion %}
 {% set nav_active = 'dashboard' %}
 {% set waiting = namespace(any=false) %}
 {% for child in children %}{% if child.pending_items %}{% set waiting.any = true %}{% endif %}{% endfor %}
@@ -8,7 +9,7 @@
 {% block title %}Tổng quan gia đình{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Tổng quan gia đình</h1><p>Thời gian dùng máy hôm nay và những việc đang chờ bạn.</p></div>
+  <div><h1>Tổng quan gia đình</h1><p>Trạng thái bảo vệ, thời gian sử dụng và yêu cầu của các con.</p></div>
   {% if children %}<button class="btn btn-secondary" id="add-child-toggle" type="button" aria-expanded="false" aria-controls="child-create">{{ icon('plus') }}Thêm hồ sơ trẻ</button>{% endif %}
 </div>
 
@@ -23,19 +24,63 @@
 
 {% if overview and overview.children %}
 {% set offline = overview.devices - overview.online %}
-<section class="card overview" aria-label="Tổng quan hôm nay">
-  {% if not overview.devices %}
-  <div class="overview-state">{{ icon('monitor', 'lg') }}<div><h2>Chưa có máy nào được ghép</h2><p>Cài OpenGuard Kids lên máy của trẻ để các giới hạn bắt đầu có hiệu lực.{% if children %} <a href="/parent/children/{{ children[0].id }}/install">Xem cách cài</a>{% endif %}</p></div></div>
-  {% elif offline %}
-  <div class="overview-state warn">{{ icon('alert', 'lg') }}<div><h2>{{ offline }} máy chưa kết nối</h2><p>Máy đã nhận cài đặt vẫn áp dụng bản gần nhất. Thay đổi mới sẽ đến khi máy kết nối lại.</p></div></div>
-  {% else %}
-  <div class="overview-state ok">{{ icon('shield-check', 'lg') }}<div><h2>Tất cả máy đang kết nối</h2><p>Thay đổi bạn lưu sẽ đến máy của trẻ trong ít phút.</p></div></div>
-  {% endif %}
-  <div class="overview-stats">
-    <div><strong>{{ overview.online }}/{{ overview.devices }}</strong><span>máy đang kết nối</span></div>
-    <div><strong data-pending-total>{{ overview.pending }}</strong><span>yêu cầu chờ duyệt</span></div>
-    <div><strong>{{ overview.locked }}</strong><span>hồ sơ khoá trò chơi</span></div>
+{% set current = overview.current | default(0) %}
+{% set degraded = overview.degraded | default(0) %}
+{% set web_filter_off = overview.web_filter_off | default(0) %}
+{% set healthy = overview.devices and not offline and not degraded and not web_filter_off and current == overview.devices %}
+<section class="dashboard-bento" aria-label="Tổng quan bảo vệ">
+  <div class="card protection-hero">
+    <div>
+      <span class="tag {{ 'ok' if healthy else ('warn' if overview.devices else '') }}">{{ icon('shield' if healthy else 'info') }}{{ 'Đã đồng bộ' if healthy else ('Cần kiểm tra' if overview.devices else 'Chưa ghép máy') }}</span>
+      {% if not overview.devices %}
+      <h2>Chưa có máy nào được ghép</h2><p>Cài OpenGuard Kids lên máy của trẻ để bắt đầu.</p>
+      <a href="/parent/children/{{ children[0].id }}/install">Xem cách cài</a>
+      {% elif healthy %}
+      <h2>Thiết bị đã nhận chính sách mới nhất</h2><p>Tất cả máy vừa liên lạc và báo dịch vụ đang chạy.</p>
+      {% elif offline %}
+      <h2>{{ offline }} máy chưa kết nối</h2><p>Trạng thái của các máy này sẽ cập nhật khi kết nối lại.</p>
+      {% elif degraded %}
+      <h2>{{ degraded }} máy báo dịch vụ có vấn đề</h2><p>Xem thiết bị trong hồ sơ của từng trẻ.</p>
+      {% elif web_filter_off %}
+      <h2>{{ web_filter_off }} máy đang tắt lọc web</h2><p>Các trang bị chặn vẫn mở được trên máy này. Xem cách bật lại ở phần thiết bị của trẻ.</p>
+      {% else %}
+      <h2>Đang chờ xác nhận chính sách</h2><p>Một số máy chưa báo đã nhận bản cài đặt mới nhất.</p>
+      {% endif %}
+      {% if overview.devices %}<ul class="protection-checks">
+        <li>{{ icon('monitor') }}{{ overview.online }}/{{ overview.devices }} máy đang kết nối</li>
+        <li>{{ icon('shield') }}{{ overview.online - degraded }}/{{ overview.devices }} máy báo dịch vụ đang chạy</li>
+        <li>{{ icon('history') }}{{ current }}/{{ overview.devices }} máy báo chính sách mới nhất</li>
+      </ul>{% endif %}
+    </div>
+    <img src="/static/security-shield.svg" width="440" height="315" alt="">
   </div>
+  <dl class="overview-stats">
+    <div class="card">{{ icon('user', 'lg') }}<dt>Hồ sơ trẻ</dt><dd>{{ overview.children }}</dd></div>
+    <div class="card">{{ icon('monitor', 'lg') }}<dt>Máy đang kết nối</dt><dd><strong>{{ overview.online }}/{{ overview.devices }}</strong></dd></div>
+    <div class="card">{{ icon('bell', 'lg') }}<dt>Yêu cầu chờ duyệt</dt><dd><strong data-pending-total>{{ overview.pending }}</strong></dd></div>
+    <div class="card">{{ icon('apps', 'lg') }}<dt>Quy tắc ứng dụng</dt><dd>{{ overview.app_rules | default(0) }}</dd></div>
+  </dl>
+  {% if activity is defined %}
+  <section class="card activity-trend">
+    <h2 class="panel-title">{{ icon('chart', 'lg') }}Xu hướng sử dụng 7 ngày</h2>
+    <p class="muted help">Tổng thời lượng các phiên ứng dụng đã kết thúc trên các máy của gia đình.</p>
+    {% if activity.has_usage %}
+    <ul class="trend-columns" aria-label="Thời lượng theo ngày">
+      {% for day in activity.daily %}<li><span class="trend-track" aria-hidden="true"><span style="--bar: {{ day.percent }}%"></span></span><span>{{ day.label }}</span><span class="trend-date">{{ day.date }}</span><strong>{{ day.duration }}</strong></li>{% endfor %}
+    </ul>
+    {% else %}<p class="empty">Chưa ghi nhận thời lượng ứng dụng trong 7 ngày qua.</p>{% endif %}
+  </section>
+  <section class="card activity-blocks">
+    <h2 class="panel-title">{{ icon('blocked', 'lg') }}Hoạt động chặn</h2><p class="muted help">Số lần ghi nhận trong 7 ngày qua</p>
+    {% set blocks = activity.blocked_apps + activity.blocked_domains %}
+    {% if blocks %}<div class="activity-mix" aria-hidden="true" style="--app-share: {{ (100 * activity.blocked_apps / blocks) | round(2) }}%"></div>{% endif %}
+    <dl class="activity-counts">
+      <div>{{ icon('apps') }}<dt>Ứng dụng</dt><dd>{{ activity.blocked_apps }}</dd></div>
+      <div>{{ icon('globe') }}<dt>Trang web</dt><dd>{{ activity.blocked_domains }}</dd></div>
+    </dl>
+    {% if children | length == 1 %}<a href="/parent/children/{{ children[0].id }}/reports/blocks">Xem báo cáo chặn</a>{% endif %}
+  </section>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -43,97 +88,34 @@
 <div class="note warn page-note">{{ icon('trash') }}<div><strong>Đã xoá dữ liệu trên máy chủ.</strong> Đang chờ {{ deletion.pending_devices }} thiết bị kết nối lại để xoá phần lưu trên máy. Cài đặt và lịch sử cũ không khôi phục được.</div></div>
 {% endfor %}
 
-{% if waiting.any %}
 <section class="card quick-review" id="quick-review" aria-labelledby="quick-review-title">
-  <div class="card-head"><h2 id="quick-review-title">Chờ bạn duyệt</h2></div>
+  <div class="card-head"><h2 class="panel-title" id="quick-review-title">{{ icon('bell', 'lg') }}Chờ bạn duyệt</h2></div>
+  {% if waiting.any %}
   <div class="rows">
     {% for child in children %}{% for item in child.pending_items or [] %}
     <article class="review-item" data-child-id="{{ child.id }}"{% if item.kind == 'extra_time' %} data-url="/parent/children/{{ child.id }}/requests/extra-time/{{ item.id }}/"{% elif item.kind == 'reward' %} data-url="/parent/children/{{ child.id }}/reward-tasks/{{ item.id }}/"{% endif %}>
       {{ icon(request_icons.get(item.kind, 'bell')) }}
-      <div class="review-copy"><strong>{% if item.kind == 'extra_time' %}{{ child.name }} xin thêm {{ item.minutes }} phút{% elif item.kind == 'reward' %}{{ child.name }} đã làm xong “{{ item.title }}”{% else %}{{ child.name }} báo chặn nhầm {{ item.domain }}{% endif %}</strong><span>{% if item.kind == 'reward' %}Thưởng {{ item.minutes }} phút{% if item.when %} · {% endif %}{% endif %}{{ item.when }}</span></div>
+      <div class="review-copy"><strong>{% if item.kind == 'extra_time' %}{{ child.name }} xin thêm {{ item.minutes }} phút{% elif item.kind == 'reward' %}{{ child.name }} đã làm xong “{{ item.title }}”{% else %}{{ child.name }} báo chặn nhầm {{ item.domain }}{% endif %}</strong><span>{% if item.kind == 'reward' %}Thưởng {{ item.minutes }} phút{% if item.when %} · {% endif %}{% endif %}{{ item.when }}</span>{{ notes(item) }}</div>
       <div class="review-buttons">{% if item.kind == 'false_block' %}<a class="btn btn-secondary" href="/parent/children/{{ child.id }}/requests#false_block">Xem lại</a>{% else %}<button class="btn btn-secondary" type="button" data-decision="rejected">Từ chối</button><button class="btn btn-primary" type="button" data-decision="approved">Duyệt</button>{% endif %}</div>
+      {% if item.kind != 'false_block' and note_choices is defined %}{{ reply_note(note_choices[item.kind]) }}{% endif %}
       <p class="status-line review-status" role="status" aria-live="polite"></p>
     </article>
     {% endfor %}{% endfor %}
   </div>
+  {% else %}<p class="muted">Chưa có yêu cầu nào cần xử lý.</p>{% endif %}
+</section>
+
+{% set voices = namespace(total=0) %}
+{% for child in children %}{% set voices.total = voices.total + (child.new_opinions or 0) %}{% endfor %}
+{% if voices.total %}
+<section class="card opinions" id="new-opinions" aria-labelledby="new-opinions-title">
+  <div class="card-head"><h2 class="panel-title" id="new-opinions-title">{{ icon('message', 'lg') }}Ý kiến của con <span class="badge" data-new-opinions="" aria-label="ý kiến mới">{{ voices.total }}</span></h2></div>
+  {% for child in children %}{% for item in child.opinions or [] %}{{ opinion(item, '/parent/children/' ~ child.id, opinion_topics, child.name) }}{% endfor %}{% endfor %}
 </section>
 {% endif %}
 
 <section id="children-list" aria-label="Hồ sơ trẻ">
-{% for child in children %}
-{% set base = '/parent/children/' ~ child.id %}
-{% set lock = child.manual_lock or {} %}
-{% set today = child.today or {} %}
-{% set used, limit, percent = today.get('used_minutes'), today.get('limit_minutes'), today.get('percent') %}
-<article class="card child-card" id="child-{{ child.id }}">
-  <div class="child-top">
-    <div class="avatar" aria-hidden="true">{{ child.name[:1]|upper }}</div>
-    <div><h2 class="child-name">{{ child.name }}</h2><div class="child-meta">{{ child.device_count }} thiết bị đã ghép</div></div>
-    <div class="icon-actions">
-      <a class="btn btn-secondary" href="{{ base }}/audit" aria-label="Nhật ký hồ sơ của {{ child.name }}">{{ icon('history') }}Nhật ký</a>
-      <a class="btn btn-secondary" href="{{ base }}/requests" aria-label="Yêu cầu của {{ child.name }}{% if child.pending and child.pending.total %}, {{ child.pending.total }} đang chờ{% endif %}">{{ icon('bell') }}Yêu cầu{% if child.pending and child.pending.total %}<span class="badge" aria-hidden="true">{{ child.pending.total }}</span>{% endif %}</a>
-    </div>
-  </div>
-
-  <div class="child-body">
-    <section>
-      <h3>Hôm nay</h3>
-      <strong class="today-value">{% if used is not none %}{{ used }} phút{% else %}Chưa có số liệu{% endif %}{% if limit is not none %} / {{ limit }} phút{% endif %}</strong>
-      {% if percent is not none %}<div class="meter" role="img" aria-label="Đã dùng {{ percent }} phần trăm hạn mức hôm nay"><span{% if percent >= 90 %} class="near"{% endif %} style="width: {{ percent }}%"></span></div>{% endif %}
-      {% if limit is none %}
-      <p class="today-left">Chưa đặt hạn mức. <a href="{{ base }}/quota">Đặt hạn mức</a></p>
-      {% elif used is none %}
-      <p class="today-left">Số liệu xuất hiện khi máy của trẻ kết nối.</p>
-      {% elif used >= limit %}
-      <p class="today-left"><strong>Đã hết hạn mức</strong>, chưa tính giờ thưởng.</p>
-      {% else %}
-      <p class="today-left"><strong>Còn {{ limit - used }} phút</strong> theo hạn mức, chưa tính giờ thưởng.</p>
-      {% endif %}
-      {% if child.pending and child.pending.total %}
-      <div class="pending-chips" aria-label="Yêu cầu chờ duyệt">
-        {% if child.pending.extra_time %}<a class="chip" data-kind="extra_time" href="{{ base }}/requests">{{ icon('clock') }}<span><b>{{ child.pending.extra_time }}</b> xin thêm giờ</span></a>{% endif %}
-        {% if child.pending.false_block %}<a class="chip" data-kind="false_block" href="{{ base }}/requests#false_block">{{ icon('flag') }}<span><b>{{ child.pending.false_block }}</b> báo chặn nhầm</span></a>{% endif %}
-        {% if child.pending.reward %}<a class="chip" data-kind="reward" href="{{ base }}/reward-tasks/page">{{ icon('star') }}<span><b>{{ child.pending.reward }}</b> nhiệm vụ chờ duyệt</span></a>{% endif %}
-      </div>
-      {% endif %}
-    </section>
-    <section>
-      <h3>Thiết bị</h3>
-      <div class="rows">
-        {% for device in child.devices %}
-        <div class="device-row">
-          {{ icon('monitor') }}
-          <div class="device-copy">
-            <div class="device-name" title="{% if device.enrolled_on %}Ghép ngày {{ device.enrolled_on }} · {% endif %}Mã thiết bị {{ device.label }}">{{ device.name or ('Thiết bị ' ~ device.label) }}</div>
-            <div class="device-subtitle">{% if device.quota_seconds is not none %}Hôm nay {{ device.quota_seconds // 60 }} phút{% endif %}{% if device.settings_current is not none %}{% if device.quota_seconds is not none %} · {% endif %}{% if device.settings_current %}Đã nhận cài đặt mới nhất{% else %}Đang chờ máy nhận cài đặt mới{% endif %}{% endif %}</div>
-            {% if device.id and not device.revoked %}<div class="device-tools"><button class="btn btn-ghost btn-sm rename-button" type="button" data-device-id="{{ device.id }}" data-name="{{ device.custom_name or '' }}" aria-label="Đổi tên {{ device.name or device.label }}">Đổi tên</button><button class="btn btn-sm remove-device" type="button" data-remove-url="/parent/devices/{{ device.id }}/remove" data-name="{{ device.name or device.label }}" aria-label="Gỡ máy {{ device.name or device.label }}">Gỡ máy</button></div>{% endif %}
-            <form class="rename-form" hidden><input class="input" type="text" maxlength="40" aria-label="Tên mới cho thiết bị" placeholder="Ví dụ: Laptop của {{ child.name }}"><button class="btn btn-primary" type="submit">Lưu</button><button class="btn btn-secondary rename-cancel" type="button">Huỷ</button></form>
-            <p class="status-line" role="status" aria-live="polite"></p>
-          </div>
-          <span class="tag device-state{% if device.revoked %}{% elif device.recent %} ok{% elif device.received %} warn{% endif %}">{% if device.revoked %}Đã thu hồi{% elif device.recent %}Vừa liên lạc{% elif device.received %}Mất liên lạc{% else %}Chờ liên lạc{% endif %}</span>
-        </div>
-        {% else %}
-        <p class="muted">Chưa có thiết bị. Cài OpenGuard Kids lên máy của trẻ rồi nhập mã ghép.</p>
-        {% endfor %}
-      </div>
-      <a class="btn {% if child.devices %}btn-ghost add-device{% else %}btn-primary install-first{% endif %}" href="{{ base }}/install">{{ icon('monitor') }}Cài lên máy của {{ child.name }}</a>
-      <button class="btn btn-ghost{% if child.devices %} add-device{% endif %} pair-button" type="button" data-child-id="{{ child.id }}" aria-label="Chỉ tạo mã ghép cho {{ child.name }}">{{ icon('plus') }}Chỉ tạo mã ghép</button>
-      <div class="pair-result" role="group" aria-label="Mã ghép thiết bị" hidden><span>Nhập mã này vào OpenGuard Kids trên máy của trẻ:</span><output class="pair-code"></output><span class="help pair-expiry"></span></div>
-      <p class="status-line pair-status" role="status" aria-live="polite"></p>
-    </section>
-  </div>
-
-  <div>
-    <div class="control-row lock-panel{% if lock.locked %} is-locked{% endif %}">
-      {{ icon('lock' if lock.locked else 'unlock') }}
-      <div>
-        <strong class="lock-title">{% if lock.locked %}Trò chơi đang bị khoá{% else %}Trò chơi mở theo hạn mức và lịch{% endif %}</strong>
-        <span class="detail lock-detail">{% if lock.status_text %}Lệnh gần nhất: {{ lock.status_text }}.{% else %}Khoá ngay sẽ đóng trò chơi trên mọi máy của trẻ. Ứng dụng học tập và đường cứu hộ vẫn dùng được.{% endif %}</span>
-      </div>
-      <button class="btn {% if lock.locked %}btn-primary{% else %}btn-danger-quiet{% endif %} lock-button" type="button" data-lock-url="{{ base }}/manual-lock/" data-locked="{{ 'true' if lock.locked else 'false' }}"{% if child.device_count == 0 %} disabled title="Cần ghép thiết bị trước"{% endif %}>{% if lock.locked %}Mở khoá{% else %}Khoá ngay{% endif %}</button>
-      {% if child.has_games is defined and not child.has_games %}<p class="lock-warning">Chưa có ứng dụng nào được xếp vào nhóm Trò chơi nên khoá chưa chặn gì. <a href="{{ base }}/applications">Chọn trò chơi</a></p>{% endif %}
-      <p class="status-line lock-status" role="status" aria-live="polite"></p>
-    </div>
+{% macro exit_panel(child, base) %}
     <div class="control-row exit-panel" data-exit-url="{{ base }}/exit-code" data-set="{{ 'true' if child.exit_code_set else 'false' }}">
       {{ icon('key') }}
       <div>
@@ -144,52 +126,129 @@
       <form class="rename-form" hidden><input class="input" type="password" inputmode="numeric" autocomplete="off" minlength="4" maxlength="8" pattern="[0-9]{4,8}" required aria-label="Mã thoát, 4 đến 8 chữ số" placeholder="4–8 chữ số"><button class="btn btn-primary" type="submit">Lưu</button><button class="btn btn-danger-quiet exit-remove" type="button"{% if not child.exit_code_set %} hidden{% endif %}>Xoá mã</button><button class="btn btn-secondary rename-cancel" type="button">Huỷ</button></form>
       <p class="status-line" role="status" aria-live="polite"></p>
     </div>
+{% endmacro %}
+{% for child in children %}
+{% set base = '/parent/children/' ~ child.id %}
+{% set lock = child.manual_lock or {} %}
+{% set today = child.today or {} %}
+{% set used, limit, percent = today.get('used_minutes'), today.get('base_limit_minutes', today.get('limit_minutes')), today.get('percent') %}
+{# Without an exit code the child can switch the limits off, so that row leads the card. #}
+{% set exit_first = child.devices and not child.exit_code_set %}
+<article class="card child-card" id="child-{{ child.id }}">
+  <div class="child-top">
+    <div class="avatar" aria-hidden="true">{{ child.name[:1]|upper }}</div>
+    <div><h2 class="child-name">{{ child.name }}</h2><div class="child-meta">{% if child.devices %}{{ today.online or 0 }}/{{ child.device_count }} máy đang kết nối{% else %}Chưa có máy{% endif %}</div></div>
+    <div class="icon-actions">
+      {% if child.new_opinions is defined %}<a class="btn btn-secondary" href="{{ base }}/opinions" aria-label="Ý kiến của {{ child.name }}{% if child.new_opinions %}, {{ child.new_opinions }} mới{% endif %}">{{ icon('message') }}Ý kiến{% if child.new_opinions %}<span class="badge" aria-hidden="true" data-new-opinions="{{ child.id }}">{{ child.new_opinions }}</span>{% endif %}</a>{% endif %}
+      <a class="btn btn-secondary" href="{{ base }}/requests" aria-label="Yêu cầu của {{ child.name }}{% if child.pending and child.pending.total %}, {{ child.pending.total }} đang chờ{% endif %}">{{ icon('bell') }}Yêu cầu{% if child.pending and child.pending.total %}<span class="badge" aria-hidden="true">{{ child.pending.total }}</span>{% endif %}</a>
+    </div>
+  </div>
+  {% if exit_first %}
+  <div>{{ exit_panel(child, base) }}</div>
+  {% endif %}
+
+  <div class="child-body">
+    <section>
+      <h3>Hôm nay</h3>
+      <dl class="figures">
+        <div><dt>Hạn mức</dt><dd>{% if limit is not none %}{{ limit }} phút{% else %}Chưa đặt{% endif %}</dd>
+          <dd class="more"><a href="{{ base }}/quota" aria-label="{{ 'Chỉnh' if limit is not none else 'Đặt' }} hạn mức của {{ child.name }}">{{ 'Chỉnh' if limit is not none else 'Đặt hạn mức' }}</a></dd></div>
+        <div><dt>Đã dùng</dt><dd>{% if used is not none %}{{ used }} phút{% else %}—{% endif %}</dd></div>
+        <div class="left"><dt>Máy trẻ còn</dt><dd>{% if today.remaining_minutes is defined and today.remaining_minutes is not none %}{{ today.remaining_minutes }} phút{% else %}—{% endif %}</dd></div>
+      </dl>
+      {% if today.added is defined %}
+      <div class="extra-time" role="group" aria-label="Phút cộng thêm hôm nay">
+        {% for kind, href, icon_name, name, what in [('extra_time', '/requests', 'clock', 'Xin thêm giờ', 'yêu cầu'), ('reward', '/reward-tasks/page', 'star', 'Nhiệm vụ thưởng', 'nhiệm vụ')] %}
+        {% set plus, asking = today.added[kind], (child.pending or {}).get(kind, 0) %}
+        <a href="{{ base }}{{ href }}">{{ icon(icon_name) }}<span>{{ name }}</span><b{% if not plus.minutes %} class="zero"{% endif %}>{% if plus.minutes %}+{% endif %}{{ plus.minutes }} phút</b>{% if plus.waiting %}<small>{{ plus.waiting }} phút đang chờ máy nhận</small>{% endif %}{% if asking %}<small data-asking="{{ kind }}"><span>{{ asking }}</span> {{ what }} chờ duyệt</small>{% endif %}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if percent is not none %}<div class="meter" role="img" aria-label="Đã dùng {{ percent }} phần trăm hạn mức hôm nay"><span{% if percent >= 90 %} class="near"{% endif %} style="width: {{ percent }}%"></span></div>{% endif %}
+      <p class="today-left">{% if used is none %}Số phút hiện ra khi máy của trẻ kết nối.{% else %}{% if today.online and today.online > 1 %}Số của máy dùng nhiều nhất. {% endif %}Máy trẻ báo số mới khoảng mỗi phút. Giờ theo lịch tuần tính riêng.{% endif %}</p>
+
+      <div class="lock-panel{% if lock.locked %} is-locked{% endif %}">
+        <p class="lock-state"{% if not lock.locked and not lock.status_text %} hidden{% endif %}>{{ icon('lock' if lock.locked else 'unlock') }}<span><strong class="lock-title">{% if lock.locked %}Trò chơi đang bị khoá{% else %}Trò chơi mở theo hạn mức và lịch{% endif %}</strong> <span class="lock-detail">{% if lock.status_text %}Lệnh gần nhất: {{ lock.status_text }}.{% endif %}</span></span></p>
+        {% if child.pause_until %}<p class="today-left waiting">Đã lưu tạm dừng đến {{ child.pause_until }} (giờ Việt Nam).</p>{% endif %}
+        <div class="now-actions">
+          <button class="btn {% if lock.locked %}btn-primary{% else %}btn-danger-quiet{% endif %} lock-button" type="button" data-lock-url="{{ base }}/manual-lock/" data-locked="{{ 'true' if lock.locked else 'false' }}" title="{% if child.device_count == 0 %}Cần ghép thiết bị trước{% else %}Đóng trò chơi trên mọi máy của trẻ. Ứng dụng học tập và đường cứu hộ vẫn dùng được.{% endif %}"{% if child.device_count == 0 %} disabled{% endif %}>{% if lock.locked %}Mở khoá trò chơi{% else %}Khoá trò chơi{% endif %}</button>
+          <button class="btn btn-secondary pause-toggle" type="button" aria-expanded="false" aria-controls="pause-{{ child.id }}">{% if child.pause_until %}Đang tạm dừng{% else %}Tạm dừng{% endif %}</button>
+        </div>
+        {% if child.has_games is defined and not child.has_games %}<p class="lock-warning">Chưa có ứng dụng nào được xếp vào nhóm Trò chơi nên khoá chưa chặn gì. <a href="{{ base }}/applications">Chọn trò chơi</a></p>{% endif %}
+        <p class="status-line lock-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="pause-box" id="pause-{{ child.id }}" role="group" aria-label="Tạm dừng hạn mức và lịch" hidden>
+        <strong>Tạm dừng hạn mức và lịch</strong>
+        <p class="help">Giới hạn thời gian tự áp dụng lại khi hết giờ. Luật chặn riêng, SafeSearch, hạn mức nhóm và lệnh khoá trò chơi vẫn có hiệu lực.</p>
+        <form class="form-narrow time-pause-form" data-url="{{ base }}/time-limit-pause">
+          {% if child.pause_until %}
+          <button class="btn btn-secondary" type="submit" value="0">Áp dụng lại ngay</button>
+          {% else %}
+          <label>Thời gian tạm dừng
+            <select class="select" name="minutes"><option value="5">5 phút</option><option value="15">15 phút</option><option value="30">30 phút</option></select>
+          </label>
+          <label>Mật khẩu hiện tại<input class="input" name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+          {% if pause_totp_required %}<label>Mã xác thực 6 số<input class="input" name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>{% endif %}
+          <button class="btn btn-primary" type="submit" value="1">Bắt đầu tạm dừng</button>
+          {% endif %}
+          <p class="status-line" role="status" aria-live="polite"></p>
+        </form>
+        <p class="help">Cần Agent hỗ trợ tạm dừng. Kiểm tra đồng hồ tạm dừng trong Tray trên máy trẻ để biết máy đã áp dụng.</p>
+      </div>
+    </section>
+
+    <section>
+      <h3>Thiết bị</h3>
+      <div class="rows">
+        {% for device in child.devices %}
+        <div class="device-row device-copy">
+          {{ icon('monitor') }}
+          <div>
+            <div class="device-name" title="{% if device.enrolled_on %}Ghép ngày {{ device.enrolled_on }} · {% endif %}Mã thiết bị {{ device.label }}">{{ device.name or ('Thiết bị ' ~ device.label) }}</div>
+            <div class="device-subtitle">{% if device.quota_seconds is none %}Chưa có số phút mới{% elif device.remaining_minutes is defined and device.remaining_minutes is not none %}Còn khoảng <b>{{ device.remaining_minutes }} phút</b> · đã dùng {{ device.quota_seconds // 60 }} phút{% else %}Đã dùng {{ device.quota_seconds // 60 }} phút{% endif %}{% if device.settings_current is not none and not device.settings_current %}<span class="waiting">Đang chờ máy nhận cài đặt mới</span>{% endif %}</div>
+          </div>
+          <span class="tag device-state{% if device.revoked %}{% elif device.agent_status == 'degraded' %} warn{% elif device.recent %} ok{% elif device.received %} warn{% endif %}">{% if device.revoked %}Đã thu hồi{% elif device.agent_status == 'degraded' %}Dịch vụ báo lỗi{% elif device.recent %}Vừa liên lạc{% elif device.received %}Mất liên lạc{% else %}Chờ liên lạc{% endif %}</span>
+          {% if device.id and not device.revoked %}<details class="row-menu"><summary aria-label="Tuỳ chọn cho {{ device.name or device.label }}" title="Đổi tên, gỡ máy">⋯</summary><div><button class="rename-button" type="button" data-device-id="{{ device.id }}" data-name="{{ device.custom_name or '' }}" aria-label="Đổi tên {{ device.name or device.label }}">Đổi tên</button><button class="remove-device" type="button" data-remove-url="/parent/devices/{{ device.id }}/remove" data-name="{{ device.name or device.label }}" aria-label="Gỡ máy {{ device.name or device.label }}">Gỡ máy</button></div></details>{% endif %}
+          <form class="rename-form" hidden><input class="input" type="text" maxlength="40" aria-label="Tên mới cho thiết bị" placeholder="Ví dụ: Laptop của {{ child.name }}"><button class="btn btn-primary" type="submit">Lưu</button><button class="btn btn-secondary rename-cancel" type="button">Huỷ</button></form>
+          {% if device.web_filter == 'other_account' %}<div class="note warn web-filter-note">{{ icon('info') }}<span><strong>Lọc web đang tắt.</strong> Còn tài khoản khác đang đăng nhập trên máy này nên các trang bị chặn vẫn mở được. Đăng xuất tài khoản đó (Sign out, không dùng Switch user) hoặc khởi động lại máy rồi chỉ đăng nhập tài khoản của trẻ.</span></div>
+          {% elif device.web_filter == 'unavailable' %}<div class="note warn web-filter-note">{{ icon('info') }}<span><strong>Lọc web chưa chạy được.</strong> Các trang bị chặn có thể vẫn mở được. Kiểm tra mạng của máy rồi khởi động lại; nếu vẫn báo như vậy, hãy chạy lại bộ cài.</span></div>{% endif %}
+          <p class="status-line" role="status" aria-live="polite"></p>
+        </div>
+        {% else %}
+        <p class="muted">Chưa có máy nào. Các giới hạn chỉ chạy sau khi cài OpenGuard Kids lên máy của trẻ.</p>
+        {% endfor %}
+      </div>
+      <a class="btn {% if child.devices %}btn-ghost add-device{% else %}btn-primary install-first{% endif %}" href="{{ base }}/install" aria-label="Thêm máy cho {{ child.name }}">{{ icon('plus') }}Thêm máy</a>
+    </section>
   </div>
 
-  <div>
-    <nav class="main-links" aria-label="Cài đặt thường dùng của {{ child.name }}">
-      <a class="btn btn-secondary" href="{{ base }}/quota">{{ icon('clock') }}Hạn mức</a>
-      <a class="btn btn-secondary" href="{{ base }}/schedule">{{ icon('calendar') }}Lịch tuần</a>
-      <a class="btn btn-secondary" href="{{ base }}/usage">{{ icon('chart') }}Báo cáo</a>
-    </nav>
-    <details class="disclosure settings-more">
-      <summary>{{ icon('chevron-right') }}Tất cả cài đặt và báo cáo</summary>
-      <div class="setting-groups">
-        <section class="setting-group time" aria-label="Thời gian">
-          <h3>{{ icon('clock') }}Thời gian</h3>
-          <a href="{{ base }}/quota">Hạn mức mỗi ngày</a>
-          <a href="{{ base }}/schedule">Lịch tuần</a>
-          <a href="{{ base }}/reward-tasks/page">Nhiệm vụ và thưởng{% if child.pending and child.pending.reward %}<span class="mini-count">{{ child.pending.reward }}</span>{% endif %}</a>
-        </section>
-        <section class="setting-group rules" aria-label="Nội dung">
-          <h3>{{ icon('shield') }}Nội dung</h3>
-          <a href="{{ base }}/applications">Ứng dụng</a>
-          <a href="{{ base }}/domains">Trang web</a>
-          <a href="{{ base }}/requests#false_block">Báo chặn nhầm{% if child.pending and child.pending.false_block %}<span class="mini-count">{{ child.pending.false_block }}</span>{% endif %}</a>
-        </section>
-        <section class="setting-group reports" aria-label="Báo cáo">
-          <h3>{{ icon('chart') }}Báo cáo</h3>
-          <a href="{{ base }}/usage">Thời lượng theo ngày</a>
-          <a href="{{ base }}/usage/apps">Ứng dụng dùng nhiều</a>
-          <a href="{{ base }}/usage/domains">Trang web mở nhiều</a>
-          <a href="{{ base }}/reports/blocks">Lần chặn và xin giờ</a>
-        </section>
-      </div>
-    </details>
-    <details class="disclosure">
-      <summary>{{ icon('chevron-right') }}Quản lý hồ sơ</summary>
-      <div class="more-links">
-        <a href="{{ base }}/child-report">Xem báo cáo dành cho trẻ</a>
-        <a href="{{ base }}/audit">Nhật ký thay đổi</a>
-        <form class="child-view-form" method="post" action="{{ base }}/child-view"><button class="btn btn-secondary child-view-button" type="button">Chuyển máy này cho trẻ xem</button><p class="status-line" role="status" aria-live="polite"></p></form>
-      </div>
-      <div class="danger-zone">
-        <div><strong>Xoá hồ sơ</strong><span>Xoá vĩnh viễn hạn mức, lịch, báo cáo và thiết bị của {{ child.name }}. Không thể hoàn tác.</span></div>
-        <button class="btn btn-danger-quiet delete-button" type="button" data-delete-url="{{ base }}/delete-data" data-child-name="{{ child.name }}">Xoá toàn bộ dữ liệu</button>
-        <p class="status-line" role="status" aria-live="polite"></p>
-      </div>
-    </details>
-  </div>
+  <nav class="child-links" aria-label="Cài đặt và báo cáo của {{ child.name }}">
+    <a href="{{ base }}/quota">{{ icon('clock') }}Hạn mức</a>
+    <a href="{{ base }}/schedule">{{ icon('calendar') }}Lịch tuần</a>
+    <a href="{{ base }}/applications">{{ icon('apps') }}Ứng dụng</a>
+    <a href="{{ base }}/domains">{{ icon('globe') }}Trang web</a>
+    <a href="{{ base }}/usage">{{ icon('chart') }}Báo cáo</a>
+  </nav>
+
+  <details class="disclosure child-more">
+    <summary>{{ icon('chevron-right') }}Cài đặt khác <small>mã thoát, nhiệm vụ, báo cáo chi tiết, quản lý hồ sơ</small></summary>
+    {% if not exit_first %}{{ exit_panel(child, base) }}{% endif %}
+    <div class="more-links">
+      <a href="{{ base }}/reward-tasks/page">Nhiệm vụ và thưởng</a>
+      <a href="{{ base }}/requests#false_block">Báo chặn nhầm</a>
+      <a href="{{ base }}/usage/apps">Ứng dụng dùng nhiều</a>
+      <a href="{{ base }}/usage/domains">Trang web mở nhiều</a>
+      <a href="{{ base }}/reports/blocks">Lần chặn và xin giờ</a>
+      <a href="{{ base }}/audit">Nhật ký thay đổi</a>
+      <a href="{{ base }}/child-report">Xem báo cáo dành cho trẻ</a>
+      <form class="child-view-form" method="post" action="{{ base }}/child-view"><button class="btn btn-secondary child-view-button" type="button">Chuyển máy này cho trẻ xem</button><p class="status-line" role="status" aria-live="polite"></p></form>
+    </div>
+    <div class="danger-zone">
+      <div><strong>Xoá hồ sơ</strong><span>Xoá vĩnh viễn hạn mức, lịch, báo cáo và thiết bị của {{ child.name }}. Không thể hoàn tác.</span></div>
+      <button class="btn btn-danger-quiet delete-button" type="button" data-delete-url="{{ base }}/delete-data" data-child-name="{{ child.name }}">Xoá toàn bộ dữ liệu</button>
+      <p class="status-line" role="status" aria-live="polite"></p>
+    </div>
+  </details>
 </article>
 {% endfor %}
 </section>
@@ -197,6 +256,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.OGK_CSRF = {{ csrf_token|tojson }};</script>
-<script src="/static/js/pairing.js?v=20261213t"></script>
-<script src="/static/js/dashboard.js?v=20261213t"></script>
+<script src="/static/js/voice.js?v=20261215voice"></script>
+<script src="/static/js/dashboard.js?v=20261215voice2"></script>
 {% endblock %}

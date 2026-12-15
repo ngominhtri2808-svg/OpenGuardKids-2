@@ -1,5 +1,5 @@
 {% extends "_parent_base.html" %}
-{% from "_ui.html" import empty, report_tabs %}
+{% from "_ui.html" import activity_icon, empty, report_tabs %}
 {% set nav_active = "blocks" %}
 {% block title %}Lần chặn và yêu cầu{% endblock %}
 {% block content %}
@@ -12,7 +12,7 @@
 </section>
 <section class="card">
   <div class="card-head"><div><h2>Lần chặn gần đây</h2><p>Tối đa 100 lần mới nhất trong kỳ</p></div></div>
-  {% if has_blocks %}<div class="rows">{% for item in blocks %}<article class="event"><span class="title">{{ item.subject }}</span><span class="tag">{{ 'Ứng dụng' if item.kind.startswith('Ứng dụng') else 'Trang web' }} bị chặn</span><span class="meta" title="Mã thiết bị {{ item.device_id }}">{{ item.occurred_at }}</span></article>{% endfor %}</div>{% else %}{{ empty('shield-check', 'Chưa có lần chặn nào', 'Khi máy chặn một ứng dụng hoặc trang web, lần chặn sẽ hiện ở đây.') }}{% endif %}
+  {% if has_blocks %}<div class="rows">{% for item in blocks %}<article class="event"><span class="title">{{ activity_icon(item.subject, not item.kind.startswith("Ứng dụng")) }}{{ item.subject }}</span><span class="tag">{{ 'Ứng dụng' if item.kind.startswith('Ứng dụng') else 'Trang web' }} bị chặn</span><span class="meta" title="Mã thiết bị {{ item.device_id }}">{{ item.occurred_at }}</span></article>{% endfor %}</div>{% else %}{{ empty('shield-check', 'Chưa có lần chặn nào', 'Khi máy chặn một ứng dụng hoặc trang web, lần chặn sẽ hiện ở đây.') }}{% endif %}
 </section>
 <section class="card">
   <div class="card-head"><div><h2>Nhắc giờ, khoá và cộng giờ</h2><p>Tối đa 50 sự kiện mới nhất</p></div></div>
@@ -20,7 +20,7 @@
 </section>
 <section class="card">
   <div class="card-head"><div><h2>Yêu cầu xin thêm giờ</h2><p>Tối đa 100 yêu cầu mới nhất</p></div><a class="btn btn-secondary btn-sm" href="/parent/children/{{ child_id }}/requests">Mở trang yêu cầu</a></div>
-  {% if has_requests %}<div class="rows">{% for item in requests %}<article class="event"><span class="title">{{ item.kind }}{% if item.subject %}: {{ item.subject }}{% endif %}</span><span class="state{% if item.status == 'approved' %} approved{% elif item.status == 'rejected' %} rejected{% else %} submitted{% endif %}">{% if item.status == 'approved' %}Đã duyệt{% elif item.status == 'rejected' %}Đã từ chối{% else %}Chờ phụ huynh{% endif %}</span><span class="meta" title="Mã thiết bị {{ item.device_id }}">{{ item.requested_at }}</span></article>{% endfor %}</div>{% else %}{{ empty('bell', 'Chưa có yêu cầu trong kỳ này') }}{% endif %}
+  {% if has_requests %}<div class="rows">{% for item in requests %}<article class="event"><span class="title">{{ item.kind }}{% if item.subject and item.subject not in item.kind %}: {{ item.subject }}{% endif %}</span><span class="state{% if item.status == 'approved' %} approved{% elif item.status == 'rejected' %} rejected{% else %} submitted{% endif %}">{% if item.status == 'approved' %}Đã duyệt{% elif item.status == 'rejected' %}Đã từ chối{% else %}Chờ phụ huynh{% endif %}</span><span class="meta" title="Mã thiết bị {{ item.device_id }}">{{ item.requested_at }}</span></article>{% endfor %}</div>{% else %}{{ empty('bell', 'Chưa có yêu cầu trong kỳ này') }}{% endif %}
 </section>
 <p class="foot">Số liệu dựa trên những gì máy của trẻ đã gửi về. Khi máy mất mạng, số liệu cập nhật sau khi kết nối lại.</p>
 {% endblock %}

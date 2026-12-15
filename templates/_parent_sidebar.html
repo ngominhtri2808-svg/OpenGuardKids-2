@@ -28,6 +28,7 @@
       {{ entry(_base ~ '/install', 'install', 'monitor', 'Cài lên máy của con') }}
       <span class="og-group">Theo dõi</span>
       <a href="{{ _base }}/requests"{% if _active in ('requests', 'false_block') %} class="active" aria-current="page"{% endif %}>{{ icon('bell') }}<span class="nav-text">Yêu cầu của trẻ</span></a>
+      {{ entry(_base ~ '/opinions', 'opinions', 'message', 'Ý kiến của con') }}
       {{ entry(_base ~ '/usage', 'usage', 'chart', 'Thời lượng') }}
       {{ entry(_base ~ '/usage/apps', 'top_apps', 'monitor', 'Ứng dụng dùng nhiều') }}
       {{ entry(_base ~ '/usage/domains', 'top_domains', 'book', 'Trang web mở nhiều') }}
@@ -40,7 +41,6 @@
   <div class="og-tools" id="og-tools">
     <button class="og-tool" type="button" data-notify-toggle="1" aria-pressed="false" hidden>{{ icon('bell-off') }}<span data-notify-label>Báo khi có yêu cầu mới</span></button>
     <button class="og-tool" type="button" data-theme-toggle aria-pressed="false">{{ icon('moon') }}<span data-theme-label>Giao diện tối</span></button>
-    <button class="og-tool og-collapse" type="button" data-nav-collapse aria-pressed="false">{{ icon('panel') }}<span>Thu gọn menu</span></button>
     <button class="og-tool" type="button" id="dashboard-logout">{{ icon('logout') }}<span>Đăng xuất</span></button>
     <p id="dashboard-logout-status" role="status" aria-live="polite"></p>
   </div>

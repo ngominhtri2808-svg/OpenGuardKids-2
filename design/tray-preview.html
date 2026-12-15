@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xem thử Tray gọn</title>
+<style>
+:root{--bg:#061525;--card:#0d2238;--ink:#f1f5f9;--muted:#a9bdd2;--line:#254861;--p:#00d4ff;--ps:#67e8ff;--soft:#0a3953;--on:#031627;--sun:#ffcc77}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:20px 12px;background:#1c2530;color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif}
+.states{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;max-width:560px;margin:0 auto 16px;color:var(--muted);font-size:13px}
+.states button{padding:6px 10px;border:1px solid #46566a;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.states [aria-pressed=true]{background:#3a4a5e}
+.win{display:flex;flex-direction:column;width:min(400px,100%);height:600px;margin:auto;background:var(--bg);box-shadow:0 12px 40px #0009}
+.bar{display:flex;justify-content:space-between;padding:7px 12px;background:#f3f3f3;color:#222;font-size:12px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+nav button{padding:13px 4px 11px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:600 14px "Segoe UI",sans-serif;cursor:pointer}
+nav [aria-selected=true]{color:var(--ink);border-color:var(--p)}
+nav i{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:var(--sun)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ps);outline-offset:-2px}
+section{flex:1;display:flex;flex-direction:column;overflow:auto;padding:20px}
+h2{margin:0 0 4px;font-size:15px;font-weight:600}p{margin:0}.muted{color:var(--muted);font-size:13px}
+.time{text-align:center;padding:6px 0 20px}.time b{display:block;font-size:46px;line-height:1.15;font-weight:700;color:var(--p)}
+.time.words b{font-size:24px;padding:10px 0;line-height:1.3}
+.meter{height:8px;margin:14px 0 8px;background:var(--line)}.meter span{display:block;height:100%;background:var(--p)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:8px 0;border-top:1px solid var(--line)}
+.row small{display:block;color:var(--muted);font-size:13px}.row>span:last-child{white-space:nowrap}
+.small{padding:7px 12px;border:1px solid var(--line);background:var(--card);color:var(--ps);font:600 13px "Segoe UI",sans-serif;cursor:pointer;white-space:nowrap}
+.main{width:100%;padding:12px;border:0;background:var(--p);color:var(--on);font:700 16px "Segoe UI",sans-serif;cursor:pointer}
+.main:disabled{background:#25445e;color:var(--muted);cursor:default}
+.foot{margin-top:auto;padding-top:16px;text-align:center}
+.fold{width:100%;min-height:50px;display:flex;justify-content:space-between;align-items:center;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:600 14px "Segoe UI",sans-serif;text-align:left;cursor:pointer;padding:0}
+.fold span{color:var(--muted);font-weight:400}.inside{padding:0 0 10px 12px}.inside div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.inside div span:last-child{color:var(--muted);white-space:nowrap}
+.total{font-size:26px;font-weight:700;color:var(--p);margin:0 0 14px}
+.note{margin:-20px -20px 14px;padding:10px 20px;background:#3a2f14;color:var(--sun);font-size:13px;text-align:center}
+input{width:100%;margin:8px 0;padding:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+
+/* Softer look and motion; same layout */
+:root{--bg:#0b1a33;--card:#15294a;--line:#274268;--soft:#1c3a63;--good:#5be3a5}
+.win{height:670px;border-radius:14px;overflow:hidden;background:linear-gradient(#10264a,#0a1830)}
+nav{position:relative;margin:14px 16px 0;padding:4px;border:0;border-radius:99px;background:#0a1730}
+nav button{position:relative;z-index:1;padding:10px 4px;border:0;border-radius:99px;transition:color .2s}
+nav [aria-selected=true]{color:var(--on)}
+#pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:99px;background:var(--p);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+nav i{animation:pulse 1.6s infinite}
+section{padding:16px}
+section.in{animation:in .3s cubic-bezier(.2,.8,.2,1)}
+.note{margin:0 0 10px;border-radius:12px;background:#4a3a14;animation:in .3s}
+.time{padding:12px 18px 16px;margin-bottom:16px;border-radius:20px;background:var(--card)}
+.time b,.time.words b{font-size:42px;line-height:1.1;transition:color .3s}.time.words b{font-size:21px;padding:6px 0;line-height:1.3}
+#pal{width:92px;height:92px;display:block;margin:0 auto 2px;animation:bob 3.2s ease-in-out infinite;cursor:pointer}
+#pal .body{transition:fill .3s}#pal .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
+#pal .face{display:none}#pal[data-m=happy] .f1,#pal[data-m=worry] .f2,#pal[data-m=sleep] .f3{display:inline}
+#pal[data-m=sleep] .eyes{display:none}#pal[data-m=worry]{animation:shake 1.1s ease-in-out infinite}
+#pal .z{animation:zzz 2.4s infinite}#pal.hop{animation:hop .5s}
+.meter,.meter span{border-radius:99px}.meter{height:12px;background:#0a1730;margin:12px 0 8px;overflow:hidden}
+.meter span{transition:width .9s cubic-bezier(.2,.8,.2,1),background .3s}
+h2{font-size:16px}
+.row{margin-top:8px;padding:10px 14px;border:0;border-radius:16px;background:var(--card)}
+.small{border:0;border-radius:99px;padding:9px 14px;background:var(--soft);transition:transform .12s,background .2s}.small:hover{background:#28507f}
+.main{border-radius:16px;padding:14px;box-shadow:0 4px 0 #0093b5;transition:transform .1s,box-shadow .1s,background .2s}
+.main:hover{background:#3adfff}.main:active{transform:translateY(4px);box-shadow:0 0 0 #0093b5}.main:disabled{box-shadow:none;background:var(--soft);transform:none}.small:active{transform:scale(.95)}
+.total{font-size:30px;margin-bottom:8px}
+.fold{margin-top:8px;padding:0 14px;border:0!important;border-radius:16px;background:var(--card);min-height:52px;flex:none}
+.fold[aria-expanded=true]{border-radius:16px 16px 0 0}
+.inside{padding:0 14px 10px!important;border-radius:0 0 16px 16px;background:var(--card);animation:open .22s ease-out}
+.use{display:block!important}.use>span{display:flex;justify-content:space-between}.use>span em{font-style:normal;color:var(--muted)}
+.use u{display:block;height:8px;margin-top:5px;border-radius:99px;background:var(--p);transform-origin:left;animation:grow .7s cubic-bezier(.2,.8,.2,1)}
+input{border-radius:12px;border-color:var(--line);background:#0a1730}
+.ok{color:var(--good);font-weight:700}
+.spark{position:fixed;z-index:9;pointer-events:none;color:var(--sun);font-size:18px}
+@keyframes in{from{opacity:0;transform:translateX(var(--from,0)) translateY(6px)}}
+@keyframes open{from{opacity:0;transform:translateY(-6px)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@keyframes shake{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes hop{40%{transform:translateY(-16px) scale(1.05)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes pulse{50%{transform:scale(1.4)}}
+@keyframes zzz{0%{opacity:0;transform:translate(0,6px)}50%{opacity:1}100%{opacity:0;transform:translate(6px,-8px)}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+.ic{display:inline-block;flex:none;width:24px;height:24px;margin-right:10px;vertical-align:middle;background:url(data:image/png;base64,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) no-repeat}
+.ic.apps{background-position:-0px 0}.ic.globe{background-position:-24px 0}.ic.book{background-position:-48px 0}.ic.chrome{background-position:-72px 0}.ic.word{background-position:-96px 0}.ic.edge{background-position:-120px 0}.ic.youtube{background-position:-144px 0}.ic.wiki{background-position:-168px 0}
+section{scrollbar-width:thin;scrollbar-color:#2f4f7c transparent}.it .ic{margin-right:-2px}.inside div.it{align-items:center;justify-content:flex-start}.it span:last-child{margin-left:auto}.use{padding:7px 0!important}.use>span{align-items:center}.use em{margin-left:auto}.use u{margin-left:34px;width:calc((100% - 34px)*var(--w))!important}
+
+/* Second motion layer */
+:root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}
+.win{position:relative;isolation:isolate}
+.glow{position:absolute;z-index:-1;width:340px;height:340px;border-radius:50%;filter:blur(60px);opacity:.34;pointer-events:none;transition:background .8s}
+.glow.a{top:10px;left:-120px;background:var(--mood,#00a2ff);animation:drift 14s ease-in-out infinite alternate}
+.glow.b{bottom:-80px;right:-130px;background:#6a4dff;animation:drift 18s ease-in-out infinite alternate-reverse}
+.time,.row,.fold,.inside{background:#1b3358b8}.time{box-shadow:inset 0 1px 0 #ffffff1c}.row,.fold{box-shadow:inset 0 1px 0 #ffffff12}
+#pill{transition:transform .65s var(--spring);box-shadow:0 0 18px #00d4ff80}
+section.in{animation:none}
+section.in>*{animation:rise .6s var(--spring) backwards;animation-delay:calc(var(--i,0)*45ms)}
+.row{transition:transform .35s var(--spring),background .2s}.row:hover{transform:translateY(-2px);background:#24406bcc}
+.main{position:relative;overflow:hidden;background:linear-gradient(100deg,#00d4ff,#5b9dff);transition:transform .35s var(--spring),box-shadow .2s}
+.main:hover{background:linear-gradient(100deg,#2be0ff,#78b0ff);transform:translateY(-2px);box-shadow:0 6px 0 #1b76b8,0 12px 26px #00bfff55}
+.main:not(:disabled)::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#ffffff80 50%,transparent 65%);transform:translateX(-100%);animation:sheen 4.5s ease-in-out infinite}
+.small{transition:transform .35s var(--spring),background .2s}.small:hover{transform:scale(1.05)}
+.rip{position:absolute;border-radius:50%;background:#fff8;pointer-events:none}
+.meter span,.use u{background-image:linear-gradient(90deg,transparent,#ffffff70,transparent);background-size:90px 100%;background-repeat:no-repeat;animation:flow 2.6s linear infinite}
+.use u{animation:grow .9s var(--spring) backwards,flow 2.6s .9s linear infinite}
+#pal{filter:drop-shadow(0 0 16px var(--mood,#00d4ff))}#pal .look{transition:transform .18s ease-out}
+.fold{transition:border-radius .3s,background .2s}.fold:hover{background:#24406bcc}
+.fold span b{display:inline-block;margin-left:6px;font-weight:400;transition:transform .45s var(--spring)}.fold[aria-expanded=true] span b{transform:rotate(90deg)}
+.inside{animation:none;overflow:hidden;flex:none}
+.inside.go>*{animation:rise .5s var(--spring) backwards;animation-delay:calc(var(--i,0)*60ms + 60ms)}
+#replies .row{animation:rise .6s var(--spring)}
+@keyframes rise{from{opacity:0;transform:translate(var(--from,0),18px) scale(.96)}}
+@keyframes drift{to{transform:translate(90px,70px) scale(1.2)}}
+@keyframes sheen{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes flow{from{background-position:-90px 0}to{background-position:calc(100% + 90px) 0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="states">Thử tình huống:
+<button data-s="ok" aria-pressed="true">Bình thường</button><button data-s="low">Sắp hết giờ</button><button data-s="out">Hết giờ</button><button data-s="lock">Khoá trò chơi</button><button data-s="off">Mất mạng</button></div>
+<div class="win"><span class="glow a" aria-hidden="true"></span><span class="glow b" aria-hidden="true"></span>
+<div class="bar"><span>OpenGuard Kids</span><span>─ &nbsp; ✕</span></div>
+<nav role="tablist"><span id="pill" aria-hidden="true"></span><button role="tab" data-p="home" aria-selected="true">Hôm nay</button><button role="tab" data-p="act" aria-selected="false">Em đã dùng</button><button role="tab" data-p="ask" aria-selected="false">Bố mẹ<i id="dot" title="Có trả lời mới"></i></button></nav>
+
+<section id="home">
+ <p class="note" id="note" hidden></p>
+ <div class="time" id="time"><svg id="pal" data-m="happy" viewBox="0 0 100 100" role="img" aria-label="Bạn khiên OpenGuard">
+ <path class="body" d="M50 8 C62 17 75 20 86 20 C87 52 79 78 50 93 C21 78 13 52 14 20 C25 20 38 17 50 8Z" fill="#00d4ff"/>
+ <path d="M50 8 C38 17 25 20 14 20 C13 52 21 78 50 93Z" fill="#fff" opacity=".16"/>
+ <g class="look"><g class="eyes" fill="#0b1a33"><circle cx="37" cy="45" r="5.5"/><circle cx="63" cy="45" r="5.5"/></g></g>
+ <g fill="#ff9db0" opacity=".75"><circle cx="28" cy="56" r="5"/><circle cx="72" cy="56" r="5"/></g>
+ <g fill="none" stroke="#0b1a33" stroke-width="4" stroke-linecap="round">
+ <path class="face f1" d="M39 58 Q50 70 61 58"/><path class="face f2" d="M42 64 Q50 57 58 64"/>
+ <g class="face f3"><path d="M31 46 Q37 51 43 46M57 46 Q63 51 69 46M46 62 H54"/></g></g>
+ <g class="face f3"><text class="z" x="80" y="20" fill="#a9bdd2" font-size="18" font-weight="700">z</text></g></svg><p id="cap">Em còn</p><b id="num">58 phút</b><div class="meter" id="meter"><span id="fill" style="width:40%"></span></div><p class="muted" id="sum">Đã dùng 87 phút trong 145 phút</p></div>
+ <h2>Nhiệm vụ được thưởng giờ</h2>
+ <div class="row"><span>Đọc sách 20 trang<small>Thưởng 15 phút</small></span><button class="small" id="done">Em làm xong</button></div>
+ <div class="row"><span>Dọn bàn học<small>Thưởng 10 phút</small></span><span class="muted">Chờ bố mẹ duyệt</span></div>
+ <div class="foot"><button class="main" data-ask>Xin thêm 15 phút</button></div>
+</section>
+
+<section id="act" hidden>
+ <p class="muted">Hôm nay em đã dùng</p><p class="total">1 giờ 27 phút</p>
+ <button class="fold" aria-expanded="true">Ứng dụng <span>2<b>›</b></span></button><div class="inside"><div class="use"><span><i class="ic word" aria-hidden="true"></i>Microsoft Word<em>42 phút</em></span><u style="--w:1"></u></div><div class="use"><span><i class="ic chrome" aria-hidden="true"></i>Google Chrome<em>28 phút</em></span><u style="--w:.67"></u></div></div>
+ <button class="fold" aria-expanded="false">Trang web <span>2<b>›</b></span></button><div class="inside" hidden><div class="it"><i class="ic globe" aria-hidden="true"></i><span>hoclieu.example</span><span>12 lần</span></div><div class="it"><i class="ic youtube" aria-hidden="true"></i><span>youtube.com</span><span>5 lần</span></div></div>
+ <button class="fold" aria-expanded="false">Máy đã chặn <span>2<b>›</b></span></button><div class="inside" hidden><div class="it"><i class="ic apps" aria-hidden="true"></i><span>game-demo</span><span>14:05</span></div><div class="it"><i class="ic globe" aria-hidden="true"></i><span>game.example</span><span>14:20</span></div></div>
+ <button class="fold" aria-expanded="false">Bố mẹ đã đổi luật <span>1<b>›</b></span></button><div class="inside" hidden><div><span>Giờ mỗi ngày: 90 → 120 phút</span><span>Hôm nay</span></div></div>
+ <p class="muted foot">OpenGuard tính giờ, ghi tên ứng dụng và tên miền. Nội dung em xem hay gõ vẫn riêng tư.</p>
+</section>
+
+<section id="ask" hidden>
+ <h2>Nhờ mẹ giúp</h2><p class="muted" style="margin-bottom:12px">Mẹ sẽ nhận được yêu cầu trên điện thoại hoặc máy tính.</p>
+ <button class="main" data-ask>Xin thêm 15 phút</button>
+ <button class="fold" aria-expanded="false" style="margin-top:14px;border-bottom:1px solid var(--line)">Trang web bị chặn nhầm <span><b>›</b></span></button>
+ <div class="inside" hidden style="padding:8px 0"><label for="site">Tên trang, ví dụ example.org</label><input id="site"><button class="small" id="send">Gửi cho mẹ</button></div>
+ <h2 style="margin:22px 0 8px">Mẹ trả lời</h2>
+ <div id="replies"><div class="row"><span>Xin thêm 15 phút<small>Hôm nay, 15:10</small></span><span class="ok">✓ Đồng ý</span></div></div>
+</section></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const pages=["home","act","ask"];let at=0;
+const hop=()=>{const f=$("#pal");f.classList.remove("hop");void f.getBoundingClientRect();f.classList.add("hop");setTimeout(()=>f.classList.remove("hop"),500)};
+$("#pal").onclick=hop;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const sparks=el=>{if(calm)return;const b=el.getBoundingClientRect();for(let i=0;i<10;i++){const x=document.createElement("span");x.className="spark";x.textContent="★";x.style.left=b.left+b.width/2+"px";x.style.top=b.top+"px";document.body.append(x);const a=Math.PI*2*i/10;x.animate([{transform:"translate(0,0) scale(.4)",opacity:1},{transform:`translate(${Math.cos(a)*70}px,${Math.sin(a)*55-25}px) rotate(160deg)`,opacity:0}],{duration:800,easing:"cubic-bezier(.1,.7,.3,1)"}).onfinish=()=>x.remove()}};
+let timer;const count=(to,from=0)=>{clearInterval(timer);if(calm){$("#num").textContent=to+" phút";return}const t0=performance.now();timer=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/700);$("#num").textContent=Math.round(from+(to-from)*(1-(1-k)**3))+" phút";if(k===1)clearInterval(timer)},30)};
+const show=p=>{const n=pages.indexOf(p);$("#pill").style.transform=`translateX(${n*100}%)`;const page=$("#"+p);if(n!==at){page.style.setProperty("--from",n>at?"28px":"-28px");page.classList.remove("in");page.classList.add("in");at=n}$$("section").forEach(x=>x.hidden=x.id!==p);$$("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.p===p));if(p==="ask")$("#dot").hidden=true};
+$$("nav button").forEach(b=>b.onclick=()=>show(b.dataset.p));
+$$("section,.inside").forEach(x=>[...x.children].forEach((c,i)=>c.style.setProperty("--i",i)));
+$$(".fold").forEach(b=>b.onclick=()=>{const o=b.getAttribute("aria-expanded")!=="true",x=b.nextElementSibling;b.setAttribute("aria-expanded",o);x.getAnimations().forEach(a=>a.cancel());
+ x.hidden=false;x.classList.toggle("go",o);const h=x.offsetHeight+"px";if(calm){x.hidden=!o;return}
+ const a=x.animate([{height:0,paddingTop:0,paddingBottom:0,opacity:0},{height:h,opacity:1}],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)",direction:o?"normal":"reverse"});if(!o)a.onfinish=()=>x.hidden=true});
+const add=t=>$("#replies").insertAdjacentHTML("afterbegin",`<div class="row"><span>${t}<small>Vừa gửi</small></span><span class="muted">Đang chờ</span></div>`);
+$$("[data-ask]").forEach(b=>b.onclick=()=>{$$("[data-ask]").forEach(x=>{x.disabled=true;x.textContent="Đã gửi, đang chờ mẹ"});add("Xin thêm 15 phút");sparks(b);hop()});
+$("#done").onclick=e=>{sparks(e.target);hop();e.target.outerHTML='<span class="muted">Chờ bố mẹ duyệt</span>'};
+$("#send").onclick=()=>{if($("#site").value.trim()){add("Xem lại trang web");$("#site").value=""}};
+const S={ok:["Em còn","58 phút",60],low:["Em còn","8 phút",94,"Sắp hết giờ, em nhớ lưu bài nhé."],out:["","Hôm nay em đã dùng hết giờ",100],lock:["","Trò chơi đang tạm khoá",60,"Em vẫn dùng được ứng dụng học tập."],off:["Em còn","58 phút",60,"Đang mất mạng. Máy vẫn tính giờ như cũ."]};
+$$("[data-s]").forEach(b=>b.onclick=()=>{$$("[data-s]").forEach(x=>x.setAttribute("aria-pressed",x===b));const[c,n,w,t]=S[b.dataset.s];$("#cap").textContent=c;clearInterval(timer);if(c)count(parseInt(n));else $("#num").textContent=n;const m={ok:["happy","#00d4ff"],low:["worry","#ffcc77"],out:["sleep","#8fa8c9"],lock:["happy","#b7a2ff"],off:["worry","#8fa8c9"]}[b.dataset.s];$("#pal").dataset.m=m[0];$("#pal .body").style.fill=m[1];$(".win").style.setProperty("--mood",m[1]);$("#time").classList.toggle("words",!c);$("#fill").style.cssText=`width:${w}%;background:var(--${w>90?"sun":"p"})`;$("#num").style.color=w>90?"var(--sun)":"";$("#sum").textContent=`Đã dùng ${{94:137,100:145}[w]||87} phút trong 145 phút`;$("#note").hidden=!t;$("#note").textContent=t||"";show("home")});
+
+$("#fill").style.width="0";setTimeout(()=>{$("#fill").style.width="60%"},80);count(58);
+$("#home").classList.add("in");
+document.addEventListener("pointermove",e=>{if(calm)return;const b=$("#pal").getBoundingClientRect();if(!b.width)return;const dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,d=Math.max(60,Math.hypot(dx,dy));$("#pal .look").style.transform=`translate(${dx/d*4}px,${dy/d*3.5}px)`});
+$$(".main").forEach(m=>m.addEventListener("pointerdown",e=>{if(calm)return;const b=m.getBoundingClientRect(),w=b.width*2,x=document.createElement("span");x.className="rip";x.style.cssText=`width:${w}px;height:${w}px;left:${e.clientX-b.left-w/2}px;top:${e.clientY-b.top-w/2}px`;m.append(x);x.animate([{transform:"scale(0)",opacity:.7},{transform:"scale(1)",opacity:0}],{duration:650,easing:"ease-out"}).onfinish=()=>x.remove()}));
+</script></body></html>

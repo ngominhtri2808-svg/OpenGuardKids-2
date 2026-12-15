@@ -122,15 +122,16 @@ def main() -> None:
         runtime._sync_reward_tasks("device-token")
         gets = api.gets
         status = runtime.tray_request({"action": "reward_task_status", "task_id": TASK_ASSIGNED})
-        check(status == {"task_id": TASK_ASSIGNED, "status": "submitted"}, f"Unexpected status {status}")
+        check(status == {"task_id": TASK_ASSIGNED, "status": "submitted", "note": ""}, f"Unexpected status {status}")
         check(api.gets == gets, "Status poll must not call the server")
         check(runtime.tray_request({"action": "reward_task_status", "task_id": TASK_REJECTED})["status"] == "rejected",
               "Rejected decision not reported")
-        api.rows = [task(TASK_ASSIGNED, "approved", minutes=20)]
+        api.rows = [task(TASK_ASSIGNED, "approved", minutes=20) | {"parent_note": "Giỏi lắm"}]
         runtime._sync_reward_tasks("device-token")
         check(store.reward_seconds(child_id=CHILD, local_day=day) == 900 + 1200, "Second approval not credited")
-        check(runtime.tray_request({"action": "reward_task_status", "task_id": TASK_ASSIGNED})["status"] == "approved",
-              "Approved decision not reported after the grant")
+        check(runtime.tray_request({"action": "reward_task_status", "task_id": TASK_ASSIGNED})
+              == {"task_id": TASK_ASSIGNED, "status": "approved", "note": "Giỏi lắm"},
+              "Approved decision or the parent's note not reported after the grant")
         check(runtime.tray_request({"action": "reward_task_status", "task_id": TASK_REJECTED})["status"] is None,
               "Task absent from the last sync must report no status")
         for bad in ({"action": "reward_task_status", "task_id": "../x"},
@@ -150,8 +151,12 @@ def main() -> None:
             def set(self, value: str) -> None:
                 self.value = value
 
+            def get(self) -> str:
+                return self.value
+
         tray = TrayApplication.__new__(TrayApplication)
         tray.reward_task_status_var = Var()
+        tray._reward_note, tray._web = "", None
         tray._reward_task_pending = (TASK_ASSIGNED, "Đọc sách", 15)
         for pending in ("assigned", "submitted", None):
             tray._apply_reward_task_status(pending)
@@ -164,7 +169,12 @@ def main() -> None:
         tray._apply_reward_task_status("rejected")
         check(tray.reward_task_status_var.value == "Phụ huynh chưa đồng ý nhiệm vụ “Dọn phòng”. Không cộng thêm thời gian."
               and tray._reward_task_pending is None, "Tray did not show the rejection")
-        print("Tray replaces the pending label with the parent's decision: PASS")
+        tray._reward_task_pending = (TASK_ASSIGNED, "Đọc sách", 15)
+        tray._reward_note, tray._recipient = "Giỏi lắm", "Bố mẹ"
+        tray._apply_reward_task_status("approved")
+        check(tray.reward_task_status_var.value.endswith("Đã cộng 15 phút thưởng. Bố mẹ viết: “Giỏi lắm”"),
+              "Tray did not show the parent's note")
+        print("Tray replaces the pending label with the parent's decision and note: PASS")
     print("TASK-081 managed reward verification: PASS (temporary database removed; synthetic tasks only)")
 
 

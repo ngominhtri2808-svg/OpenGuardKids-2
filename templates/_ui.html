@@ -2,6 +2,30 @@
 {%- macro icon(name, class='') -%}
 <svg class="icon{% if class %} {{ class }}{% endif %}" aria-hidden="true"><use href="/static/icons.svg#{{ name }}"></use></svg>
 {%- endmacro -%}
+{#- Familiar app names for children; keep in step with child_report_app_name in app/tray_agent.py. -#}
+{%- macro app_name(value) -%}
+{%- set names = {'calc.exe': 'Máy tính', 'calculatorapp.exe': 'Máy tính', 'chrome.exe': 'Google Chrome', 'msedge.exe': 'Microsoft Edge',
+                 'mspaint.exe': 'Paint', 'notepad.exe': 'Notepad', 'powerpnt.exe': 'PowerPoint', 'winword.exe': 'Microsoft Word'} -%}
+{{- names.get(value | lower | trim, value[:-4] if (value | lower).endswith('.exe') else value) -}}
+{%- endmacro -%}
+{%- macro activity_icon(value, website=false) -%}
+{%- set key = value | lower | trim -%}
+{%- if website -%}
+  {%- if key == 'youtu.be' or key == 'youtube.com' or key.endswith('.youtube.com') -%}
+    {{- icon('activity-youtube', 'activity-icon') -}}
+  {%- elif key == 'wikipedia.org' or key.endswith('.wikipedia.org') -%}
+    {{- icon('activity-wiki', 'activity-icon') -}}
+  {%- else -%}
+    {{- icon('globe', 'activity-icon') -}}
+  {%- endif -%}
+{%- else -%}
+  {%- set marks = {'chrome.exe': 'activity-chrome', 'google chrome': 'activity-chrome',
+                   'winword.exe': 'activity-word', 'microsoft word': 'activity-word',
+                   'msedge.exe': 'activity-edge', 'microsoft edge': 'activity-edge',
+                   'notepad.exe': 'book', 'notepad': 'book'} -%}
+  {{- icon(marks.get(key, 'apps'), 'activity-icon') -}}
+{%- endif -%}
+{%- endmacro -%}
 {%- macro empty(icon_name, title, text='') -%}
 <div class="empty">{{ icon(icon_name) }}<strong>{{ title }}</strong>{% if text %}<div>{{ text }}</div>{% endif %}</div>
 {%- endmacro -%}

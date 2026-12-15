@@ -24,8 +24,9 @@ from app.security.data_cipher import DataCipher, EncryptedValue
 from app.security.device_tokens import DeviceTokenError, validate_access_token
 from app.security.sessions import SESSION_COOKIE_NAME, get_active_session, issue_csrf_token
 from app.services.audit_log import record_change
+from app.services.child_voice import PARENT_NOTE_CHOICES, NotePayload, request_notes, save_note
 from app.services.reward_tasks import (
-    RewardTaskError, create_reward_task, decide_reward_task, submit_reward_task, task_view,
+    RewardTaskError, create_reward_task, decide_reward_task, device_reward_tasks, submit_reward_task, task_view,
 )
 from app.deployment import install_template_globals
 
@@ -106,11 +107,13 @@ def parent_reward_tasks_page(child_id: str, request: Request, db: Session = Depe
         purpose="children.display_name",
     )
     tasks = db.scalars(select(RewardTask).where(RewardTask.child_id == child_id).order_by(RewardTask.created_at.desc())).all()
+    notes = request_notes(db, cipher, child_id, "reward", [task.id for task in tasks])
     token = issue_csrf_token(db, session)
     db.commit()
     response = _templates.TemplateResponse(
         request=request, name="parent_reward_tasks.html",
-        context={"child_id": child_id, "child_name": name, "tasks": [task_view(task, cipher) for task in tasks], "csrf_token": token},
+        context={"child_id": child_id, "child_name": name, "tasks": [{**task_view(task, cipher), **notes[task.id]} for task in tasks],
+                 "note_choices": PARENT_NOTE_CHOICES, "csrf_token": token},
     )
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -153,12 +156,16 @@ def assign_parent_reward_task(
 
 @router.post("/device/reward-tasks/{task_id}/submit")
 def submit_device_reward_task(
-    task_id: str, credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    task_id: str, payload: NotePayload | None = None,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     device = _device(credentials, db)
     try:
         task = submit_reward_task(db, task_id=task_id, child_id=device.child_id)
+        if payload is not None and payload.note:
+            save_note(db, DataCipher.from_environment(), child_id=device.child_id, kind="reward", ref_id=task.id,
+                      author="child", text=payload.note)
         db.commit()
         return {"task_id": task.id, "status": task.status}
     except RewardTaskError as exc:
@@ -169,6 +176,7 @@ def submit_device_reward_task(
 @router.post("/parent/children/{child_id}/reward-tasks/{task_id}/{decision}")
 def decide_parent_reward_task(
     child_id: str, task_id: str, decision: Literal["approved", "rejected"], request: Request,
+    payload: NotePayload | None = None,
     session: AuthSession = Depends(_parent_csrf), db: Session = Depends(get_db),
 ) -> dict[str, object]:
     _parent_transport(request)
@@ -181,6 +189,9 @@ def decide_parent_reward_task(
         )
         view = task_view(task, cipher)
         if previous != decision:  # A repeated click returns the same decision and changes nothing.
+            if payload is not None:
+                save_note(db, cipher, child_id=child_id, kind="reward", ref_id=task.id, author="parent",
+                          text=payload.note)
             record_change(
                 db, cipher=cipher, request=request, parent_id=session.parent_id, action="reward.decision",
                 object_type="child", object_id=child_id,
@@ -199,5 +210,6 @@ def list_device_reward_tasks(
 ) -> list[dict[str, object]]:
     device = _device(credentials, db)
     cipher = DataCipher.from_environment()
-    tasks = db.scalars(select(RewardTask).where(RewardTask.child_id == device.child_id).order_by(RewardTask.created_at.desc())).all()
-    return [task_view(task, cipher) for task in tasks]
+    tasks = device_reward_tasks(db, device)
+    notes = request_notes(db, cipher, device.child_id, "reward", [task.id for task in tasks])
+    return [{**task_view(task, cipher), "parent_note": notes[task.id]["parent_note"]} for task in tasks]

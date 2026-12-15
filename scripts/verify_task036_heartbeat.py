@@ -25,7 +25,7 @@ from app.heartbeat_client import (  # noqa: E402
     heartbeat_delay,
     run_heartbeat_loop,
 )
-from app.models import Child, Command, Device, DeviceHeartbeat, Parent, Policy  # noqa: E402
+from app.models import Child, Command, Device, DeviceHeartbeat, DeviceWebFilter, Parent, Policy  # noqa: E402
 from app.routes.heartbeat import post_heartbeat  # noqa: E402
 from app.schemas.heartbeat import HeartbeatRequest  # noqa: E402
 from app.security.device_tokens import issue_device_tokens  # noqa: E402
@@ -227,6 +227,12 @@ def main() -> None:
                 require(state.quota_used_seconds == 180, "Latest quota usage did not replace prior value")
                 require(not second_response.policy_update_available, "Current reported policy was marked stale")
                 require(len(second_response.pending_commands) == 1, "Unacknowledged command was not redelivered")
+                for reported in ("other_account", "on", None):
+                    post_heartbeat(next_payload.model_copy(update={"web_filter": reported}), credentials, session)
+                    stored = session.get(DeviceWebFilter, device.id)
+                    require((stored.state if stored else None) == reported, "Web filter state was not kept up to date")
+                require(rejected_request({**base_payload, "web_filter": "MAY\\Phu huynh"}), "Free text accepted as filter state")
+                print("Web filter state: latest value only, cleared for agents that report none, no free text: PASS")
                 print("Subsequent heartbeat refreshes latest state and repeats unacknowledged command: PASS")
         finally:
             if old_value is None:

@@ -8,17 +8,19 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database_dependencies import get_db
-from app.models import AuthSession, ParentTotp
+from app.models import AuthSession, ParentRecoveryCode, ParentTotp
 from app.routes.auth import _require_same_origin, _require_secure_transport, _secure_cookie
 from app.security.csrf import require_csrf
 from app.security.data_cipher import DataCipher
 from app.security.login_attempts import authenticate_parent
 from app.security.sessions import SESSION_COOKIE_NAME, clear_session_cookie, get_active_session
-from app.security.totp import TotpError, begin_enrollment, confirm_enrollment, verify_and_consume
+from app.security.totp import (
+    TotpError, begin_enrollment, confirm_enrollment, remove_totp, replace_recovery_codes, verify_and_consume,
+)
 
 
 router = APIRouter(tags=["parent TOTP"])
@@ -65,18 +67,21 @@ def totp_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
 
 
 @router.get("/auth/totp/status")
-def totp_status(request: Request, db: Session = Depends(get_db)) -> dict[str, bool]:
+def totp_status(request: Request, response: Response, db: Session = Depends(get_db)) -> dict[str, bool | int]:
     _require_secure_transport(request)
     session = get_active_session(db, request.cookies.get(SESSION_COOKIE_NAME, ""))
     if session is None:
         raise HTTPException(status_code=401, detail="authentication_required")
     row = db.get(ParentTotp, session.parent_id)
-    return {"enabled": row is not None and row.enabled_at is not None}
+    response.headers["Cache-Control"] = "no-store"
+    count = db.scalar(select(func.count()).select_from(ParentRecoveryCode)
+                      .where(ParentRecoveryCode.parent_id == session.parent_id))
+    return {"enabled": row is not None and row.enabled_at is not None, "recovery_codes_remaining": count}
 
 
 @router.post("/auth/totp/setup")
 def start_totp_setup(
-    payload: PasswordConfirmation, request: Request, session: AuthSession = Depends(_parent_csrf),
+    payload: PasswordConfirmation, request: Request, response: Response, session: AuthSession = Depends(_parent_csrf),
     db: Session = Depends(get_db),
 ) -> dict[str, str | int]:
     _csrf_request(request)
@@ -90,6 +95,7 @@ def start_totp_setup(
     except TotpError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    response.headers["Cache-Control"] = "no-store"
     return {"secret_base32": secret, "expires_in_seconds": 600}
 
 
@@ -97,20 +103,46 @@ def start_totp_setup(
 def finish_totp_setup(
     payload: TotpCode, request: Request, response: Response,
     session: AuthSession = Depends(_parent_csrf), db: Session = Depends(get_db),
-) -> dict[str, bool]:
+) -> dict[str, bool | list[str]]:
     _csrf_request(request)
+    cipher = DataCipher.from_environment()
+    parent_id = session.parent_id
     try:
         confirm_enrollment(
-            db, parent_id=session.parent_id, code=payload.code,
-            cipher=DataCipher.from_environment(), now=datetime.now(timezone.utc),
+            db, parent_id=parent_id, code=payload.code, cipher=cipher, now=datetime.now(timezone.utc),
         )
+        codes = replace_recovery_codes(db, parent_id, cipher)
         db.commit()
     except TotpError as exc:
         db.commit()  # Wrong-code attempts must survive.
         raise HTTPException(status_code=423 if exc.retry_after_seconds else 401, detail=str(exc)) from exc
     clear_session_cookie(response, secure=_secure_cookie(request))
     response.headers["Cache-Control"] = "no-store"
-    return {"enabled": True}
+    return {"enabled": True, "recovery_codes": codes}
+
+
+@router.post("/auth/totp/recovery-codes")
+def rotate_recovery_codes(
+    payload: DisableTotp, request: Request, response: Response, session: AuthSession = Depends(_parent_csrf),
+    db: Session = Depends(get_db),
+) -> dict[str, list[str]]:
+    _csrf_request(request)
+    parent_id = session.parent_id
+    _password(db, parent_id, payload.password)
+    row = db.get(ParentTotp, parent_id)
+    if row is None or row.enabled_at is None:
+        raise HTTPException(status_code=409, detail="totp_not_enabled")
+    cipher = DataCipher.from_environment()
+    try:
+        verify_and_consume(db, row=row, code=payload.code, cipher=cipher,
+                           now=datetime.now(timezone.utc), require_enabled=True)
+    except TotpError as exc:
+        db.commit()
+        raise HTTPException(status_code=423 if exc.retry_after_seconds else 401, detail=str(exc)) from exc
+    codes = replace_recovery_codes(db, parent_id, cipher)
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"recovery_codes": codes}
 
 
 @router.post("/auth/totp/disable")
@@ -131,13 +163,7 @@ def disable_totp(
     except TotpError as exc:
         db.commit()
         raise HTTPException(status_code=423 if exc.retry_after_seconds else 401, detail=str(exc)) from exc
-    db.execute(delete(ParentTotp).where(ParentTotp.parent_id == session.parent_id))
-    db.execute(
-        update(AuthSession)
-        .where(AuthSession.parent_id == session.parent_id, AuthSession.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(timezone.utc))
-        .execution_options(synchronize_session=False)
-    )
+    remove_totp(db, session.parent_id, datetime.now(timezone.utc))
     db.commit()
     db.expire_all()
     clear_session_cookie(response, secure=_secure_cookie(request))

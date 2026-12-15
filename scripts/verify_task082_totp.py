@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.database import create_store  # noqa: E402
 from app.routes.auth import parent_login  # noqa: E402
-from app.routes.parent_totp import DisableTotp, disable_totp  # noqa: E402
-from app.models import AuthSession, Parent, ParentTotp  # noqa: E402
+from app.routes.parent_totp import DisableTotp, TotpCode, disable_totp, finish_totp_setup, rotate_recovery_codes  # noqa: E402
+from app.models import AuthSession, Parent, ParentRecoveryCode, ParentTotp  # noqa: E402
 from app.schemas.auth import ParentLoginRequest  # noqa: E402
 from app.security.data_cipher import DataCipher  # noqa: E402
 from app.security.parent_identity import parent_email_lookup_hash  # noqa: E402
@@ -94,7 +94,8 @@ def main() -> None:
             "OPENGUARD_DATA_KEY_ID": "task082-test",
         }
         with patch.dict(os.environ, key_env):
-            def attempt(code: str | None) -> tuple[int, Response]:
+            def attempt(code: str | None, recovery: str | None = None, *, reset: bool = False,
+                        login_password: str = password) -> tuple[int, Response]:
                 request = Request({
                     "type": "http", "method": "POST", "scheme": "https", "path": "/auth/login",
                     "server": ("testserver", 443), "client": ("127.0.0.1", 12345),
@@ -105,7 +106,8 @@ def main() -> None:
                 with sessions() as db:
                     try:
                         parent_login(
-                            ParentLoginRequest(email=email, password=password, csrf_token=csrf, totp_code=code),
+                            ParentLoginRequest(email=email, password=login_password, csrf_token=csrf, totp_code=code,
+                                               recovery_code=recovery, reset_totp=reset),
                             request, response, db,
                         )
                         return 200, response
@@ -141,6 +143,36 @@ def main() -> None:
             print("Password plus fresh TOTP disables the factor and revokes sessions: PASS")
             check(attempt(None)[0] == 200, "password-only login did not recover after disabling TOTP")
             print("Account without TOTP still supports password-only login: PASS")
+            with sessions() as db:
+                active = db.query(AuthSession).filter_by(parent_id=parent_id, revoked_at=None).first()
+                check(active is not None, "no active account session")
+                present = datetime.now(timezone.utc)
+                secret = begin_enrollment(db, parent_id=parent_id, cipher=cipher, now=present)
+                step = int(present.timestamp()) // 30
+                response = Response()
+                result = finish_totp_setup(TotpCode(code=code_for_step(secret, step)), request, response, active, db)
+                codes = result["recovery_codes"]
+                digests = {record.digest for record in db.query(ParentRecoveryCode).all()}
+                check(len(set(codes)) == len(digests) == 10 and all(len(digest) == 32 for digest in digests),
+                      "setup did not return ten codes and store only digests")
+                check(response.headers.get("cache-control") == "no-store", "setup may be cached")
+            check(attempt(None, codes[0], login_password="Invalid example password")[0] == 401, "code replaced password")
+            check(attempt(None, codes[0].lower().replace("-", ""))[0] == 200, "valid code rejected")
+            check(attempt(None, codes[0])[0] == 401, "used recovery code accepted again")
+            with sessions() as db:
+                active = db.query(AuthSession).filter_by(parent_id=parent_id, revoked_at=None).first()
+                result = rotate_recovery_codes(DisableTotp(password=password, code=code_for_step(secret, step + 1)),
+                                               request, Response(), active, db)
+                replacement = result["recovery_codes"]
+                check(len(replacement) == 10 and not set(replacement).intersection(codes), "codes not replaced")
+            check(attempt(None, codes[1])[0] == 401, "rotation left old code valid")
+            check(attempt(None, replacement[-1], reset=True)[0] == 200, "recovery reset failed")
+            with sessions() as db:
+                check(db.get(ParentTotp, parent_id) is None and db.query(ParentRecoveryCode).count() == 0,
+                      "recovery reset kept old factors")
+                check(db.query(AuthSession).filter_by(parent_id=parent_id, revoked_at=None).count() == 1,
+                      "recovery reset did not revoke old sessions")
+            print("Recovery codes are single use, replaceable and can reset TOTP and revoke sessions: PASS")
             with sessions() as db:
                 future = datetime.now(timezone.utc) + timedelta(minutes=2)
                 new_secret = begin_enrollment(db, parent_id=parent_id, cipher=cipher, now=future)

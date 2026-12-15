@@ -1,5 +1,6 @@
 {% extends "_parent_base.html" %}
 {% from "_ui.html" import icon, empty %}
+{% from "_voice.html" import notes, reply_note %}
 {% set nav_active = "rewards" %}
 {% set narrow = true %}
 {% block title %}Nhiệm vụ và thưởng giờ{% endblock %}
@@ -18,9 +19,10 @@
 {% for task in tasks %}
 <article class="card request{% if task.status != 'submitted' %} done{% endif %}">
   {{ icon('star') }}
-  <div><h3>{{ task.title }}</h3><p class="meta">Thưởng {{ task.reward_minutes }} phút{% if task.status == 'submitted' %} · Trẻ đã báo hoàn thành{% endif %}</p></div>
+  <div><h3>{{ task.title }}</h3><p class="meta">Thưởng {{ task.reward_minutes }} phút{% if task.status == 'submitted' %} · Trẻ đã báo hoàn thành{% endif %}</p>{% if task.status != 'assigned' %}{{ notes(task) }}{% endif %}</div>
   {% if task.status == 'submitted' %}
   <div class="review-actions"><button class="btn btn-secondary" type="button" data-task-id="{{ task.id }}" data-decision="rejected" aria-label="Từ chối: {{ task.title }}">Từ chối</button><button class="btn btn-primary" type="button" data-task-id="{{ task.id }}" data-decision="approved" aria-label="Duyệt thưởng: {{ task.title }}">Duyệt thưởng</button></div>
+  {% if note_choices is defined %}{{ reply_note(note_choices.reward) }}{% endif %}
   <p class="status-line review-status" role="status" aria-live="polite"></p>
   {% else %}
   <span class="state{% if task.status in ('approved', 'rejected') %} {{ task.status }}{% endif %}">{% if task.status == 'assigned' %}Đã giao{% elif task.status == 'approved' %}Đã duyệt{% else %}Đã từ chối{% endif %}</span>
@@ -32,6 +34,7 @@
 <p class="foot">Trẻ bấm “Đã hoàn thành” trên máy của mình. Mỗi nhiệm vụ chỉ được duyệt một lần.</p>
 {% endblock %}
 {% block scripts %}
+<script src="/static/js/voice.js?v=20261215voice"></script>
 <script>
 (() => {
   const { api, say, busy, confirm } = window.OGK;
@@ -54,7 +57,7 @@
     buttons.forEach(item => { item.disabled = true; });
     busy(button, true); say(line, "Đang lưu quyết định…");
     try {
-      await api(`${base}/${button.dataset.taskId}/${button.dataset.decision}`, { csrf, body: {} });
+      await api(`${base}/${button.dataset.taskId}/${button.dataset.decision}`, { csrf, body: window.OGK.note(card) });
       location.reload();
     } catch (error) {
       say(line, `Không lưu được quyết định: ${error.message}`, "error");

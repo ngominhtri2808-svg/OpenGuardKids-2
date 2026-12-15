@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email và mật khẩu — OpenGuard Kids</title>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/parent.css">
+  <script src="/static/js/ui.js"></script>
+</head>
+<body>
+  <main class="content narrow">
+    <h1 id="title">Đặt lại mật khẩu</h1>
+    <section class="card">
+      <form id="email-form" class="form-narrow">
+        <div id="request-fields">
+          <label for="email">Email phụ huynh</label>
+          <input class="input" id="email" type="email" maxlength="254" autocomplete="email" required>
+        </div>
+        <div id="confirm-fields" hidden>
+          <div class="field" id="current-field" hidden>
+            <label for="current">Mật khẩu hiện tại (chỉ dùng cho tài khoản đã có từ trước)</label>
+            <input class="input" id="current" type="password" maxlength="256" autocomplete="current-password">
+          </div>
+          <div class="field"><label for="password">Mật khẩu mới, ít nhất 10 ký tự</label>
+            <input class="input" id="password" type="password" minlength="10" maxlength="256" autocomplete="new-password" disabled></div>
+          <div class="field"><label for="repeat">Nhập lại mật khẩu mới</label>
+            <input class="input" id="repeat" type="password" minlength="10" maxlength="256" autocomplete="new-password" disabled></div>
+        </div>
+        <button id="submit" class="btn btn-primary" type="submit">Gửi liên kết</button>
+        <p id="message" class="status-line" role="status" aria-live="polite"></p>
+      </form>
+      <p><a href="/auth/login">Về trang đăng nhập</a></p>
+    </section>
+  </main>
+  <script>
+    const [mode, token] = location.hash.slice(1).split("/");
+    if (token) history.replaceState(null, "", location.pathname);
+    const purpose = mode === "verify" ? "verify" : "reset";
+    const endpoint = "/auth/email-action/" + purpose;
+    const form = document.getElementById("email-form");
+    const message = document.getElementById("message");
+    const submit = document.getElementById("submit");
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const repeat = document.getElementById("repeat");
+    const current = document.getElementById("current");
+    const {api, say, busy} = OGK;
+    if (purpose === "verify") document.getElementById("title").textContent = "Xác minh email";
+    if (token) {
+      document.getElementById("request-fields").hidden = true;
+      document.getElementById("confirm-fields").hidden = false;
+      document.getElementById("current-field").hidden = purpose !== "verify";
+      email.disabled = true;
+      for (const field of [password, repeat]) {
+        field.disabled = false;
+        field.required = true;
+      }
+      submit.textContent = "Lưu mật khẩu";
+    }
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (token && password.value !== repeat.value) {
+        say(message, "Hai mật khẩu mới chưa giống nhau.", "error");
+        return;
+      }
+      busy(submit, true);
+      try {
+        const {csrf_token} = await api("/auth/csrf", {method: "GET"});
+        const result = await api(endpoint + (token ? "/confirm" : ""), {
+          body: token ? {token, password: password.value, password_confirmation: repeat.value, current_password: current.value, csrf_token}
+                      : {email: email.value, csrf_token},
+          errors: {
+            account_email_unavailable: "Máy chủ chưa thể gửi thư. Hãy liên hệ người vận hành.",
+            invalid_or_expired_email_link: "Liên kết không hợp lệ, đã dùng hoặc hết hạn. Hãy yêu cầu thư mới.",
+            current_password_required: "Tài khoản đã có từ trước cần đúng mật khẩu hiện tại để xác minh.",
+          },
+        });
+        form.reset();
+        say(message, result.message, "ok");
+        if (token) form.querySelectorAll("input, button").forEach(field => { field.disabled = true; });
+      } catch (error) {
+        say(message, error.message, "error");
+      } finally {
+        busy(submit, false);
+      }
+    });
+  </script>
+</body>
+</html>

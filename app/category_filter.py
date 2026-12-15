@@ -7,9 +7,12 @@ from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
-from app.schemas.applications import ApplicationRule
+from pydantic import TypeAdapter, ValidationError
+
+from app.schemas.applications import ApplicationRule, CatalogApplicationHash
 from app.schemas.category_filter import CategoryFilterPolicy
 from app.schemas.domains import DomainFilterPolicy
+from app.dns_filter import REVIEW_UNKNOWN_DOMAINS, ReviewedDomainPolicy
 
 
 CATALOGS = Path(__file__).resolve().parents[1] / "catalogs"
@@ -23,6 +26,8 @@ CATEGORY_NAMES = {
 }
 RULE_SET_BY = "Chính sách mặc định 6–11 tuổi"
 APP_ID_PREFIX = "catalog."
+CATALOG_HASHES = "catalog_application_hashes"
+_CATALOG_HASH_LIST = TypeAdapter(list[CatalogApplicationHash])
 _STRICTNESS = {"ALLOW": 0, "LIMIT": 1, "BLOCK": 2}
 
 
@@ -86,10 +91,17 @@ def blocked_category_domains(payload: Mapping[str, object], time_reason: str | N
     return result
 
 
-def effective_domain_policy(payload: Mapping[str, object], time_reason: str | None) -> tuple[DomainFilterPolicy, dict[str, str]]:
+def effective_domain_policy(
+    payload: Mapping[str, object], time_reason: str | None, *, control_host: str | None = None,
+) -> tuple[DomainFilterPolicy, dict[str, str]]:
     """Add blocked category domains to the parent's list, with the reason for each addition."""
     own = DomainFilterPolicy.model_validate(payload.get("domain_filter_policy", {}))
     extra = blocked_category_domains(payload, time_reason)
+    if payload.get(REVIEW_UNKNOWN_DOMAINS) is True:
+        return ReviewedDomainPolicy.model_construct(
+            blocked_domains=[*own.blocked_domains, *extra], allowed_domains=own.allowed_domains,
+            catalogued_hosts=frozenset(_catalog()[0]), control_host=control_host,
+        ), extra
     if not extra:
         return own, {}
     # Catalogue entries may be one service of a site, such as music.example.com,
@@ -102,22 +114,48 @@ def effective_domain_policy(payload: Mapping[str, object], time_reason: str | No
 def category_application_rules(
     payload: Mapping[str, object], parent_rules: list[ApplicationRule],
 ) -> tuple[list[ApplicationRule], dict[str, str]]:
-    """Return name rules for catalogue applications and the category of each rule."""
+    """Return content and name rules, with explicit parent rules taking precedence."""
     policy = category_policy(payload)
     if policy is None:
         return [], {}
-    decided = {rule.process_name for rule in parent_rules}
+    decided_names = {rule.process_name for rule in parent_rules}
+    explicit_names = {rule.process_name for rule in parent_rules if rule.sha256 is None}
+    hashes = {rule.sha256 for rule in parent_rules if rule.sha256 is not None}
+    used_ids = {rule.app_id for rule in parent_rules}
     rules, categories = [], {}
-    for name, category in _catalog()[1].items():
-        if name in decided or len(parent_rules) + len(rules) >= 500:
-            continue
-        app_id = APP_ID_PREFIX + "".join(char if char.isalnum() else "-" for char in name[:-4])[:50]
-        if app_id in categories:
-            continue
+
+    def add_rule(app_id: str, name: str, category: str, sha256: str | None = None) -> None:
+        if app_id in used_ids or len(parent_rules) + len(rules) >= 500:
+            return
         rules.append(ApplicationRule(
-            app_id=app_id, process_name=name,
+            app_id=app_id, process_name=name, sha256=sha256,
             action="block" if policy.access(category) == "BLOCK" else "allow",
             group_id={"EDUCATION": "study", "GAMES": "games"}.get(category),
         ))
         categories[app_id] = category
+        used_ids.add(app_id)
+
+    catalogue = _catalog()[1]
+    for item in catalog_hashes(payload):
+        if item.process_name not in explicit_names and item.sha256 not in hashes:
+            add_rule("catalog.sha256." + item.sha256[:48], item.process_name,
+                     catalogue[item.process_name], item.sha256)
+            hashes.add(item.sha256)
+    for name, category in catalogue.items():
+        if name not in decided_names:
+            app_id = APP_ID_PREFIX + "".join(char if char.isalnum() else "-" for char in name[:-4])[:50]
+            add_rule(app_id, name, category)
     return rules, categories
+
+
+def catalog_applications() -> dict[str, str]:
+    return dict(_catalog()[1])
+
+
+def catalog_hashes(payload: Mapping[str, object]) -> list[CatalogApplicationHash]:
+    """Read supported bindings from the signed policy, including legacy snapshots."""
+    try:
+        entries = _CATALOG_HASH_LIST.validate_python(payload.get(CATALOG_HASHES, []))
+    except ValidationError:
+        return []
+    return [entry for entry in entries[:100] if entry.process_name in _catalog()[1]]

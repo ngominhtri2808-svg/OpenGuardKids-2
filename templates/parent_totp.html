@@ -8,11 +8,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xác thực hai bước — OpenGuard Kids</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
-  <link rel="stylesheet" href="/static/css/parent.css?v=20261213t">
-  <script src="/static/js/ui.js?v=20261213t"></script>
-  <script src="/static/js/shell.js?v=20261213t"></script>
-  <script src="/static/js/notify.js?v=20261213t"></script>
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213cyber">
+  <link rel="stylesheet" href="/static/css/parent.css?v=20261216filter">
+  <link rel="stylesheet" href="/static/css/motion.css?v=20261215auth">
+  <script src="/static/js/ui.js?v=20261213cyber"></script>
+  <script src="/static/js/shell.js?v=20261215rail"></script>
+  <script src="/static/js/notify.js?v=20261213cyber"></script>
+  <script src="/static/js/motion.js?v=20261215auth"></script>
 </head>
 <body class="with-sidebar">
   <a class="skip" href="#content">Bỏ qua menu</a>
@@ -25,7 +27,6 @@
   <div class="og-tools" id="og-tools">
     <button class="og-tool" type="button" data-notify-toggle="1" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#bell-off"></use></svg><span data-notify-label>Báo khi có yêu cầu mới</span></button>
     <button class="og-tool" type="button" data-theme-toggle aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#moon"></use></svg><span data-theme-label>Giao diện tối</span></button>
-    <button class="og-tool og-collapse" type="button" data-nav-collapse aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#panel"></use></svg><span>Thu gọn menu</span></button>
     <button class="og-tool" type="button" id="dashboard-logout"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#logout"></use></svg><span>Đăng xuất</span></button>
     <p id="dashboard-logout-status" role="status" aria-live="polite"></p>
   </div>
@@ -33,23 +34,27 @@
   <div class="og-page">
     <header class="og-topbar">
       <button class="og-more" type="button" data-tools-toggle aria-expanded="false" aria-controls="og-sidebar" aria-label="Mở menu"><svg class="icon lg" aria-hidden="true"><use href="/static/icons.svg#menu"></use></svg></button>
-      <div class="og-context"><strong>Tài khoản phụ huynh</strong></div>
+      <div class="og-context"></div>
+      <nav class="og-header-actions" aria-label="Tác vụ tài khoản">
+        <a href="/parent/dashboard#quick-review" aria-label="Yêu cầu chờ duyệt"><svg class="icon lg" aria-hidden="true"><use href="/static/icons.svg#bell"></use></svg></a>
+        <a href="/parent/profile" aria-label="Hồ sơ phụ huynh"><svg class="icon lg" aria-hidden="true"><use href="/static/icons.svg#user"></use></svg></a>
+      </nav>
     </header>
     <main class="content narrow" id="content" tabindex="-1">
       <div class="page-head"><div><h1>Xác thực hai bước</h1><p>Mỗi lần đăng nhập cần thêm mã 6 số từ ứng dụng xác thực trên điện thoại của bạn.</p></div><span class="tag" id="totp-status" aria-live="polite">Đang kiểm tra…</span></div>
-      <p class="note warn page-note"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#alert"></use></svg><span><strong>Chưa có mã khôi phục.</strong> Trước khi bật, hãy lưu bản sao cấu hình trong ứng dụng xác thực. Nếu mất điện thoại, bạn có thể không đăng nhập được.</span></p>
+      <p class="note warn page-note"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#alert"></use></svg><span>Hãy cất mã khôi phục ở nơi an toàn. Mỗi mã dùng một lần và bộ mã chỉ hiện khi được tạo.</span></p>
       <section class="card" id="setup" hidden aria-labelledby="setup-heading">
         <div class="card-head"><h2 id="setup-heading">Bật xác thực hai bước</h2></div>
         <div class="form-narrow">
           <form class="form-narrow" id="begin-form">
-            <div class="field"><label for="setup-password">Mật khẩu hiện tại</label><input class="input" id="setup-password" type="password" autocomplete="current-password" maxlength="256" required></div>
+            <div class="field"><label for="setup-password">Mật khẩu hiện tại</label><input class="input" id="setup-password" type="password" placeholder="Nhập mật khẩu hiện tại" autocomplete="current-password" maxlength="256" required></div>
             <button class="btn btn-primary" id="begin" type="submit">Tạo khoá cài đặt</button>
           </form>
           <div id="secret-panel" hidden>
             <form class="form-narrow" id="confirm-form">
               <p>Nhập khoá này vào ứng dụng xác thực. Khoá chỉ hiện ở đây và hết hạn sau 10 phút.</p>
               <div class="secret" id="secret" role="group" aria-label="Khoá cài đặt TOTP"></div>
-              <div class="field"><label for="confirm-code">Mã 6 số đang hiện trên điện thoại</label><input class="input code" id="confirm-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" required></div>
+              <div class="field"><label for="confirm-code">Mã 6 số đang hiện trên điện thoại</label><input class="input code" id="confirm-code" type="text" placeholder="Nhập mã 6 chữ số" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" required></div>
               <button class="btn btn-primary" id="confirm" type="submit">Xác nhận và bật</button>
             </form>
           </div>
@@ -58,10 +63,26 @@
       <section class="card" id="disable" hidden aria-labelledby="disable-heading">
         <div class="card-head"><div><h2 id="disable-heading">Tắt xác thực hai bước</h2><p>Sau khi tắt, mọi phiên đang đăng nhập đều bị đăng xuất.</p></div></div>
         <form class="form-narrow" id="disable-form">
-          <div class="field"><label for="disable-password">Mật khẩu hiện tại</label><input class="input" id="disable-password" type="password" autocomplete="current-password" maxlength="256" required></div>
-          <div class="field"><label for="disable-code">Mã xác thực 6 số</label><input class="input code" id="disable-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" required></div>
+          <div class="field"><label for="disable-password">Mật khẩu hiện tại</label><input class="input" id="disable-password" type="password" placeholder="Nhập mật khẩu hiện tại" autocomplete="current-password" maxlength="256" required></div>
+          <div class="field"><label for="disable-code">Mã xác thực 6 số</label><input class="input code" id="disable-code" type="text" placeholder="Nhập mã 6 chữ số" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" required></div>
           <button class="btn btn-danger-quiet" id="disable-button" type="submit">Tắt xác thực hai bước</button>
         </form>
+      </section>
+      <section class="card" id="recovery-settings" hidden>
+        <h2>Mã khôi phục</h2>
+        <p id="recovery-count"></p>
+        <p>Tạo bộ mới sẽ làm mất hiệu lực toàn bộ mã cũ.</p>
+        <form id="recovery-form" class="form-narrow">
+          <div class="field"><label for="recovery-password">Mật khẩu hiện tại</label><input class="input" id="recovery-password" type="password" autocomplete="current-password" maxlength="256" required></div>
+          <div class="field"><label for="recovery-totp">Mã xác thực 6 số</label><input class="input" id="recovery-totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+          <button class="btn btn-secondary" id="rotate-recovery" type="submit">Tạo bộ mã mới</button>
+        </form>
+      </section>
+      <section class="card" id="recovery-result" hidden>
+        <h2>Lưu mã khôi phục của bạn</h2>
+        <p>Mỗi dòng là một mã. Lưu bộ mã trước khi rời trang.</p>
+        <pre id="recovery-codes"></pre>
+        <a class="btn btn-primary" id="recovery-done" href="/auth/login">Tôi đã lưu mã, đăng nhập lại</a>
       </section>
       <p class="status-line" id="message" role="status" aria-live="polite"></p>
       <p class="foot">Đừng gửi mã xác thực cho ai. OpenGuard Kids không hiện lại khoá sau khi bạn rời trang này.</p>
@@ -82,9 +103,11 @@
       const { csrf_token: csrf } = await api("/auth/session", { method: "GET" });
       return api(path, { csrf, body, errors });
     };
-    const show = enabled => {
+    const show = (enabled, count = 0) => {
       at("setup").hidden = enabled;
       at("disable").hidden = !enabled;
+      at("recovery-settings").hidden = !enabled;
+      at("recovery-count").textContent = `Còn ${count} mã chưa dùng.`;
       status.textContent = enabled ? "Đang bật" : "Chưa bật";
       status.className = enabled ? "tag ok" : "tag";
     };
@@ -96,8 +119,18 @@
       }
       const session = await fetch("/auth/session", { credentials: "same-origin", cache: "no-store" });
       if (!session.ok) { location.assign("/auth/login"); return; }
-      show((await api("/auth/totp/status", { method: "GET" })).enabled);
+      const settings = await api("/auth/totp/status", { method: "GET" });
+      show(settings.enabled, settings.recovery_codes_remaining);
     };
+    const showCodes = (codes, signInAgain) => {
+      at("recovery-codes").textContent = codes.join("\n");
+      at("recovery-done").hidden = !signInAgain;
+      at("recovery-result").hidden = false;
+    };
+    addEventListener("pagehide", () => {
+      at("recovery-codes").textContent = "";
+      at("recovery-result").hidden = true;
+    });
     const onSubmit = (form, button, demoText, failure, work) => at(form).addEventListener("submit", async event => {
       event.preventDefault();
       if (demoMode) { say(message, demoText); return; }
@@ -115,10 +148,21 @@
       at("confirm-code").focus();
     });
     onSubmit("confirm-form", "confirm", "Bản xem thử không bật xác thực.", "Không xác nhận được", async () => {
-      await post("/auth/totp/confirm", { code: at("confirm-code").value });
+      const result = await post("/auth/totp/confirm", { code: at("confirm-code").value });
       at("secret").textContent = "";
-      say(message, "Đã bật xác thực hai bước. Hãy đợi mã kế tiếp rồi đăng nhập lại.", "ok");
-      setTimeout(() => location.assign("/auth/login"), 1800);
+      at("setup").hidden = true;
+      status.textContent = "Đang bật";
+      showCodes(result.recovery_codes, true);
+      say(message, "Đã bật xác thực hai bước. Lưu mã rồi đăng nhập lại.", "ok");
+    });
+    onSubmit("recovery-form", "rotate-recovery", "Bản xem thử không tạo mã thật.", "Không tạo được mã", async () => {
+      const result = await post("/auth/totp/recovery-codes", {
+        password: at("recovery-password").value, code: at("recovery-totp").value,
+      });
+      at("recovery-form").reset();
+      show(true, result.recovery_codes.length);
+      showCodes(result.recovery_codes, false);
+      say(message, "Đã tạo mã mới. Các mã cũ đã hết hiệu lực.", "ok");
     });
     onSubmit("disable-form", "disable-button", "Bản xem thử không tắt xác thực.", "Không tắt được", async () => {
       const sure = await confirm({ title: "Tắt xác thực hai bước?", message: "Tài khoản chỉ còn được bảo vệ bằng mật khẩu.", confirm: "Tắt xác thực", danger: true });

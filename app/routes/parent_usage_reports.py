@@ -16,7 +16,7 @@ from app.models import AuthSession
 from app.repositories import get_child_for_parent
 from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import SESSION_COOKIE_NAME, get_active_session
-from app.services.parent_overview import latest_policy_figures
+from app.services.parent_overview import child_policy_summary, latest_policy_figures
 from app.services.usage_reports import (
     build_block_request_report,
     build_top_apps_report,
@@ -365,6 +365,7 @@ def get_child_friendly_report(
         )
 
         context = build_child_report_context(db, child_id, child_name, cipher)
+        context["saved_rules"] = child_policy_summary(db, cipher, child_id)
     except (RuntimeError, ValueError, CiphertextIntegrityError) as exc:
         raise HTTPException(status_code=503, detail="child_report_unavailable") from exc
 

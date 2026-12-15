@@ -97,7 +97,7 @@ def verify_reports(db, cipher: DataCipher) -> None:
         return decide_domain(domain, effective_domain_policy(latest()[1], "hết giờ")[0])["action"]
 
     def decide(report_id: str, outcome: str, parent=OWNER) -> str:
-        return decide_child_request("kid", "false-block", report_id, outcome, post(), parent, db).message
+        return decide_child_request("kid", "false-block", report_id, outcome, post(), auth_session=parent, db=db).message
 
     def rejected(report_id: str, outcome: str, status: int, parent=OWNER) -> None:
         try:

@@ -13,6 +13,7 @@ class FalseBlockReportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     domain: str = Field(min_length=1, max_length=253)
+    note: str = Field(default="", max_length=200)  # Optional words the child adds; cleaned when stored.
 
     @field_validator("domain")
     @classmethod

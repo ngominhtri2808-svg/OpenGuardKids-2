@@ -21,6 +21,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from starlette.requests import Request
 
@@ -79,6 +80,7 @@ def agent(store: LocalStateStore) -> AgentRuntime:
     runtime.fractional_usage = runtime.app_session_seconds = 0.0
     runtime.quota_used_seconds = 0
     runtime.dns_server = runtime.child_account_sid = None
+    runtime.web_filter = None
     runtime.dns_notices = queue.Queue()
     runtime.app_notices = queue.Queue()
     runtime._app_rules = runtime._locked_by = None
@@ -87,7 +89,8 @@ def agent(store: LocalStateStore) -> AgentRuntime:
     runtime.domain_visits = queue.Queue(maxsize=500)
     runtime._domain_lock = threading.Lock()
     runtime._domain_seen = {}
-    runtime._active_until = 0.0
+    runtime._active_until = runtime._next_review_notice = 0.0
+    runtime._block_seen = {}
     return runtime
 
 
@@ -150,6 +153,43 @@ def verify_agent(root: Path) -> list[dict[str, object]]:
     return [row["payload"] for row in store.pending_events()]
 
 
+def verify_block_notices(root: Path) -> None:
+    store = LocalStateStore(root / "blocks.sqlite3")
+    runtime = agent(store)
+    clock = [1000.0]
+    runtime._active_until = float("inf")
+
+    def look_up(domain: str, times: int = 1, rule_set_by: str = "Phụ huynh") -> list[str]:
+        for _ in range(times):
+            runtime._note_dns_block(domain, "reason", rule_set_by)
+        told = []
+        while not runtime.dns_notices.empty():
+            told.append(runtime.dns_notices.get_nowait()["domain"])
+        return told
+
+    def reported() -> int:
+        return sum(row["payload"]["type"] == "blocked_domain" for row in store.pending_events())
+
+    with patch.object(agent_runtime.time, "monotonic", lambda: clock[0]):
+        check(look_up("blocked.example", 76) == ["blocked.example"], "one page opened many notices")
+        check(reported() == 1, "one page was reported as many blocks")
+        check(look_up("other.example", 5) == ["other.example"] and reported() == 2, "another address was not told")
+        for _ in range(5):
+            clock[0] += 30
+            check(look_up("blocked.example", 3) == [], "background retries kept telling the child")
+        check(reported() == 4, "an address that keeps being looked up must be reported once a minute")
+        clock[0] += 61
+        check(look_up("blocked.example", 9) == ["blocked.example"], "a later visit was not explained")
+        before = reported()
+        review = agent_runtime.REVIEW_RULE_SET_BY
+        check(look_up("new.example", 9, review) == ["new.example"], "a page awaiting approval was not told once")
+        check(look_up("second.example", 1, review) == [], "review notices must stay ten seconds apart")
+        clock[0] += 11
+        check(look_up("second.example", 4, review) == ["second.example"] and reported() == before,
+              "a held-back review notice was lost, or a review was reported as a block")
+    print("One notice and one report per visit to a blocked page, however often it is looked up: PASS")
+
+
 def verify_server(root: Path, events: list[dict[str, object]], cipher: DataCipher) -> None:
     engine, sessions = create_store(root / "server.sqlite3")
     try:
@@ -203,8 +243,10 @@ def verify_server(root: Path, events: list[dict[str, object]], cipher: DataCiphe
             check(db.query(AuditRecord).count() == 2, "audit setup failed")
             page = get_child_view_policy_history(request, db).body.decode()
             check(page.count('<article class="card change">') == 1, "history is not limited to this child")
-            before, after = page.index("Trò chơi mở theo hạn mức và lịch."), page.index("Trò chơi bị khoá.")
-            check("Khoá / mở khoá trò chơi" in page and before < after, "lock history is missing or reversed")
+            check("<h2>Khoá trò chơi</h2>" in page
+                  and '<span class="main">Trò chơi</span><span class="now"><strong>đang khoá</strong>' in page,
+                  "the games lock is missing or reversed")
+            check("đã mở lại" not in page, "the sibling's unlock is shown to this child")
             check("127.0.0.1" not in page and "visit-parent" not in page, "history exposes identifiers")
             print("Child sees games locks for this profile only, without identifiers: PASS")
     finally:
@@ -222,6 +264,7 @@ def main() -> None:
     os.environ.update(values)
     try:
         with tempfile.TemporaryDirectory(prefix="ogk-domain-visits-") as temp:
+            verify_block_notices(Path(temp))
             verify_server(Path(temp), verify_agent(Path(temp)), cipher)
     finally:
         for name, value in previous.items():

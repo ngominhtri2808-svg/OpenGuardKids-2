@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import ssl
 import sys
 from pathlib import Path
@@ -12,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.agent_runtime import DeviceEnrollment
 from app.local_store import data_directory
 from app.policy_lab_agent import _load_trust
+from app.security.tls import certificate_matches_pin
 
 
 def check_target(
@@ -20,7 +20,13 @@ def check_target(
     state = enrollment.read()
     if state.get("pending_deletion_id"):
         raise ValueError("A data deletion is in progress")
-    if state["base_url"].rstrip("/") != origin.rstrip("/") or state["certificate_pin"].lower() != pin.lower():
+    installed_pin = state["certificate_pin"].lower()
+    incoming = ssl.PEM_cert_to_DER_cert(certificate.read_text(encoding="ascii"))
+    # The package names its certificate; the enrollment may hold the key of that certificate instead.
+    same_server = installed_pin == pin.lower() or (
+        certificate_matches_pin(incoming, installed_pin) and certificate_matches_pin(incoming, pin)
+    )
+    if state["base_url"].rstrip("/") != origin.rstrip("/") or not same_server:
         raise ValueError("Server origin or certificate pin differs from enrollment")
     installed_id, installed_key = _load_trust(enrollment.trust_file)
     target_id, target_key = _load_trust(policy_trust)
@@ -28,7 +34,7 @@ def check_target(
         raise ValueError("Policy verification key differs from enrollment")
     for path in (enrollment.ca_file, certificate):
         der = ssl.PEM_cert_to_DER_cert(path.read_text(encoding="ascii"))
-        if hashlib.sha256(der).hexdigest() != pin.lower():
+        if not certificate_matches_pin(der, installed_pin):
             raise ValueError("Certificate file does not match the enrollment pin")
 
 

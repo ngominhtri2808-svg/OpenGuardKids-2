@@ -341,6 +341,8 @@ def build_block_request_report(
                 "status": decision or "pending",
                 "requested_at": event_ts.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
                 "device_id": event.device_id,
+                "note_kind": "extra_time",
+                "ref_id": str(event.id),
                 "sort_at": event_ts,
             }
         )
@@ -372,6 +374,8 @@ def build_block_request_report(
                 "status": decision or report.status,
                 "requested_at": created_at.astimezone(REPORT_TZ).strftime("%d/%m/%Y %H:%M:%S"),
                 "device_id": report.device_id,
+                "note_kind": "false_block",
+                "ref_id": report.id,
                 "sort_at": created_at,
             }
         )

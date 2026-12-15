@@ -34,7 +34,7 @@ from app.category_filter import RULE_SET_BY, effective_domain_policy  # noqa: E4
 from app.database import create_store  # noqa: E402
 from app.dns_filter import decide_domain  # noqa: E402
 from app.local_store import LocalStateStore  # noqa: E402
-from app.models import AuditRecord, AuthSession, Child, Device, Parent, Policy, RewardTask  # noqa: E402
+from app.models import AuditRecord, AuthSession, Child, Device, Parent, Policy  # noqa: E402
 from app.routes import child_view, parent_audit, parent_policies, parent_usage_reports, reward_tasks  # noqa: E402
 from app.schemas.applications import ApplicationPolicy  # noqa: E402
 from app.schemas.parent_policies import ParentChildCreateRequest, ProtectionWriteRequest  # noqa: E402
@@ -43,6 +43,7 @@ from app.security.sessions import SESSION_COOKIE_NAME, get_active_session, issue
 from app.services.child_data_deletion import request_child_data_deletion  # noqa: E402
 from app.services.event_ingestion import persist_usage_event  # noqa: E402
 from app.services.policies import decode_policy_payload  # noqa: E402
+from app.services.reward_tasks import submit_reward_task  # noqa: E402
 from app.tray_agent import child_report_text  # noqa: E402
 
 
@@ -335,12 +336,11 @@ def verify_server(root: Path) -> None:
                 child_id, reward_tasks.NewRewardTask(title="Đọc sách", reward_minutes=15),
                 make_request("/r", token, "POST"), session, db,
             )
-            row = db.get(RewardTask, task["id"])
-            row.status = "submitted"
+            submit_reward_task(db, task_id=task["id"], child_id=child_id)
             db.commit()
             for _ in range(2):
                 reward_tasks.decide_parent_reward_task(
-                    child_id, task["id"], "approved", make_request("/r", token, "POST"), session, db,
+                    child_id, task["id"], "approved", make_request("/r", token, "POST"), session=session, db=db,
                 )
             actions = [item.action for item in db.scalars(select(AuditRecord).where(AuditRecord.object_id == child_id))]
             check(actions.count("reward.assign") == actions.count("reward.decision") == 1, "reward audit is wrong")
@@ -359,7 +359,7 @@ def verify_server(root: Path) -> None:
                 }, encode_subject=cipher.encode_usage_subject)
             db.commit()
             request_path = make_request("/q", token, "POST")
-            parent_policies.decide_child_request(child_id, "extra-time", event.id, "approved", request_path, session, db)
+            parent_policies.decide_child_request(child_id, "extra-time", event.id, "approved", request_path, auth_session=session, db=db)
             audit = parent_audit.get_child_audit_page(child_id, make_request("/a", token), db).body.decode()
             check("Quyết định yêu cầu thêm giờ" in audit, "an answered request is missing from the parent's history")
             check("Giao nhiệm vụ thưởng giờ" in audit, "a reward is missing from the parent's history")
@@ -371,7 +371,8 @@ def verify_server(root: Path) -> None:
             with patch("app.routes.child_view._device", return_value=device):
                 report = child_view.get_device_child_report(make_request("/device/child-report", ""), bearer, db)
             text = child_report_text(report)
-            for expected in ("winword.exe", "10 phút", "Lọc theo nhóm", "truong.edu.vn", "Duyệt nhiệm vụ", "Đọc sách", "Yêu cầu xin thêm giờ"):
+            for expected in ("winword.exe", "10 phút", "Các nhóm trang web", "truong.edu.vn",
+                             "Nhiệm vụ: Đọc sách: bố mẹ đồng ý", "Xin thêm 15 phút: bố mẹ đồng ý"):
                 check(expected in text, f"the child's report lacks: {expected}")
             check("127.0.0.1" not in text and "gap-parent" not in text, "the child's report exposes parent details")
             try:

@@ -5,15 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đăng ký phụ huynh — OpenGuard Kids</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
-  <link rel="stylesheet" href="/static/css/parent.css?v=20261213t">
-  <script src="/static/js/ui.js?v=20261213t"></script>
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213cyber">
+  <link rel="stylesheet" href="/static/css/parent.css?v=20261216filter">
+  <link rel="stylesheet" href="/static/css/motion.css?v=20261215auth">
+  <script src="/static/js/ui.js?v=20261213cyber"></script>
+  <script src="/static/js/motion.js?v=20261215auth"></script>
 </head>
 <body>
   <main class="auth">
     <section class="art-panel" aria-label="Giới thiệu OpenGuard Kids">
       <div class="auth-brand"><img src="/static/favicon.svg" alt="">OpenGuard Kids</div>
-      <img class="family-art" src="/static/family-art.svg" alt="" width="420" height="330">
+      <img class="family-art" src="/static/security-shield.svg" alt="" width="440" height="315">
       <div class="art-copy"><h2>Cả nhà cùng thống nhất giờ dùng máy</h2>
         <ul>
           <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#clock"></use></svg>Hạn mức và lịch tuần cho từng con</li>
@@ -28,14 +30,16 @@
         <h1 id="title">Tạo tài khoản phụ huynh</h1>
         <p class="intro">Sau khi tạo, bạn thêm hồ sơ của con rồi ghép máy.</p>
         <form id="registration-form" aria-labelledby="title">
-          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
-          <div class="field"><label for="password">Mật khẩu</label><input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="256" aria-describedby="password-help" required><span class="help" id="password-help">Ít nhất 10 ký tự.</span></div>
-          <div class="field"><label for="password-confirmation">Nhập lại mật khẩu</label><input class="input" id="password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></div>
+          <!--ogk:invite--><div class="field"><label for="invite">Mã mời</label><input class="input" id="invite" name="invite" placeholder="Dán mã trong liên kết mời" autocomplete="off" spellcheck="false" maxlength="64" aria-describedby="invite-help" required><span class="help" id="invite-help">Mã dùng một lần, do người vận hành gửi cho bạn.</span></div><!--/ogk:invite-->
+          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" placeholder="Ví dụ: phuhuynh@example.com" autocomplete="email" maxlength="254" required></div>
+          <div class="field"><label for="password">Mật khẩu</label><input class="input" id="password" name="password" placeholder="Tạo mật khẩu" type="password" autocomplete="new-password" minlength="10" maxlength="256" aria-describedby="password-help" required><span class="help" id="password-help">Ít nhất 10 ký tự.</span></div>
+          <div class="field"><label for="password-confirmation">Nhập lại mật khẩu</label><input class="input" id="password-confirmation" name="password_confirmation" placeholder="Nhập lại mật khẩu" type="password" autocomplete="new-password" minlength="10" maxlength="256" required></div>
           <button class="btn btn-primary btn-block" id="submit" type="submit">Tạo tài khoản</button>
           <p class="status-line" id="message" role="status" aria-live="polite"></p>
+          <a class="btn btn-secondary btn-block" id="registration-login" href="/auth/login" hidden>Đi tới đăng nhập</a>
         </form>
-        <p class="signup">Đã có tài khoản? <a href="/auth/login">Đăng nhập</a></p>
-        <p class="note"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#info"></use></svg><span><!--ogk:lab-->Email chưa được xác minh. Đây là bản lab; nếu quên mật khẩu, quản trị viên của máy lab cần đặt lại vì chưa có khôi phục qua email.<!--ogk:else-->Email chưa được xác minh. Nếu quên mật khẩu, hãy liên hệ người quản trị máy chủ để đặt lại vì chưa có khôi phục qua email.<!--/ogk:lab--></span></p>
+        <p class="signup" id="existing-account">Đã có tài khoản? <a href="/auth/login">Đăng nhập</a></p>
+        <p class="note"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#info"></use></svg><span><!--ogk:lab-->Nếu máy chủ lab đã bật gửi thư, hãy mở email xác minh sau khi đăng ký.<!--ogk:else-->Sau khi đăng ký, hãy mở thư xác minh để hoàn tất tài khoản.<!--/ogk:lab--></span></p>
       </div>
     </section>
   </main>
@@ -43,20 +47,30 @@
   (() => {
     const { api, say, busy } = window.OGK;
     const form = document.getElementById("registration-form"), message = document.getElementById("message"), submit = document.getElementById("submit");
+    const login = document.getElementById("registration-login"), existingAccount = document.getElementById("existing-account");
     const password = document.getElementById("password"), confirmation = document.getElementById("password-confirmation");
+    const invite = document.getElementById("invite");
+    if (invite && location.hash.startsWith("#invite/")) {
+      invite.value = location.hash.slice(8);
+      history.replaceState(null, "", location.pathname);
+    }
     const match = () => confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? "Hai mật khẩu không khớp." : "");
     [password, confirmation].forEach(input => input.addEventListener("input", match));
     form.addEventListener("submit", async event => {
       event.preventDefault();
+      login.hidden = true;
+      existingAccount.hidden = false;
       busy(submit, true); say(message, "Đang tạo tài khoản…");
       try {
         const { csrf_token } = await api("/auth/csrf", { method: "GET" });
         const result = await api("/auth/register", {
-          body: { email: document.getElementById("email").value, password: password.value, password_confirmation: confirmation.value, csrf_token },
-          errors: { invalid_registration_request: "Email không hợp lệ hoặc mật khẩu chưa đáp ứng yêu cầu.", https_required_for_parent_login: "Trang này cần mở bằng địa chỉ https://." },
+          body: { email: document.getElementById("email").value, password: password.value, password_confirmation: confirmation.value, csrf_token, ...(invite && { invite: invite.value.trim() }) },
+          errors: { invitation_required: "Mã mời không đúng, đã dùng hoặc đã hết hạn. Hãy xin mã mới từ người vận hành.", invalid_registration_request: "Email không hợp lệ hoặc mật khẩu chưa đáp ứng yêu cầu.", https_required_for_parent_login: "Trang này cần mở bằng địa chỉ https://.", account_email_unavailable: "Máy chủ chưa thể gửi thư. Hãy liên hệ người vận hành." },
         });
         form.reset();
         say(message, result.message, "ok");
+        login.hidden = false;
+        existingAccount.hidden = true;
       } catch (error) { say(message, error.message, "error"); }
       finally { busy(submit, false); }
     });

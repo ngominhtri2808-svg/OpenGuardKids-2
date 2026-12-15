@@ -1,8 +1,8 @@
-"""Parent-authorized deletion of one child's server and agent data."""
+"""Parent-authorized deletion and device wipe acknowledgements."""
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import datetime, timezone
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -13,13 +13,19 @@ from sqlalchemy.orm import Session
 
 from app.config import device_token_signing_key_from_environment
 from app.database_dependencies import get_db
-from app.models import AuthSession, ChildDeletionDevice, ChildDeletionRequest
+from app.models import AuthSession, ChildDeletionDevice, ChildDeletionRequest, ParentTotp
+from app.security.child_view_sessions import CHILD_VIEW_COOKIE_NAME
 from app.security.csrf import require_csrf
+from app.security.data_cipher import DataCipher
 from app.security.device_tokens import DeviceTokenError, validate_deletion_access_token
-from app.security.sessions import SESSION_COOKIE_NAME, get_active_session
+from app.security.login_attempts import authenticate_parent
+from app.security.sessions import SESSION_COOKIE_NAME, clear_session_cookie, get_active_session, verify_csrf_token
+from app.security.totp import TotpError, verify_and_consume
 from app.services.child_data_deletion import (
     ChildDeletionError,
     acknowledge_child_data_deletion,
+    detached_deletion_for_device,
+    erase_parent_account,
     pending_deletion_for_device,
     pending_deletion_for_child,
     request_child_data_deletion,
@@ -33,6 +39,11 @@ _require_parent_csrf = require_csrf(get_db)
 class DeleteChildConfirmation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirmation: str = Field(min_length=3, max_length=16)
+
+
+class DeleteParentConfirmation(DeleteChildConfirmation):
+    password: str = Field(min_length=1, max_length=256)
+    totp_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
 
 
 def _require_transport(request: Request) -> None:
@@ -69,6 +80,51 @@ def _device_id_from_wipe_token(authorization: str | None) -> str:
         )
     except (RuntimeError, ValueError, DeviceTokenError) as exc:
         raise HTTPException(status_code=401, detail="invalid_deletion_credential") from exc
+
+
+@router.post("/parent/account/delete")
+def delete_parent_account(
+    payload: DeleteParentConfirmation, request: Request, response: Response,
+    auth_session: AuthSession = Depends(_require_parent_csrf), db: Session = Depends(get_db),
+) -> dict[str, int]:
+    _require_transport(request)
+    _require_same_origin(request)
+    if payload.confirmation != "XOA TAI KHOAN":
+        raise HTTPException(400, "explicit_deletion_confirmation_required")
+
+    parent_id = auth_session.parent_id
+    result = authenticate_parent(db, parent_id, payload.password)
+    if not result.authenticated:
+        db.commit()
+        raise HTTPException(423 if result.locked else 401, "invalid_or_locked_password")
+
+    # The password check acquires SQLite's write lock. Re-read the session
+    # under that lock in case another request revoked or rotated it first.
+    db.expire_all()
+    active = get_active_session(db, request.cookies.get(SESSION_COOKIE_NAME, ""))
+    if active is None or active.parent_id != parent_id:
+        db.rollback()
+        raise HTTPException(401, "authentication_required")
+    if not verify_csrf_token(active, request.headers.get("x-csrf-token")):
+        db.rollback()
+        raise HTTPException(403, "csrf_validation_failed")
+
+    factor = db.get(ParentTotp, parent_id)
+    if factor is not None and factor.enabled_at is not None:
+        try:
+            verify_and_consume(db, row=factor, code=payload.totp_code, cipher=DataCipher.from_environment(),
+                               now=datetime.now(timezone.utc), require_enabled=True)
+        except TotpError as exc:
+            db.commit()
+            raise HTTPException(423 if exc.retry_after_seconds else 401, str(exc)) from exc
+
+    pending = erase_parent_account(db, parent_id)
+    db.commit()
+    secure = request.url.scheme == "https"
+    clear_session_cookie(response, secure=secure)
+    response.delete_cookie(CHILD_VIEW_COOKIE_NAME, path="/child-view", httponly=True, secure=secure, samesite="strict")
+    response.headers["Cache-Control"] = "no-store"
+    return {"pending_devices": pending}
 
 
 @router.post("/parent/children/{child_id}/delete-data", status_code=202)
@@ -171,7 +227,10 @@ def get_device_deletion_status(
     device_id = _device_id_from_wipe_token(authorization)
     pending = pending_deletion_for_device(db, device_id=device_id)
     if pending is None:
-        return {"wipe_required": False}
+        detached = detached_deletion_for_device(db, device_id)
+        if detached is None:
+            return {"wipe_required": False}
+        return {"wipe_required": True, "deletion_id": detached.deletion_id, "child_id": detached.child_id}
     deletion, _ticket = pending
     return {
         "wipe_required": True,

@@ -1,0 +1,44 @@
+{#- Words the child and parent choose to send. Every value is escaped text. Script: static/js/voice.js -#}
+{%- from "_ui.html" import icon -%}
+
+{#- What both sides wrote for one request; nothing is shown when the server has no notes feature. -#}
+{%- macro notes(item) -%}
+{%- if item.child_note is defined -%}
+<p class="said{% if not item.child_note %} none{% endif %}">{% if item.child_note %}<b>Con viết</b> “{{ item.child_note }}”{% else %}Con không ghi lý do{% endif %}</p>
+{%- if item.parent_note %}<p class="said mine"><b>Bạn viết</b> “{{ item.parent_note }}”</p>{% endif -%}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro choices(words) -%}
+<div class="say-chips" role="group" aria-label="Câu viết sẵn">{% for word in words %}<button type="button" class="say-chip">{{ word }}</button>{% endfor %}</div>
+{%- endmacro -%}
+
+{#- Optional words sent with the decision. Closed by default, so one tap still answers. -#}
+{%- macro reply_note(words) -%}
+<details class="reply-note" data-say><summary>{{ icon('message') }}Thêm lời nhắn cho con</summary>
+  {{ choices(words) }}
+  <input class="input" type="text" maxlength="200" autocomplete="off" aria-label="Lời nhắn cho con" placeholder="Không bắt buộc, gửi cùng quyết định">
+</details>
+{%- endmacro -%}
+
+{%- macro opinion(item, base, topics, name='') -%}
+{%- set topic = topics[item.topic] -%}
+<article class="opinion" data-state="{{ item.status }}" data-url="{{ base }}/opinions/{{ item.id }}/" data-child-id="{{ base.split('/')[-1] }}">
+  <header><span class="tag">{{ item.topic_label }}</span><span class="meta">{% if name %}{{ name }} · {% endif %}{{ item.when }}</span></header>
+  <p class="opinion-text">{{ item.text }}</p>
+  <p class="said mine opinion-reply"{% if not item.reply %} hidden{% endif %}><b>Bạn trả lời</b> <span>{{ item.reply }}</span></p>
+  {% if item.status != 'replied' %}
+  <div class="opinion-actions">
+    <button class="btn btn-primary opinion-open" type="button" aria-expanded="false">Trả lời con</button>
+    {% if item.status == 'new' %}<button class="btn btn-secondary opinion-seen" type="button">Đã xem</button>{% endif %}
+    {% if topic.path %}<a class="btn btn-ghost" href="{{ base }}/{{ topic.path }}">{{ topic.action }}</a>{% endif %}
+  </div>
+  <form class="opinion-form" data-say hidden>
+    {{ choices(topic.choices) }}
+    <textarea class="input" maxlength="300" rows="2" required aria-label="Trả lời con" placeholder="Bạn viết cho con…"></textarea>
+    <div class="opinion-actions"><button class="btn btn-primary" type="submit">Gửi cho con</button><button class="btn btn-secondary opinion-cancel" type="button">Huỷ</button></div>
+  </form>
+  {% endif %}
+  <p class="status-line" role="status" aria-live="polite">{% if item.status == 'seen' %}Bạn đã xem, chưa trả lời.{% endif %}</p>
+</article>
+{%- endmacro -%}

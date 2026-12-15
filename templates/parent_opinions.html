@@ -1,0 +1,23 @@
+{% extends "_parent_base.html" %}
+{% from "_ui.html" import icon, empty %}
+{% from "_voice.html" import opinion %}
+{% set nav_active = "opinions" %}
+{% set narrow = true %}
+{% set base = '/parent/children/' ~ child_id %}
+{% block title %}Ý kiến của con{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Ý kiến của con</h1><p>Những điều {{ child_name }} tự viết và gửi cho bạn. Trả lời ở đây không làm thay đổi giới hạn nào.</p></div></div>
+{% for heading, states in [("Chưa xem", ("new",)), ("Đã xem, chưa trả lời", ("seen",)), ("Đã trả lời", ("replied",))] %}
+{% set items = opinions | selectattr("status", "in", states) | list %}
+{% if items %}
+<h2 class="group-title">{{ heading }}</h2>
+<section class="card opinions">{% for item in items %}{{ opinion(item, base, opinion_topics) }}{% endfor %}</section>
+{% endif %}
+{% endfor %}
+{% if not opinions %}<section class="card">{{ empty('message', 'Con chưa gửi ý kiến nào', 'Trên máy của con, mục “Ý kiến” cho con viết tối đa 3 ý kiến mỗi ngày.') }}</section>{% endif %}
+<p class="foot">Ý kiến và câu trả lời được mã hoá khi lưu và tự xoá sau 90 ngày.</p>
+{% endblock %}
+{% block scripts %}
+<script>window.OGK_CSRF = {{ csrf_token|tojson }};</script>
+<script src="/static/js/voice.js?v=20261215voice"></script>
+{% endblock %}

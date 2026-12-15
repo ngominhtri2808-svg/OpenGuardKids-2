@@ -59,6 +59,41 @@ class WindowsActivitySource:
     DESKTOP_READOBJECTS = 0x0001
     UOI_NAME = 2
 
+    def request_console_lock(self, expected_sid: str) -> bool:
+        """Request a lock only from the configured child's active console."""
+        if sys.platform != "win32" or not expected_sid:
+            return False
+        import pywintypes
+        import win32api
+        import win32con
+        import win32security
+
+        try:
+            token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+            try:
+                sid, _ = win32security.GetTokenInformation(token, win32security.TokenUser)
+                if win32security.ConvertSidToStringSid(sid) != expected_sid:
+                    return False
+            finally:
+                token.Close()
+        except pywintypes.error:
+            return False
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.ProcessIdToSessionId.argtypes = [wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+        kernel.ProcessIdToSessionId.restype = wintypes.BOOL
+        kernel.WTSGetActiveConsoleSessionId.restype = wintypes.DWORD
+        session = wintypes.DWORD()
+        if not kernel.ProcessIdToSessionId(kernel.GetCurrentProcessId(), ctypes.byref(session)):
+            return False
+        if session.value == 0 or session.value != kernel.WTSGetActiveConsoleSessionId():
+            return False
+        if not _session_is_unlocked():
+            return False
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.LockWorkStation.argtypes = []
+        user32.LockWorkStation.restype = wintypes.BOOL
+        return bool(user32.LockWorkStation())
+
     def sample(self) -> dict[str, float | bool]:
         if sys.platform != "win32":
             raise RuntimeError("WindowsActivitySource is Windows-only")

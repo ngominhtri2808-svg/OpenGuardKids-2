@@ -14,11 +14,15 @@ from app.models import (
     ChildDeletionDevice,
     ChildDeletionRequest,
     Command,
+    DetachedDeletionTicket,
     DeviceHeartbeat,
+    DeviceWebFilter,
     EventBatchKey,
+    ChildOpinion,
     FalseBlockReport,
     Policy,
     RequestDecision,
+    RequestNote,
     RewardTask,
     ParentTotp,
     UsageEvent,
@@ -75,12 +79,16 @@ def purge_expired_history(session: Session, *, now: datetime | None = None) -> d
     deletion_plan = (
         ("usage_events", UsageEvent, UsageEvent.ts),
         ("false_block_reports", FalseBlockReport, FalseBlockReport.created_at),
+        ("request_notes", RequestNote, RequestNote.created_at),
+        ("child_opinions", ChildOpinion, ChildOpinion.created_at),
         ("audit_records", AuditRecord, AuditRecord.created_at),
         ("event_batch_keys", EventBatchKey, EventBatchKey.accepted_at),
         ("commands", Command, Command.created_at),
         ("device_heartbeats", DeviceHeartbeat, DeviceHeartbeat.received_at),
+        ("device_web_filters", DeviceWebFilter, DeviceWebFilter.received_at),
         ("auth_sessions", AuthSession, AuthSession.created_at),
         ("child_view_sessions", ChildViewSession, ChildViewSession.created_at),
+        ("detached_deletion_receipts", DetachedDeletionTicket, DetachedDeletionTicket.acknowledged_at),
     )
     for name, model, timestamp_column in deletion_plan:
         result = session.execute(delete(model).where(timestamp_column < cutoff))

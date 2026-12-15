@@ -10,11 +10,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} — OpenGuard Kids</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
-  <link rel="stylesheet" href="/static/css/parent.css?v=20261213t">
-  <script src="/static/js/ui.js?v=20261213t"></script>
-  <script src="/static/js/shell.js?v=20261213t"></script>
-  <script src="/static/js/notify.js?v=20261213t"></script>
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213cyber">
+  <link rel="stylesheet" href="/static/css/parent.css?v=20261216filter">
+  <link rel="stylesheet" href="/static/css/motion.css?v=20261215auth">
+  <script src="/static/js/ui.js?v=20261213cyber"></script>
+  <script src="/static/js/shell.js?v=20261215rail"></script>
+  <script src="/static/js/notify.js?v=20261213cyber"></script>
+  <script src="/static/js/motion.js?v=20261215auth"></script>
 </head>
 <body class="with-sidebar">
   <a class="skip" href="#content">Bỏ qua menu</a>
@@ -24,14 +26,15 @@
       <button class="og-more" type="button" data-tools-toggle aria-expanded="false" aria-controls="og-sidebar" aria-label="Mở menu">{{ icon('menu', 'lg') }}</button>
       <div class="og-context">
         {%- if child_id is defined and child_id %}
-        <a href="/parent/dashboard">Tổng quan</a>{{ icon('chevron-right') }}
         <label class="og-switch" data-child-switch="{{ child_id }}" hidden><span class="sr-only">Đang xem hồ sơ</span><select class="select" aria-label="Đổi sang hồ sơ trẻ khác"></select></label>
         <strong>{{ child_name if child_name is defined and child_name else 'Hồ sơ trẻ' }}</strong>
-        {%- else %}
-        <strong>{{ context_label | default('Gia đình') }}</strong>
         {%- endif %}
       </div>
-      {% if ogk_is_lab() %}<span class="status-pill">Môi trường lab</span>{% endif %}
+      <nav class="og-header-actions" aria-label="Tác vụ tài khoản">
+        <a href="/parent/dashboard#quick-review" aria-label="Yêu cầu chờ duyệt">{{ icon('bell', 'lg') }}</a>
+        <a href="/parent/profile" aria-label="Hồ sơ phụ huynh"{% if nav_active == 'profile' %} aria-current="page"{% endif %}>{{ icon('user', 'lg') }}</a>
+      </nav>
+      {% if ogk_is_lab() %}<span class="status-pill" title="Môi trường lab">Lab</span>{% endif %}
     </header>
     <main class="content{% if narrow is defined and narrow %} narrow{% endif %}" id="content" tabindex="-1">
 {% block content %}{% endblock %}

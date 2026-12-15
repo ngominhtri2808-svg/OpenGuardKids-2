@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -17,12 +18,21 @@ class DailyQuotaWriteRequest(BaseModel):
 
     weekday_minutes: int = Field(strict=True, ge=0, le=1440)
     weekend_minutes: int = Field(strict=True, ge=0, le=1440)
+    lock_windows_on_quota: bool | None = Field(default=None, strict=True)
 
 
 class DailyQuotaWriteResponse(BaseModel):
     policy_id: str
     policy_version: int
     issued_at: datetime
+
+
+class ProtectionPauseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    minutes: Literal[0, 5, 15, 30]
+    password: str = Field(default="", max_length=256)
+    totp_code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
 
 
 class WeeklyScheduleWriteResponse(BaseModel):
@@ -51,6 +61,7 @@ class ProtectionWriteRequest(BaseModel):
     category_filter: CategoryFilterPolicy | None
     school_portal_domains: list[str] = Field(max_length=100)
     rescue_service_domains: list[str] = Field(max_length=100)
+    review_unknown_domains: bool | None = Field(default=None, strict=True)
 
     @model_validator(mode="after")
     def check_domains(self) -> ProtectionWriteRequest:

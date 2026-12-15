@@ -18,6 +18,9 @@
     {{ day_field('weekday', 'Ngày thường', 'Thứ Hai đến thứ Sáu', quota.weekday_minutes) }}
     {{ day_field('weekend', 'Cuối tuần', 'Thứ Bảy và Chủ Nhật', quota.weekend_minutes) }}
   </div>
+  {% if lock_windows is defined %}
+  <p class="note warn"><span><label><input id="lock-windows" type="checkbox"{% if lock_windows %} checked{% endif %}> Khóa màn hình Windows sau khi hết hạn mức và 60 giây lưu bài</label><br>Cần Agent hỗ trợ. Khi màn hình khóa, các ứng dụng trên desktop, kể cả cổng trường và đường cứu hộ mở bằng trình duyệt, sẽ cần mở khóa Windows để dùng lại.</span></p>
+  {% endif %}
   <p class="note">{{ icon('info') }}<span>Nhập từ 0 đến 1440 phút. Sau khi lưu, máy đang kết nối nhận hạn mức mới trong vài giây đến vài phút.</span></p>
   <div class="form-actions">{{ version(policy_version, '') }}<button class="btn btn-primary" id="save" type="submit">Lưu hạn mức</button></div>
   <p class="status-line" id="save-status" role="status" aria-live="polite"></p>
@@ -51,7 +54,10 @@
     if (!form.reportValidity()) return;
     busy(button, true); say(status, "Đang lưu…");
     try {
-      await api(form.dataset.url, { method: "PUT", csrf: form.dataset.csrf, body: { weekday_minutes: Number(document.getElementById("weekday").value), weekend_minutes: Number(document.getElementById("weekend").value) } });
+      const settings = {weekday_minutes: Number(document.getElementById("weekday").value), weekend_minutes: Number(document.getElementById("weekend").value)};
+      const windowsLock = document.getElementById("lock-windows");
+      if (windowsLock) settings.lock_windows_on_quota = windowsLock.checked;
+      await api(form.dataset.url, {method: "PUT", csrf: form.dataset.csrf, body: settings});
       form.dispatchEvent(new Event("ogk-saved"));
       say(status, "Đã lưu. Máy của trẻ sẽ nhận ở lần đồng bộ kế tiếp.", "ok");
     } catch (error) { say(status, `Không lưu được: ${error.message}`, "error"); }

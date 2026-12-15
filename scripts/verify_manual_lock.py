@@ -186,8 +186,11 @@ def run(root: Path, sessions, cipher: DataCipher) -> None:
         print("Agent applies the lock durably and games are blocked (study rules unchanged): PASS")
 
         tray = TrayApplication.__new__(TrayApplication)
-        tray._service_status = {"device_status": "paired", "parent_lock": True, "remaining_seconds": 600}
-        check("Bố mẹ đã khoá trò chơi" in tray._format_remaining(), "tray does not explain the parent lock")
+        tray._service_status = {"device_status": "paired", "parent_lock": True, "remaining_seconds": 600,
+                                "pause_remaining_seconds": 120}
+        check("Trò chơi đang tạm khóa" in tray._format_remaining(), "the pause hid the parent lock")
+        tray._service_status["parent_lock"] = False
+        check(tray._format_remaining() == "Tạm dừng hạn mức và lịch: 02:00", "tray does not show the pause")
         tray._service_status = {"device_status": "paired", "parent_lock": False, "remaining_seconds": 600}
         check(tray._format_remaining() == "Thời gian còn lại: 00:10:00", "tray changed when not locked")
         print("Tray tells the child the parent locked games, and is unchanged otherwise: PASS")

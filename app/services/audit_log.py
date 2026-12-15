@@ -18,9 +18,11 @@ POLICY_SECTIONS = {
     "quota": "daily_quota",
     "schedule": "weekly_schedule",
     "applications": "application_policy",
+    "catalog_application_hashes": "catalog_application_hashes",
     "domains": "domain_filter_policy",
     "categories": "category_filter",
     "safety": "safety_exception_policy",
+    "review_unknown_domains": "review_unknown_domains",
 }
 
 

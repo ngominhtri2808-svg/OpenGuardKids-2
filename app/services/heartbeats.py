@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Command, Device, DeviceHeartbeat, Policy
+from app.models import Command, Device, DeviceHeartbeat, DeviceWebFilter, Policy
 from app.schemas.heartbeat import HeartbeatRequest, HeartbeatResponse, PendingCommand
 
 
@@ -66,6 +66,16 @@ def receive_heartbeat(
         heartbeat_state.reported_policy_version = payload.policy_version
         heartbeat_state.received_at = current
     device.last_seen_at = current
+
+    web_filter = session.get(DeviceWebFilter, device.id)
+    if payload.web_filter is None:
+        if web_filter is not None:
+            session.delete(web_filter)
+    elif web_filter is None:
+        session.add(DeviceWebFilter(device_id=device.id, state=payload.web_filter, received_at=current))
+    else:
+        web_filter.state = payload.web_filter
+        web_filter.received_at = current
 
     current_policy_version = session.scalar(
         select(func.max(Policy.version)).where(Policy.child_id == device.child_id)

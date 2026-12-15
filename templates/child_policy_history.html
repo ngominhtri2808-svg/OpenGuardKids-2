@@ -1,12 +1,14 @@
-{% from "_ui.html" import icon %}<!doctype html>
+{% from "_ui.html" import icon, app_name %}<!doctype html>
 <html lang="vi" data-audience="child">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Luật đã thay đổi — OpenGuard Kids</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
-  <link rel="stylesheet" href="/static/css/child.css?v=20261213t">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213cyber">
+  <link rel="stylesheet" href="/static/css/child.css?v=20261215rows">
+  <link rel="stylesheet" href="/static/css/motion-child.css?v=20261215auth">
+  <script src="/static/js/motion.js?v=20261215auth"></script>
 </head>
 <body>
   <header class="kid-top">
@@ -17,7 +19,7 @@
   <main>
     <section class="hello"><h1>Luật đã thay đổi</h1><p>Những lần người lớn đổi hạn mức, lịch, luật hoặc khoá trò chơi. Giờ Việt Nam, 100 lần gần nhất.</p></section>
     {% for item in entries if has_entries %}
-    <article class="card change"><h2>{{ item.change }}</h2><p class="muted">{{ item.created_at }}</p><div class="compare"><div class="side"><strong>Trước</strong><p>{{ item.before }}</p></div><div class="side"><strong>Sau</strong><p>{{ item.after }}</p></div></div></article>
+    <article class="card change"><h2>{{ item.change }}</h2><p class="muted">{{ item.created_at }}</p>{% if item.rows %}<ul class="list parts">{% for row in item.rows %}<li><span class="main">{{ app_name(row.what) if row.app else row.what }}</span>{% if row.now %}<span class="now"><strong>{{ row.now }}</strong>{% if row.was %}<span class="muted">trước là {{ row.was }}</span>{% endif %}</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p>{{ item.after }}</p>{% endif %}</article>
     {% else %}
     <section class="card empty"><h2>Chưa có thay đổi luật nào</h2><p>Khi người lớn đổi hạn mức, lịch hoặc luật, em sẽ thấy ở đây.</p></section>
     {% endfor %}

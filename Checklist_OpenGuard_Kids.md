@@ -1367,7 +1367,9 @@ Phụ thuộc: TASK-075, TASK-077, TASK-078, TASK-079, TASK-073. Người thực
 
 ### TASK-084 — Bàn giao và vấn đáp
 
-Bản x64 độc lập ngày 13/12/2026 có EXE, ZIP và SHA-256. Theo dõi cài sạch, ghép đôi, reboot, nâng cấp, rollback và gỡ ở [ma trận bản x64](WINDOWS_TEST_MATRIX.md). TASK-084 vẫn In Progress cho tới khi có lượt chạy độc lập và biên bản.
+Giao diện Cyber Security Premium và artifact x64 mới đã có biên bản kiểm thử. TASK-084 tiếp tục In Progress cho đến khi có lượt cài sạch và nghiệm thu độc lập. [Biên bản UI](evidence/cyber-security-ui-20261213.md)
+
+Bản x64 độc lập ngày 13/12/2026 có EXE, ZIP và SHA-256. Theo dõi cài sạch, ghép đôi, reboot, nâng cấp, rollback và gỡ ở [ma trận bản x64](docs/phat-hanh/WINDOWS_TEST_MATRIX.md). TASK-084 vẫn In Progress cho tới khi có lượt chạy độc lập và biên bản.
 
 Mã yêu cầu: H02 | Nguồn: tr.1 | Mức: Đề xuất triển khai / phụ lục gợi ý | Ưu tiên: Medium (trung bình) | Trạng thái: In Progress (đang thực hiện).
 

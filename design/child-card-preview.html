@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xem thử phút cộng thêm</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/tokens.css"><link rel="stylesheet" href="/static/css/parent.css">
+<script src="/static/js/ui.js"></script>
+<style>
+  .tryout{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;border-bottom:1px solid var(--c-line);background:var(--c-surface)}
+  .tryout .set{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--c-line);border-radius:12px}
+  .tryout button{min-height:38px;padding:5px 13px;border:0;border-radius:9px;background:none;color:var(--c-muted);font-weight:600}
+  .tryout button[aria-pressed=true]{background:var(--c-primary);color:var(--c-on-primary)}
+  #frame{display:block;width:100%;margin:0 auto;border:0}
+</style>
+</head>
+<body>
+<div class="tryout">
+  <div class="set" role="group" aria-label="Tình huống"><button data-state="both">Cộng cả hai</button><button data-state="wait">Có yêu cầu chờ</button><button data-state="send">Chờ máy nhận</button><button data-state="none">Chưa cộng</button><button data-state="now">Hiện tại</button></div>
+  <div class="set" role="group" aria-label="Cỡ màn hình"><button data-size="desktop">Máy tính</button><button data-size="phone">Điện thoại</button></div>
+</div>
+<iframe id="frame" title="Thẻ hồ sơ trẻ" src="/parent-preview#child-demo-child-1"></iframe>
+<script>
+(() => {
+  // Overrides are injected into the demo dashboard only; the real template is unchanged.
+  const css = `
+    .extra-time{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+    .extra-time a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px;min-height:52px;padding:8px 12px;border:1px solid var(--c-line);border-radius:var(--r-md);color:var(--c-ink);text-decoration:none}
+    .extra-time a:hover{border-color:var(--c-line-strong);background:var(--c-subtle)}
+    .extra-time .icon{color:var(--c-muted)}
+    .extra-time .name{font-size:var(--t-sm);font-weight:600}
+    .extra-time b{color:var(--c-success);white-space:nowrap;font-variant-numeric:tabular-nums}.extra-time b.zero{color:var(--c-muted);font-weight:500}
+    .extra-time small{grid-column:2/-1;color:var(--c-warning);font-size:var(--t-xs);font-weight:600}
+    @media(max-width:680px){.extra-time{grid-template-columns:1fr}}`;
+  const use = name => `<svg class="icon" aria-hidden="true"><use href="/static/icons.svg#${name}"></use></svg>`;
+  const tile = (href, icon, name, minutes, note) => `<a href="${href}" target="_top">${use(icon)}<span class="name">${name}</span><b class="${minutes ? "" : "zero"}">${minutes ? `+${minutes} phút` : "0 phút"}</b>${note ? `<small>${note}</small>` : ""}</a>`;
+  const cases = {
+    both: { ask: [15, ""], task: [10, ""] },
+    wait: { ask: [15, "1 yêu cầu chờ duyệt"], task: [0, "1 nhiệm vụ chờ duyệt"] },
+    send: { ask: [0, "15 phút đang chờ máy nhận"], task: [10, ""] },
+    none: { ask: [0, ""], task: [0, ""] },
+  };
+  const frame = document.getElementById("frame"), pick = { state: "both", size: "desktop" };
+  let original = null;
+  const dress = () => {
+    const doc = frame.contentDocument, card = doc && doc.getElementById("child-demo-child-1");
+    if (!card) return;
+    const today = card.querySelector(".child-body section");
+    if (!doc.getElementById("extra-demo")) {
+      const tag = doc.createElement("style"); tag.id = "extra-demo"; tag.textContent = css; doc.head.append(tag);
+      original = { figures: today.querySelector(".figures").innerHTML, width: today.querySelector(".meter span").style.width, device: card.querySelector(".device-subtitle b").textContent };
+    }
+    const figures = today.querySelector(".figures"), bar = today.querySelector(".meter span"), device = card.querySelector(".device-subtitle b");
+    today.querySelector(".extra-time")?.remove();
+    figures.innerHTML = original.figures; bar.style.width = original.width; device.textContent = original.device;
+    const data = cases[pick.state];
+    if (!data) return;
+    const limit = 120 + data.ask[0] + data.task[0];
+    figures.querySelector(".plus")?.remove();
+    figures.querySelector(".left dd").textContent = device.textContent = `${limit - 85} phút`;
+    bar.style.width = `${Math.round(8500 / limit)}%`;
+    figures.insertAdjacentHTML("afterend", `<div class="extra-time" role="group" aria-label="Phút cộng thêm hôm nay">${tile("/extra-time-preview", "clock", "Xin thêm giờ", ...data.ask)}${tile("/extra-time-preview", "star", "Nhiệm vụ thưởng", ...data.task)}</div>`);
+    card.scrollIntoView();
+  };
+  const show = () => {
+    Object.keys(pick).forEach(key => document.querySelectorAll(`button[data-${key}]`).forEach(b => b.setAttribute("aria-pressed", String(b.dataset[key] === pick[key]))));
+    frame.style.width = pick.size === "phone" ? "375px" : "100%";
+    frame.style.height = `${Math.max(560, innerHeight - frame.getBoundingClientRect().top - 4)}px`;
+    dress();
+  };
+  Object.keys(pick).forEach(key => document.querySelectorAll(`button[data-${key}]`).forEach(b => b.addEventListener("click", () => { pick[key] = b.dataset[key]; show(); })));
+  frame.addEventListener("load", show); addEventListener("resize", show); show();
+})();
+</script>
+</body>
+</html>

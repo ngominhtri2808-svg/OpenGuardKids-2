@@ -5,37 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đăng nhập — OpenGuard Kids</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213t">
-  <link rel="stylesheet" href="/static/css/parent.css?v=20261213t">
-  <script src="/static/js/ui.js?v=20261213t"></script>
+  <link rel="stylesheet" href="/static/css/tokens.css?v=20261213cyber">
+  <link rel="stylesheet" href="/static/css/parent.css?v=20261216filter">
+  <link rel="stylesheet" href="/static/css/motion.css?v=20261215auth">
+  <script src="/static/js/ui.js?v=20261213cyber"></script>
+  <script src="/static/js/motion.js?v=20261215auth"></script>
 </head>
 <body>
   <main class="auth">
     <section class="art-panel" aria-label="Giới thiệu OpenGuard Kids">
       <div class="auth-brand"><img src="/static/favicon.svg" alt="">OpenGuard Kids</div>
-      <img class="family-art" src="/static/family-art.svg" alt="" width="420" height="330">
-      <div class="art-copy"><h2>Cả nhà cùng thống nhất giờ dùng máy</h2>
+      <img class="family-art" src="/static/security-shield.svg" alt="" width="440" height="315">
+      <div class="art-copy"><h2>Bảo vệ trẻ trong thế giới số</h2>
         <ul>
-          <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#clock"></use></svg>Hạn mức và lịch tuần cho từng con</li>
-          <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#shield"></use></svg>Chặn trò chơi và trang web không phù hợp</li>
-          <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#message"></use></svg>Con xin thêm giờ, bạn duyệt trên điện thoại</li>
+          <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#clock"></use></svg>Quản lý thời gian</li>
+          <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#apps"></use></svg>Kiểm soát ứng dụng</li>
+          <li><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#globe"></use></svg>Lọc nội dung web</li>
         </ul>
       </div>
     </section>
     <section class="form-panel">
       <div class="form-inner">
         <div class="auth-brand"><img src="/static/favicon.svg" alt="">OpenGuard Kids</div>
-        <h1>Đăng nhập</h1>
-        <p class="intro">Dành cho phụ huynh</p>
+        <h1>Đăng nhập phụ huynh</h1>
+        <p class="intro">Quản lý thời gian, nội dung và thiết bị của các con.</p>
         <form id="login-form">
-          <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="username" maxlength="254" required></div>
-          <div class="field"><label for="password">Mật khẩu</label><div class="input-wrap"><input class="input" id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required><button class="reveal" id="toggle-password" type="button" aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg></button></div><button class="link-button forgot" id="forgot" type="button" aria-expanded="false" aria-controls="forgot-help">Quên mật khẩu?</button></div>
-          <p class="note" id="forgot-help" hidden><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#info"></use></svg><span>Trang này chưa hỗ trợ tự đặt lại mật khẩu. Hãy nhờ người cài đặt máy chủ OpenGuard của gia đình đặt mật khẩu mới cho bạn. Sau khi đổi, mọi nơi đang đăng nhập sẽ phải đăng nhập lại.</span></p>
-          <div class="field" id="totp-field"><label for="totp-code">Mã xác thực hai bước</label><input class="input" id="totp-code" name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" aria-describedby="totp-help"><span class="help" id="totp-help">Mã 6 số. Để trống nếu bạn chưa bật xác thực hai bước.</span></div>
+          <div class="field"><label for="email">Email</label><div class="input-wrap"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#user"></use></svg><input class="input" id="email" name="email" type="email" placeholder="Ví dụ: phuhuynh@example.com" autocomplete="username" maxlength="254" required></div></div>
+          <div class="field"><label for="password">Mật khẩu</label><div class="input-wrap"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#lock"></use></svg><input class="input" id="password" name="password" type="password" placeholder="Nhập mật khẩu" autocomplete="current-password" maxlength="256" required><button class="reveal" id="toggle-password" type="button" aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#eye"></use></svg></button></div><button class="link-button forgot" id="forgot" type="button" aria-expanded="false" aria-controls="forgot-help">Quên mật khẩu?</button></div>
+          <p class="note" id="forgot-help" hidden><span><a href="/auth/email-action">Yêu cầu đặt lại mật khẩu qua email</a>. Nếu máy chủ chưa gửi thư hoặc email chưa xác minh, hãy liên hệ người vận hành.</span></p>
+          <div class="field" id="totp-field"><label for="totp-code">Mã xác thực hai bước</label><input class="input" id="totp-code" name="totp_code" type="text" placeholder="Nhập mã 6 chữ số" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" title="Mã gồm 6 chữ số" aria-describedby="totp-help"><span class="help" id="totp-help">Mã 6 số. Để trống nếu bạn chưa bật xác thực hai bước.</span></div>
+          <button class="link-button" id="recovery-toggle" type="button" aria-expanded="false" aria-controls="recovery-field">Dùng mã khôi phục</button>
+          <div class="field" id="recovery-field" hidden>
+            <label for="recovery-code">Mã khôi phục dùng một lần</label>
+            <input class="input" id="recovery-code" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="64" disabled>
+            <label><input id="reset-totp" type="checkbox"> Tôi mất thiết bị xác thực và muốn tắt cấu hình cũ</label>
+            <span class="help">Nếu chọn tắt, mọi phiên cũ và mã khôi phục còn lại sẽ hết hiệu lực. Bật lại xác thực hai bước sau khi đăng nhập.</span>
+          </div>
           <button class="btn btn-primary btn-block" id="submit" type="submit">Đăng nhập</button>
           <p class="status-line" id="message" role="status" aria-live="polite"></p>
         </form>
-        <p class="signup">Chưa có tài khoản? <a href="/auth/register">Đăng ký</a></p>
+        <p class="signup">Chưa có tài khoản? <a href="/auth/register">Đăng ký</a> · <a href="/auth/email-action#verify">Xác minh email</a></p>
       </div>
     </section>
   </main>
@@ -44,6 +53,19 @@
     const { api, say, busy, setIcon } = window.OGK;
     const form = document.getElementById("login-form"), message = document.getElementById("message"), submit = document.getElementById("submit");
     const password = document.getElementById("password"), totp = document.getElementById("totp-code"), toggle = document.getElementById("toggle-password"), forgot = document.getElementById("forgot");
+    const recovery = document.getElementById("recovery-code"), recoveryToggle = document.getElementById("recovery-toggle");
+    const recoveryField = document.getElementById("recovery-field"), resetTotp = document.getElementById("reset-totp");
+    recoveryToggle.addEventListener("click", () => {
+      const usingRecovery = recoveryField.hidden;
+      recoveryField.hidden = !usingRecovery;
+      recovery.disabled = !usingRecovery;
+      recovery.required = usingRecovery;
+      document.getElementById("totp-field").hidden = usingRecovery;
+      totp.disabled = usingRecovery;
+      recoveryToggle.textContent = usingRecovery ? "Dùng mã 6 số" : "Dùng mã khôi phục";
+      recoveryToggle.setAttribute("aria-expanded", String(usingRecovery));
+      (usingRecovery ? recovery : totp).focus();
+    });
     toggle.addEventListener("click", () => {
       const visible = password.type === "password";
       password.type = visible ? "text" : "password";
@@ -67,12 +89,15 @@
       try {
         const { csrf_token } = await api("/auth/csrf", { method: "GET" });
         await api("/auth/login", {
-          body: { email: document.getElementById("email").value, password: password.value, totp_code: totp.value || null, csrf_token },
-          errors: { invalid_email_or_password: "Email hoặc mật khẩu không đúng.", https_required_for_parent_login: "Trang này cần mở bằng địa chỉ https://." },
+          body: { email: document.getElementById("email").value, password: password.value,
+                  totp_code: totp.disabled ? null : totp.value || null,
+                  recovery_code: recovery.disabled ? null : recovery.value.trim(),
+                  reset_totp: !recovery.disabled && resetTotp.checked, csrf_token },
+          errors: { invalid_email_or_password: "Email hoặc mật khẩu không đúng.", invalid_or_expired_totp: "Mã không đúng, đã hết hạn hoặc đã dùng.", totp_temporarily_locked: "Xác thực đang bị khóa tạm thời do nhập sai nhiều lần.", https_required_for_parent_login: "Trang này cần mở bằng địa chỉ https://.", email_verification_required: "Hãy xác minh email trước khi đăng nhập. Dùng liên kết Xác minh email để yêu cầu gửi lại." },
         });
-        password.value = ""; totp.value = "";
+        password.value = ""; totp.value = ""; recovery.value = "";
         say(message, "Đăng nhập thành công. Đang mở trang tổng quan…", "ok");
-        location.replace("/parent/dashboard");
+        location.replace(!recovery.disabled && resetTotp.checked ? "/auth/totp" : "/parent/dashboard");
       } catch (error) { say(message, error.message, "error"); busy(submit, false); }
     });
     bootstrap().catch(() => say(message, "Không kết nối được máy chủ. Kiểm tra mạng rồi tải lại trang.", "error"));

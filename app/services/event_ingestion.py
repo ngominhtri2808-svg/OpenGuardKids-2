@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 
 from sqlalchemy.orm import Session
 
-from app.models import UsageEvent
+from app.models import Policy, UsageEvent
 from app.schemas.events import UsageEventPayload
 
 
@@ -27,6 +27,11 @@ def persist_usage_event(
     """
     payload = UsageEventPayload.model_validate(raw_payload)
     ciphertext, nonce, key_id = encode_subject(payload.subject)
+    # After a database restore a computer may still report rules the server no longer has.
+    # Refusing the event would block that computer's whole queue.
+    policy_id = payload.policy_id
+    if policy_id is not None and session.get(Policy, policy_id) is None:
+        policy_id = None
     row = UsageEvent(
         ts=payload.ts,
         device_id=payload.device_id,
@@ -36,7 +41,7 @@ def persist_usage_event(
         subject_nonce=nonce,
         subject_key_id=key_id,
         duration_sec=payload.duration_sec,
-        policy_id=payload.policy_id,
+        policy_id=policy_id,
     )
     session.add(row)
     session.flush()

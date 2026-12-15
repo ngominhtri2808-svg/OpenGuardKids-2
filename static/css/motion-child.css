@@ -1,0 +1,70 @@
+/*
+ * Motion layer for the child's report and settings history, used with static/js/motion.js.
+ * Movement only: without it both pages look and work the same. Off when Windows reduces animations.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+    --glide: cubic-bezier(.2, .8, .2, 1);
+  }
+  @view-transition { navigation: auto; }
+  .kid-top { view-transition-name: kid-top; }
+
+  body { position: relative; overflow-x: clip; }
+  body::before, body::after { position: fixed; z-index: -1; width: 560px; height: 560px; border-radius: 50%; opacity: .22; content: ""; pointer-events: none; }
+  body::before { top: 4%; left: -220px; background: radial-gradient(circle, #00b7ff, transparent 68%); animation: k-drift 16s ease-in-out infinite alternate; }
+  body::after { right: -200px; bottom: -160px; background: radial-gradient(circle, #7a4dff, transparent 68%); animation: k-drift 20s ease-in-out infinite alternate-reverse; }
+
+  /* Blocks spring in one after another; lower ones wait for the scroll. */
+  main > *, .pair > * { animation: k-rise .75s var(--spring) backwards; animation-delay: calc(var(--m-i, 0) * 70ms); }
+  main > .pair { animation: none; }
+  .m-wait, .m-wait * { animation: none !important; }
+  .m-wait { opacity: 0; }
+
+  /* Greeting */
+  .hello { position: relative; }
+  .hello h1 span { background: linear-gradient(100deg, #67e8ff 30%, #c3b1ff 50%, #67e8ff 70%) 0 0 / 220% 100%; background-clip: text; color: transparent; animation: k-shine 5s ease-in-out infinite; }
+  .hello img { cursor: pointer; transform: translate(calc(var(--px, 0) * 14px), calc(var(--py, 0) * 10px)) rotate(calc(var(--px, 0) * 3deg)); transition: transform .3s ease-out; animation: k-float 4.5s ease-in-out infinite; }
+  .hello img.hop { animation: k-hop .6s var(--glide); }
+  .hello::before, .hello::after { position: absolute; color: #ffcc77; font-size: 20px; content: "✦"; pointer-events: none; animation: k-twinkle 2.8s ease-in-out infinite; }
+  .hello::before { top: 18%; left: 54%; }
+  .hello::after { bottom: 16%; left: 46%; color: #b7a2ff; font-size: 15px; animation-delay: 1.3s; }
+
+  /* Time ring fills, then glows softly. */
+  .time-ring .ring-fill { animation: k-ring 1.4s .25s var(--glide) backwards; }
+  .time-ring svg { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c-primary) 45%, transparent)); animation: k-glow 3.4s 1.6s ease-in-out infinite; }
+  .time-ring strong { animation: k-pop .7s .5s var(--spring) backwards; }
+
+  .card { background: radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), color-mix(in srgb, var(--c-primary-text) 14%, transparent), transparent 72%), var(--surface-panel); transition: border-color .25s; }
+  .card:hover { border-color: color-mix(in srgb, var(--c-primary-text) 45%, var(--c-line)); }
+  .card h2 > .icon { transition: transform .5s var(--spring); }
+  .card:hover h2 > .icon { transform: rotate(-10deg) scale(1.2); }
+
+  /* Rows slide in and answer the pointer. */
+  .kid-times li, .kid-apps li, .list li { animation: k-row .55s var(--spring) backwards; animation-delay: calc(var(--m-i, 0) * 70ms + 200ms); }
+  .kid-times li, .kid-apps li { transition: transform .4s var(--spring), border-color .2s; }
+  .kid-times li:hover, .kid-apps li:hover { transform: translateY(-3px); border-color: var(--c-primary); }
+  .list li > .icon, .list li > .activity-icon, .kid-apps .activity-icon { transition: transform .45s var(--spring); }
+  .list li:hover > .icon, .list li:hover > .activity-icon, .kid-apps li:hover .activity-icon { transform: scale(1.25) rotate(-6deg); }
+  .pill { animation: k-pop .6s .6s var(--spring) backwards; }
+  .tip .icon { transform-origin: 50% 80%; animation: k-wiggle 5s 1s ease-in-out infinite; }
+  .compare .side + .side { animation: k-row .6s .25s var(--spring) backwards; }
+
+  .btn { position: relative; overflow: hidden; transition: transform .4s var(--spring), background .2s, border-color .2s; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: scale(.95); transition-duration: .08s; }
+  .m-ripple { position: absolute; border-radius: 50%; background: currentColor; pointer-events: none; }
+  .m-star { position: fixed; z-index: 9; color: #ffcc77; font-size: 20px; pointer-events: none; }
+}
+
+@keyframes k-rise { from { opacity: 0; transform: translateY(26px) scale(.97); } }
+@keyframes k-row { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes k-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes k-drift { to { transform: translate(110px, 80px) scale(1.15); } }
+@keyframes k-float { 50% { translate: 0 -9px; } }
+@keyframes k-hop { 40% { translate: 0 -24px; scale: 1.05; } }
+@keyframes k-shine { 50% { background-position: 100% 0; } }
+@keyframes k-twinkle { 0%, 100% { opacity: .15; transform: scale(.6) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+@keyframes k-ring { from { stroke-dasharray: 0 100; } }
+@keyframes k-glow { 50% { filter: drop-shadow(0 0 18px color-mix(in srgb, var(--c-primary) 75%, transparent)); } }
+@keyframes k-wiggle { 0%, 12%, 100% { transform: rotate(0); } 3%, 9% { transform: rotate(12deg); } 6% { transform: rotate(-12deg); } }

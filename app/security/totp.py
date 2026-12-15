@@ -9,10 +9,10 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, update
+from sqlalchemy import case, delete, or_, update
 from sqlalchemy.orm import Session
 
-from app.models import AuthSession, ParentTotp
+from app.models import AuthSession, ParentRecoveryCode, ParentTotp
 from app.security.data_cipher import DataCipher, EncryptedValue
 
 
@@ -99,8 +99,8 @@ def _read_secret(row: ParentTotp, cipher: DataCipher) -> str:
 
 def verify_and_consume(
     db: Session, *, row: ParentTotp, code: str | None, cipher: DataCipher,
-    now: datetime, require_enabled: bool,
-) -> int:
+    now: datetime, require_enabled: bool, recovery_code: str | None = None,
+) -> int | None:
     current = _utc(now)
     if require_enabled:
         if row.enabled_at is None:
@@ -111,18 +111,34 @@ def verify_and_consume(
         remaining = int((_utc(row.locked_until) - current).total_seconds()) + 1
         raise TotpError("totp_temporarily_locked", retry_after_seconds=remaining)
 
-    step = matching_step(_read_secret(row, cipher), code, now=current)
+    if require_enabled and recovery_code is not None:
+        normalized = re.sub(r"[-\s]", "", recovery_code).upper()
+        if re.fullmatch(r"[0-9A-F]{20}", normalized):
+            digest = _recovery_digest(cipher, row.parent_id, normalized)
+            claimed = db.execute(delete(ParentRecoveryCode).where(
+                ParentRecoveryCode.parent_id == row.parent_id,
+                ParentRecoveryCode.digest == digest,
+            ))
+            if claimed.rowcount == 1:
+                row.failed_attempts = 0
+                row.locked_until = None
+                db.flush()
+                return
+        step = None
+    else:
+        step = matching_step(_read_secret(row, cipher), code, now=current)
     if step is None or (row.last_used_step is not None and step <= row.last_used_step):
         # Atomic SQL update keeps failures durable even when the route returns 401.
+        expired = ParentTotp.locked_until <= current
+        failures = case((expired, 0), else_=ParentTotp.failed_attempts) + 1
         db.execute(
             update(ParentTotp)
             .where(ParentTotp.parent_id == row.parent_id)
-            .values(failed_attempts=ParentTotp.failed_attempts + 1)
+            .values(failed_attempts=failures,
+                    locked_until=case((failures >= MAX_FAILURES, current + LOCKOUT), else_=None))
             .execution_options(synchronize_session=False)
         )
         db.expire(row)
-        if row.failed_attempts >= MAX_FAILURES:
-            row.locked_until = current + LOCKOUT
         db.flush()
         raise TotpError("invalid_or_expired_totp", retry_after_seconds=int(LOCKOUT.total_seconds()) if row.locked_until else 0)
 
@@ -140,6 +156,25 @@ def verify_and_consume(
     db.expire(row)
     db.flush()
     return step
+
+
+def _recovery_digest(cipher: DataCipher, parent_id: str, normalized: str) -> bytes:
+    return cipher.lookup_digest(f"{parent_id}:{normalized}", purpose="parent_totp.recovery")
+
+
+def replace_recovery_codes(db: Session, parent_id: str, cipher: DataCipher) -> list[str]:
+    db.execute(delete(ParentRecoveryCode).where(ParentRecoveryCode.parent_id == parent_id))
+    codes = [secrets.token_hex(10).upper() for _ in range(10)]
+    db.add_all(ParentRecoveryCode(parent_id=parent_id, digest=_recovery_digest(cipher, parent_id, code))
+               for code in codes)
+    return ["-".join(code[start:start + 4] for start in range(0, len(code), 4)) for code in codes]
+
+
+def remove_totp(db: Session, parent_id: str, now: datetime) -> None:
+    db.execute(delete(ParentRecoveryCode).where(ParentRecoveryCode.parent_id == parent_id))
+    db.execute(delete(ParentTotp).where(ParentTotp.parent_id == parent_id))
+    db.execute(update(AuthSession).where(AuthSession.parent_id == parent_id, AuthSession.revoked_at.is_(None))
+               .values(revoked_at=_utc(now)).execution_options(synchronize_session=False))
 
 
 def confirm_enrollment(db: Session, *, parent_id: str, code: str, cipher: DataCipher, now: datetime) -> None:

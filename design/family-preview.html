@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xem thử: máy con và phụ huynh</title>
+<style>
+body{margin:0;min-height:100vh;box-sizing:border-box;padding:12px;background:#1c2530;color:#dbe4ee;font:14px "Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-bottom:12px}
+button{padding:7px 12px;border:1px solid #46566a;border-radius:99px;background:none;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#3a4a5e}
+main{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:20px}
+figure{margin:0}figcaption{margin-bottom:6px;text-align:center;color:#a9bdd2}
+iframe{display:block;height:min(700px,calc(100vh - 110px));border:0;background:#061525;box-shadow:0 16px 50px #0009}
+#child{width:400px}#parent{box-sizing:border-box;width:390px;border:8px solid #05090e;border-radius:34px}
+body.wide #parent{width:min(1000px,calc(100vw - 24px));border-width:0;border-radius:0}
+</style></head><body>
+<header><button data-u="/parent-preview#quick-review" aria-pressed="true">Tổng quan</button><button data-u="/extra-time-preview" aria-pressed="false">Yêu cầu</button><button data-u="/opinions-preview" aria-pressed="false">Ý kiến của con</button><button id="size" aria-pressed="false">Phụ huynh dùng máy tính</button><button id="again">Làm lại từ đầu</button></header>
+<main><figure><figcaption>Máy của con</figcaption><iframe id="child" src="/child-tray-preview" title="Cửa sổ trên máy của con"></iframe></figure>
+<figure><figcaption>Phụ huynh</figcaption><iframe id="parent" src="/parent-preview#quick-review" title="Dashboard của phụ huynh"></iframe></figure></main>
+<script>
+const parent_=document.querySelector("#parent"),child=document.querySelector("#child"),tabs=[...document.querySelectorAll("[data-u]")];
+const go=u=>{parent_.src=u;tabs.forEach(t=>t.setAttribute("aria-pressed",t.dataset.u===u))};
+tabs.forEach(t=>t.onclick=()=>go(t.dataset.u));
+document.querySelector("#size").onclick=e=>{const on=document.body.classList.toggle("wide");e.target.setAttribute("aria-pressed",on)};
+document.querySelector("#again").onclick=async()=>{await fetch("/demo/reset",{method:"POST"});child.contentWindow.location.reload();parent_.contentWindow.location.reload()};
+/* The real dashboard refreshes on load; here it reloads by itself when the child sends something. */
+let count=null;setInterval(async()=>{const s=await fetch("/demo/tray",{cache:"no-store"}).then(r=>r.json()).catch(()=>null);if(!s)return;const n=s.report.requests.length+s.opinions.items.length;if(count!==null&&n>count)parent_.contentWindow.location.reload();count=n},1000);
+</script></body></html>

@@ -181,7 +181,7 @@ PASS/FAIL; lỗi và cách kiểm lại:
 
 ## Máy chủ lab tự chạy khi đăng nhập Windows (host)
 
-Chạy bằng PowerShell thường, dưới đúng tài khoản Windows đã tạo khóa của lượt lab. `Install` đăng ký tác vụ; `Status` xem tình trạng; `Stop` dừng đến lần đăng nhập sau; `Remove` gỡ tác vụ và giữ nguyên dữ liệu. Sau khi sửa mã máy chủ, chạy `Stop` rồi `Install` để nạp mã mới.
+Chạy bằng PowerShell thường, dưới đúng tài khoản Windows đã tạo khóa của lượt lab. `Install` đăng ký tác vụ; `Status` xem tình trạng; `Stop` dừng hẳn cho đến khi chạy `Install` lại; nếu bị đóng ngoài ý muốn, tác vụ tự bật lại trong khoảng 5 phút; `Remove` gỡ tác vụ và giữ nguyên dữ liệu. Sau khi sửa mã máy chủ, chạy `Stop` rồi `Install` để nạp mã mới.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\lab_backend_autostart.ps1 -Mode Status -BackendProfile vm-acceptance-20261211-002500

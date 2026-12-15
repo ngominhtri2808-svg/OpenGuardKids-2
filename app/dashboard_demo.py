@@ -9,10 +9,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
+from app.demo_family import DEMO_CHANGES, family, router as family_router
 from app.exit_code import is_valid_code
 from app.deployment import install_template_globals, render_static_page
 from app.schemas.category_filter import CATEGORY_FIELDS, CategoryFilterPolicy
 from app.schemas.safety import SafetyExceptionPolicy
+from app.services.child_voice import OPINION_TOPICS, PARENT_NOTE_CHOICES
+from app.services.usage_reports import WEEKDAY_NAMES, format_duration
+from app.services.parent_profile import ParentProfileNames
 
 
 app = FastAPI(
@@ -26,6 +30,7 @@ app.mount(
     StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "static")),
     name="static",
 )
+app.include_router(family_router)
 class _DemoTemplates(Jinja2Templates):
     """``?child=demo-child-2`` shows the same sample page for the second child."""
 
@@ -74,6 +79,8 @@ def quota_settings(request: Request) -> HTMLResponse:
 @app.get("/parent-preview", response_class=HTMLResponse, include_in_schema=False)
 def parent_dashboard_preview(request: Request) -> HTMLResponse:
     """Render the redesigned parent dashboard with isolated demo data."""
+    minutes = [48, 88, 104, 140, 65, 119, 106]
+    voice = family().dashboard_child()
     return templates.TemplateResponse(
         request=request,
         name="parent_dashboard_real.html",
@@ -85,18 +92,14 @@ def parent_dashboard_preview(request: Request) -> HTMLResponse:
                  "manual_lock": {"locked": False, "status": None, "status_text": None},
                  "has_games": True,
                  "exit_code_set": True,
-                 "pending": {"extra_time": 1, "false_block": 1, "reward": 1, "total": 3},
-                 "pending_items": [
-                    {"kind": "extra_time", "id": 101, "minutes": 15, "when": "14:30 06/12/2026"},
-                    {"kind": "reward", "id": "demo-task-104", "title": "Hoàn thành bài tập Toán", "minutes": 15,
-                     "when": "14:10 06/12/2026"},
-                    {"kind": "false_block", "id": "205", "domain": "study.example", "when": "14:42 06/12/2026"},
-                 ],
-                 "today": {"used_minutes": 85, "limit_minutes": 120, "percent": 71, "online": 1},
+                 **voice,
+                 "today": {"used_minutes": 85, "limit_minutes": 145, "percent": 59, "online": 1,
+                           "base_limit_minutes": 120, "remaining_minutes": 60,
+                           "added": {"extra_time": {"minutes": 15, "waiting": 0}, "reward": {"minutes": 10, "waiting": 0}}},
                  "devices": [
                     {"id": "demo-device-1", "label": "a1b2c3d4", "name": "Laptop của Minh Anh",
                      "custom_name": "Laptop của Minh Anh", "enrolled_on": "02/12/2026", "revoked": False,
-                     "recent": True, "quota_seconds": 5100, "policy_version": 7, "settings_current": True,
+                     "recent": True, "quota_seconds": 5100, "remaining_minutes": 60, "policy_version": 7, "settings_current": True,
                      "received": True},
                     {"id": "demo-device-2", "label": "e5f6a7b8", "name": "Máy tính 2", "custom_name": None,
                      "enrolled_on": "05/12/2026", "revoked": False, "recent": False, "quota_seconds": None,
@@ -106,15 +109,30 @@ def parent_dashboard_preview(request: Request) -> HTMLResponse:
                  "manual_lock": {"locked": True, "status": "applied", "status_text": "máy của trẻ đã áp dụng"},
                  "has_games": False,
                  "pending": {"extra_time": 0, "false_block": 0, "reward": 0, "total": 0},
-                 "today": {"used_minutes": 21, "limit_minutes": 90, "percent": 23, "online": 1},
+                 "opinions": [], "new_opinions": 0,
+                 "today": {"used_minutes": 21, "limit_minutes": 90, "percent": 23, "online": 1,
+                           "base_limit_minutes": 90, "remaining_minutes": 69,
+                           "added": {"extra_time": {"minutes": 0, "waiting": 15}, "reward": {"minutes": 0, "waiting": 0}}},
                  "devices": [
                     {"id": "demo-device-3", "label": "c9d0e1f2", "name": "Máy tính 1", "custom_name": None,
-                     "enrolled_on": "06/12/2026", "revoked": False, "recent": True, "quota_seconds": 1260,
+                     "enrolled_on": "06/12/2026", "revoked": False, "recent": True, "quota_seconds": 1260, "remaining_minutes": 69,
                      "policy_version": 3, "settings_current": False, "received": True},
                  ]},
             ],
-            "overview": {"children": 2, "devices": 3, "online": 2, "pending": 3, "locked": 1},
+            "overview": {"children": 2, "devices": 3, "online": 2, "pending": voice["pending"]["total"], "current": 1, "degraded": 0, "app_rules": 6},
+            "activity": {
+                "has_usage": True,
+                "daily": [
+                    {"label": day, "date": f"{index:02d}/12", "duration": format_duration(value * 60),
+                     "percent": round(100 * value / max(minutes))}
+                    for index, (day, value) in enumerate(zip(WEEKDAY_NAMES, minutes, strict=True), start=7)
+                ],
+                "blocked_apps": 3,
+                "blocked_domains": 5,
+            },
             "pending_deletions": [],
+            "note_choices": PARENT_NOTE_CHOICES,
+            "opinion_topics": OPINION_TOPICS,
             "csrf_token": "demo-only-token",
         },
     )
@@ -153,6 +171,34 @@ def install_preview(request: Request) -> HTMLResponse:
 def install_download_preview(request: Request) -> HTMLResponse:
     """The page opened on the child's computer; the demo has no file to download."""
     return templates.TemplateResponse(request=request, name="install_download.html", context={"available": True})
+
+
+@app.get("/menu-preview", response_class=HTMLResponse, include_in_schema=False)
+def menu_preview() -> HTMLResponse:
+    """Compare compact menu ideas over the demo pages; the real templates stay unchanged."""
+    page = Path(__file__).resolve().parent.parent / "design" / "menu-preview.html"
+    return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/child-card-preview", response_class=HTMLResponse, include_in_schema=False)
+def child_card_preview() -> HTMLResponse:
+    """Compare a calmer child card with the current one; the real template stays unchanged."""
+    page = Path(__file__).resolve().parent.parent / "design" / "child-card-preview.html"
+    return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/phone-preview", response_class=HTMLResponse, include_in_schema=False)
+def phone_preview() -> HTMLResponse:
+    """Show the demo pages in a phone-sized frame."""
+    page = Path(__file__).resolve().parent.parent / "design" / "phone-preview.html"
+    return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/tray-preview", response_class=HTMLResponse, include_in_schema=False)
+def tray_preview() -> HTMLResponse:
+    """Show a calmer one-window child tray; the real tray stays unchanged."""
+    page = Path(__file__).resolve().parent.parent / "design" / "tray-preview.html"
+    return HTMLResponse(page.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/schedule-preview", response_class=HTMLResponse, include_in_schema=False)
@@ -402,7 +448,7 @@ def blocks_requests_preview(request: Request) -> HTMLResponse:
 
 @app.get("/extra-time-preview", response_class=HTMLResponse, include_in_schema=False)
 def extra_time_preview(request: Request) -> HTMLResponse:
-    """Render the extra-time requests page with isolated example data."""
+    """Render the requests page with the family demo's example data."""
     return templates.TemplateResponse(
         request=request,
         name="parent_requests.html",
@@ -410,73 +456,24 @@ def extra_time_preview(request: Request) -> HTMLResponse:
             "child_id": "demo-child-1",
             "child_name": "Minh Anh (demo)",
             "csrf_token": "demo-only-token",
-            "reports": [
-                {
-                    "report_id": 205,
-                    "domain": "study.example",
-                    "status": "pending",
-                    "created_at": "2026-12-06T14:42:00+07:00",
-                    "device_id": "demo-device-01",
-                    "platform": "Windows 11 x64 (demo)",
-                    "agent_version": "0.1.0-lab",
-                },
-                {
-                    "report_id": 198,
-                    "domain": "library.example",
-                    "status": "approved",
-                    "created_at": "2026-12-05T16:20:00+07:00",
-                    "device_id": "demo-device-01",
-                    "platform": "Windows 11 x64 (demo)",
-                    "agent_version": "0.1.0-lab",
-                },
-                {
-                    "report_id": 173,
-                    "domain": "video.example",
-                    "status": "rejected",
-                    "created_at": "2026-12-03T19:05:00+07:00",
-                    "device_id": "demo-device-02",
-                    "platform": "Windows 10 x64 (demo)",
-                    "agent_version": "0.1.0-lab",
-                },
-            ],
-            "tasks": [
-                {"id": "demo-task-1", "title": "Hoàn thành bài tập Toán", "reward_minutes": 15, "status": "submitted",
-                 "submitted_at": "2026-12-06T14:10:00+07:00"},
-                {"id": "demo-task-2", "title": "Dọn phòng", "reward_minutes": 10, "status": "approved",
-                 "submitted_at": "2026-12-05T10:00:00+07:00"},
-            ],
-            "requests": [
-                {
-                    "event_id": 101,
-                    "subject": "extra_time",
-                    "minutes": 15,
-                    "requested_at": "2026-12-06T14:30:00+07:00",
-                    "device_id": "demo-device-01",
-                    "platform": "Windows 11 x64 (demo)",
-                    "agent_version": "0.1.0-lab",
-                    "decision": None,
-                },
-                {
-                    "event_id": 98,
-                    "subject": "extra_time",
-                    "minutes": 15,
-                    "requested_at": "2026-12-05T18:12:00+07:00",
-                    "device_id": "demo-device-01",
-                    "platform": "Windows 11 x64 (demo)",
-                    "agent_version": "0.1.0-lab",
-                    "decision": "approved",
-                },
-                {
-                    "event_id": 87,
-                    "subject": "extra_time",
-                    "minutes": 15,
-                    "requested_at": "2026-12-04T19:03:00+07:00",
-                    "device_id": "demo-device-01",
-                    "platform": "Windows 11 x64 (demo)",
-                    "agent_version": "0.1.0-lab",
-                    "decision": "rejected",
-                },
-            ],
+            "note_choices": PARENT_NOTE_CHOICES,
+            **family().request_page(),
+        },
+    )
+
+
+@app.get("/opinions-preview", response_class=HTMLResponse, include_in_schema=False)
+def opinions_preview(request: Request) -> HTMLResponse:
+    """Render the child's opinions with the family demo's example data."""
+    return templates.TemplateResponse(
+        request=request,
+        name="parent_opinions.html",
+        context={
+            "child_id": "demo-child-1",
+            "child_name": "Minh Anh (demo)",
+            "csrf_token": "demo-only-token",
+            "opinions": family().opinion_views(),
+            "opinion_topics": OPINION_TOPICS,
         },
     )
 
@@ -573,26 +570,7 @@ def child_history_preview(request: Request) -> HTMLResponse:
         name="child_policy_history.html",
         context={
             "has_entries": True,
-            "entries": [
-                {
-                    "change": "Khoá / mở khoá trò chơi",
-                    "created_at": "07/12/2026 19:05",
-                    "before": "Trò chơi mở theo hạn mức và lịch.",
-                    "after": "Trò chơi bị khoá. Ứng dụng học tập vẫn dùng được.",
-                },
-                {
-                    "change": "Đổi hạn mức hằng ngày",
-                    "created_at": "06/12/2026 14:42",
-                    "before": "Ngày thường 150 phút; cuối tuần 210 phút.",
-                    "after": "Ngày thường 180 phút; cuối tuần 240 phút.",
-                },
-                {
-                    "change": "Cập nhật lịch sử dụng",
-                    "created_at": "05/12/2026 18:20",
-                    "before": "Thứ Hai: 08:00–20:00",
-                    "after": "Thứ Hai: 08:00–21:00",
-                },
-            ],
+            "entries": DEMO_CHANGES,
         },
     )
 
@@ -609,6 +587,11 @@ def child_report_preview(request: Request) -> HTMLResponse:
             "today_label": "Chủ nhật",
             "today_date": "06/12/2026",
             "today_duration": "1 giờ 25 phút",
+            "saved_rules": {
+                "quota": "4 giờ", "remaining": "2 giờ 35 phút", "remaining_percent": 65,
+                "time_ranges": ["08:00 – 11:00", "13:00 – 16:00", "19:00 – 20:30"],
+                "allowed_apps": ["calc.exe", "mspaint.exe", "notepad.exe"],
+            },
             "has_today_usage": True,
             "window_start": "01/11/2026",
             "window_end": "06/12/2026",
@@ -740,6 +723,19 @@ def register_preview(request: Request) -> HTMLResponse:
     return HTMLResponse(render_static_page(page))
 
 
+@app.get("/parent/profile", response_class=HTMLResponse, include_in_schema=False)
+def profile_preview(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request=request, name="parent_profile.html", context={
+        "profile": ParentProfileNames(display_name="Lan Nguyễn", child_label="Mẹ Lan"),
+        "email": "phuhuynh@example.com", "csrf_token": "demo-only-token", "profile_demo": True,
+    })
+
+
+@app.put("/parent/profile", include_in_schema=False)
+def demo_profile_save(profile: ParentProfileNames) -> ParentProfileNames:
+    return profile
+
+
 # The templates link to the real backend paths. In the demo those paths
 # redirect to the matching preview page, so every menu item and button that
 # only navigates works. Actions that change data still need the real backend.
@@ -761,6 +757,7 @@ _DEMO_CHILD_PAGES = {
     "usage/domains": "/top-domains-preview",
     "reports/blocks": "/blocks-requests-preview",
     "requests": "/extra-time-preview",
+    "opinions": "/opinions-preview",
     "false-block-reports": "/false-block-preview",
     "audit": "/audit-preview",
     "child-report": "/child-report-preview",
@@ -814,7 +811,7 @@ def demo_auth_register() -> JSONResponse:
 @app.get("/parent/pending-summary", include_in_schema=False)
 def demo_pending_summary() -> JSONResponse:
     """Fixed counts for the opt-in notice; the demo never reports a new request."""
-    return JSONResponse({"extra_time": 1, "false_block": 1, "reward": 1, "total": 3}, headers={"Cache-Control": "no-store"})
+    return JSONResponse(family().dashboard_child()["pending"], headers={"Cache-Control": "no-store"})
 
 
 @app.get("/parent/child-names", include_in_schema=False)
@@ -838,15 +835,6 @@ def demo_child_page(child_id: str, page: str) -> RedirectResponse:
 def demo_child_view(child_id: str) -> RedirectResponse:
     """Hand-off button: open the child report preview instead of a child session."""
     return RedirectResponse("/child-report-preview", status_code=303)
-
-
-@app.post("/parent/children/{child_id}/requests/{request_type}/{request_id}/{decision}", include_in_schema=False)
-@app.post("/parent/children/{child_id}/reward-tasks/{request_id}/{decision}", include_in_schema=False)
-def demo_decide_request(child_id: str, request_id: str, decision: str, request_type: str = "reward") -> dict[str, str]:
-    """Answer a review button; the demo stores no decision."""
-    if decision not in {"approved", "rejected"}:
-        raise HTTPException(status_code=404)
-    return {"decision": decision, "message": "Bản demo: quyết định không được lưu."}
 
 
 @app.post("/parent/children/{child_id}/manual-lock/{action}", include_in_schema=False)

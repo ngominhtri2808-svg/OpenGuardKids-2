@@ -123,6 +123,7 @@ def verify_wait_before_sign_in(store: LocalStateStore) -> None:
     # Windows DNS follows the signed-in child with a visible tray, and is restored at stop.
     asked = [call.kwargs["filtering"] for call in dns_switch.return_value.update.call_args_list]
     assert asked == [False, True, True, False, False], asked
+    assert runtime.web_filter is None, "a signed-out child must not raise a warning"
     restore.assert_called_once_with()
     assert service.ReportServiceStatus.call_args.args == (windows_service.win32service.SERVICE_STOPPED,)
     print("Service waits inactive until the child signs in, then keeps the 90-second no-tray deadline: PASS")
@@ -149,6 +150,29 @@ def verify_wait_before_sign_in(store: LocalStateStore) -> None:
             assert windows_service.child_is_only_session() == expected
     with patch.object(windows_service, "_windows_accounts", side_effect=OSError):
         assert not windows_service.child_is_only_session()
+    for standalone, alone, expected in ((True, True, "on"), (True, False, "other_account"), (False, False, "on")):
+        service = object.__new__(windows_service.OpenGuardKidsService)
+        service.stop_event, service.ReportServiceStatus = object(), Mock()
+        runtime = Mock(state={"dns_upstream": "auto"})
+        runtime.thread.is_alive.return_value = True
+        waits = iter((windows_service.win32event.WAIT_TIMEOUT, 0))
+        with (
+            patch.object(windows_service, "LocalControlChannel") as channel,
+            patch.object(windows_service, "DeviceEnrollment"),
+            patch.object(windows_service, "AgentRuntime", return_value=runtime),
+            patch.object(windows_service, "restore_lab_dns"),
+            patch.object(windows_service, "DnsSwitch") as dns_switch,
+            patch.object(windows_service, "is_standalone_install", return_value=standalone),
+            patch.object(windows_service, "child_is_only_session", return_value=alone),
+            patch.object(windows_service, "servicemanager", Mock()),
+            patch.object(windows_service.win32event, "WaitForSingleObject", side_effect=lambda *_: next(waits)),
+        ):
+            channel.return_value.port = 0
+            channel.return_value.store.purge_expired_data.return_value = {}
+            dns_switch.return_value.state = "on"
+            service.SvcDoRun()
+        assert runtime.web_filter == expected, (standalone, alone, runtime.web_filter)
+    print("Service reports the filter as off while another account is signed in: PASS")
     print("Standalone IPv4 DNS requires a single identified child session: PASS")
 
 

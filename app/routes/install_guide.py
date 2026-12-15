@@ -20,7 +20,7 @@ from app.repositories import get_child_for_parent
 from app.routes.reward_tasks import _parent_transport
 from app.security.data_cipher import CiphertextIntegrityError, DataCipher, EncryptedValue
 from app.security.sessions import SESSION_COOKIE_NAME, get_active_session, issue_csrf_token
-from app.services.installer_download import InstallerUnavailable, build_installer_zip, installer_details
+from app.services.installer_download import InstallerUnavailable, build_installer_zip, installer_details, installer_name
 
 router = APIRouter(tags=["install guide"])
 _templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
@@ -61,6 +61,7 @@ def parent_install_page(child_id: str, request: Request, db: Session = Depends(g
             "csrf_token": csrf_token,
             "origin": str(request.base_url).rstrip("/"),
             "details": _details(),
+            "installer_name": installer_name(),
         },
         headers={"Cache-Control": "no-store"},
     )
@@ -72,7 +73,7 @@ def child_computer_page(request: Request) -> Response:
     return _templates.TemplateResponse(
         request=request,
         name="install_download.html",
-        context={"available": _details() is not None},
+        context={"available": _details() is not None, "installer_name": installer_name()},
         headers={"Cache-Control": "no-store"},
     )
 

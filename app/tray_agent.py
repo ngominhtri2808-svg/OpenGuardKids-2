@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 
 from app.local_channel import DEFAULT_PORT, token_path  # noqa: E402
 from app.block_explanations import format_block_explanation  # noqa: E402
+from app.dns_filter import REVIEW_RULE_SET_BY  # noqa: E402
 from app.schemas.events import is_second_level_domain  # noqa: E402
 from app.time_warnings import QuotaWarningTracker, warning_text  # noqa: E402
 from app.windows_activity import WindowsActivitySource  # noqa: E402
@@ -112,26 +113,33 @@ def set_login_startup(enabled: bool) -> None:
 BLOCK_WINDOW_REPEAT_SECONDS = 30 * 60
 # Explorer may be busy or restarting. Shorter than the service's 30-second limit without a tray.
 ICON_RETRY_SECONDS = 15
+ICON_TIP = "OpenGuard Kids — đang hiện diện"
+SAVED_PAGE_TEXT = "Nếu trang vẫn hiện ra, đó là bản cũ trình duyệt đã lưu trước khi bị chặn và sẽ tự hết hạn."
+WEB_FILTER_TEXT = {
+    "other_account": "Lọc web đang tắt vì còn tài khoản khác đăng nhập trên máy này.",
+    "unavailable": "Lọc web chưa chạy được trên máy này. Em nhờ bố mẹ kiểm tra nhé.",
+}
 
-# Same colours as the child's web pages (static/css/child.css).
+# Native equivalents of the child web tokens (static/css/tokens.css).
 _CHILD_THEME = {
-    "bg": "#eaf3fb",
-    "card": "#ffffff",
-    "ink": "#1b2c48",
-    "muted": "#4b5f7c",
-    "line": "#d3e3f1",
-    "primary": "#1f5fae",
-    "primary_strong": "#174a8a",
-    "primary_soft": "#dceafb",
-    "disabled": "#d3e0ee",
-    "sun": "#ffc83d",
+    "bg": "#061525",
+    "card": "#0d2238",
+    "ink": "#f1f5f9",
+    "muted": "#a9bdd2",
+    "line": "#254861",
+    "primary": "#00d4ff",
+    "primary_strong": "#67e8ff",
+    "primary_soft": "#0a3953",
+    "on_primary": "#031627",
+    "disabled": "#25445e",
+    "sun": "#ffcc77",
 }
 # Sizes ending in "p" are points, so Tk scales them with the display like it scales fonts.
 _SECONDARY_BUTTON = {
     "bg": _CHILD_THEME["card"], "fg": _CHILD_THEME["primary_strong"],
     "activebackground": _CHILD_THEME["primary_soft"], "activeforeground": _CHILD_THEME["primary_strong"],
-    "disabledforeground": "#5d6f89", "highlightthickness": 2,
-    "highlightbackground": "#b4c8de", "padx": "6p", "pady": "5p",
+    "disabledforeground": _CHILD_THEME["muted"], "highlightthickness": 2,
+    "highlightbackground": _CHILD_THEME["line"], "padx": "6p", "pady": "5p",
 }
 _LINK_BUTTON = {
     "bg": _CHILD_THEME["bg"], "fg": _CHILD_THEME["primary"], "activebackground": _CHILD_THEME["bg"],
@@ -173,24 +181,25 @@ def _apply_child_theme(root) -> None:
         ("*Foreground", c["ink"]),
         ("*Font", ("Segoe UI", 10)),
         ("*Button.Background", c["primary"]),
-        ("*Button.Foreground", "#ffffff"),
+        ("*Button.Foreground", c["on_primary"]),
         ("*Button.activeBackground", c["primary_strong"]),
-        ("*Button.activeForeground", "#ffffff"),
+        ("*Button.activeForeground", c["on_primary"]),
         ("*Button.disabledForeground", c["muted"]),
         ("*Button.relief", "flat"),
         ("*Button.borderWidth", 0),
         # The ring shows which button the keyboard is on.
         ("*Button.highlightThickness", 2),
         ("*Button.highlightBackground", c["bg"]),
-        ("*Button.highlightColor", c["ink"]),
+        ("*Button.highlightColor", c["primary"]),
         ("*Button.padX", "12p"),
         ("*Button.padY", "4p"),
         ("*Button.cursor", "hand2"),
         ("*Button.Font", ("Segoe UI", 10, "bold")),
-        ("*Entry.Background", "#ffffff"),
+        ("*Entry.Background", c["card"]),
+        ("*Entry.insertBackground", c["ink"]),
         ("*Entry.relief", "flat"),
         ("*Entry.highlightThickness", 2),
-        ("*Entry.highlightBackground", "#7d8fa8"),
+        ("*Entry.highlightBackground", c["muted"]),
         ("*Entry.highlightColor", c["primary"]),
     ):
         root.option_add(pattern, value)
@@ -215,8 +224,47 @@ def remaining_fraction(status: dict[str, object] | None) -> float | None:
     return min(1.0, max(0.0, remaining / limit))
 
 
-def child_report_text(report: dict[str, object]) -> str:
-    """Write the server's child report as plain text for the tray window."""
+def child_report_app_name(name: str) -> str:
+    """Display familiar app names while keeping unknown program names recognizable."""
+    friendly = {
+        "calc.exe": "Máy tính",
+        "calculatorapp.exe": "Máy tính",
+        "chrome.exe": "Google Chrome",
+        "msedge.exe": "Microsoft Edge",
+        "mspaint.exe": "Paint",
+        "notepad.exe": "Notepad",
+        "powerpnt.exe": "PowerPoint",
+        "winword.exe": "Microsoft Word",
+    }
+    return friendly.get(name.casefold(), name.removesuffix(".exe"))
+
+
+_ACTIVITY_ICONS = ("apps", "globe", "book", "chrome", "word", "edge", "youtube", "wiki")
+_ACTIVITY_ICON_FILE = Path(__file__).with_name("activity-icons.png")
+
+
+def child_activity_icon(value: str, *, website: bool = False) -> str:
+    key = value.strip().casefold()
+    if website:
+        if key in {"youtu.be", "youtube.com"} or key.endswith(".youtube.com"):
+            return "youtube"
+        if key == "wikipedia.org" or key.endswith(".wikipedia.org"):
+            return "wiki"
+        return "globe"
+    return {
+        "chrome.exe": "chrome", "google chrome": "chrome", "winword.exe": "word", "microsoft word": "word",
+        "msedge.exe": "edge", "microsoft edge": "edge", "notepad.exe": "book", "notepad": "book",
+    }.get(key, "apps")
+
+
+def child_request_title(item: dict[str, object]) -> str:
+    """Name the site or task; an extra-time request already says everything in its kind."""
+    subject = item.get("subject")
+    return f"{item['kind']}: {subject}" if subject and item["kind"] in {"Báo chặn nhầm", "Nhiệm vụ"} else str(item["kind"])
+
+
+def child_report_sections(report: dict[str, object], *, friendly_app_names: bool = False) -> tuple[str, ...]:
+    """Format the five read-only activity sections from the server report."""
     status = {"approved": "bố mẹ đồng ý", "rejected": "bố mẹ chưa đồng ý"}
 
     def section(title: str, rows: list[str], empty: str) -> str:
@@ -226,18 +274,27 @@ def child_report_text(report: dict[str, object]) -> str:
         f"{item['created_at']} — {item['change']}\n    Trước: {item['before']}\n    Sau: {item['after']}"
         for item in report["changes"]
     ]
+    return (
+        section(f"Ứng dụng em dùng nhiều · từ {report['since']}",
+                [f"{child_report_app_name(item['name']) if friendly_app_names else item['name']} — {item['duration']}"
+                 for item in report["apps"]], "Chưa ghi nhận ứng dụng nào."),
+        section(f"Trang web em mở nhiều · từ {report['since']}",
+                [f"{item['name']} — em đã mở {item['count']} lần" for item in report["domains"]],
+                "Chưa ghi nhận trang web nào."),
+        section(f"Máy đã tạm chặn {report['blocked_apps']} lần mở ứng dụng và {report['blocked_domains']} lần mở trang web",
+                [f"{item['subject']}\n    {item['occurred_at']}" for item in report["blocks"]],
+                "Chưa có ứng dụng hay trang web nào bị tạm chặn."),
+        section("Bố mẹ trả lời em",
+                [f"{child_request_title(item)}: {status.get(item['status'], 'đang chờ bố mẹ xem')}\n    {item['requested_at']}"
+                 for item in report["requests"]], "Em chưa gửi yêu cầu nào."),
+        section("Bố mẹ đã thay đổi gì", changes, "Chưa có thay đổi."),
+    )
+
+
+def child_report_text(report: dict[str, object]) -> str:
     return "\n\n".join((
         f"Hôm nay ({report['date']}) em đã dùng ứng dụng {report['today']}.",
-        section(f"Ứng dụng dùng nhiều nhất từ {report['since']}",
-                [f"{item['name']}: {item['duration']}" for item in report["apps"]], "Chưa có dữ liệu."),
-        section(f"Trang web mở nhiều nhất từ {report['since']}",
-                [f"{item['name']}: {item['count']} lượt" for item in report["domains"]], "Chưa có dữ liệu."),
-        section(f"Những lần bị chặn: {report['blocked_apps']} ứng dụng, {report['blocked_domains']} trang web",
-                [f"{item['occurred_at']} — {item['subject']}" for item in report["blocks"]], "Chưa có lần nào."),
-        section("Yêu cầu em đã gửi",
-                [f"{item['requested_at']} — {item['kind']}: {status.get(item['status'], 'đang chờ bố mẹ')}"
-                 for item in report["requests"]], "Chưa có yêu cầu."),
-        section("Bố mẹ đã thay đổi gì", changes, "Chưa có thay đổi."),
+        *child_report_sections(report),
         "Bố mẹ cũng thấy những số liệu này. Nếu có điều gì chưa đúng, em hãy nói với bố mẹ.",
     ))
 
@@ -267,6 +324,7 @@ class TrayApplication:
         request_child_id: str | None = None,
         request_extra_time: bool = False,
         report_false_blocks: bool = False,
+        modern_window: bool = False,
     ) -> None:
         if sys.platform != "win32":
             raise RuntimeError("The tray application is Windows-only")
@@ -291,14 +349,21 @@ class TrayApplication:
         self._report_false_blocks = report_false_blocks
         self._request_result_queue: queue.Queue[tuple[bool, str]] = queue.Queue()
         self._false_block_result_queue: queue.Queue[tuple[bool, str]] = queue.Queue()
-        self._reward_task_result_queue: queue.Queue[str] = queue.Queue()
+        self._reward_task_result_queue: queue.Queue[tuple[str, str | None]] = queue.Queue()
+        self._reward_task_choices: queue.Queue[list[tuple[str, str, int, str]]] = queue.Queue()
         self._reward_task_active = False
+        self._next_reward_list_poll = 0.0
+        self._reward_page = 0
+        self._reward_tasks: list[tuple[str, str, int, str]] = []
         # Submitted task awaiting the parent's decision: (task_id, title, minutes).
         self._reward_task_pending: tuple[str, str, int] | None = None
+        self._reward_note = ""
+        self.next_note = ""  # Optional words the child typed for the next action.
         self._reward_status_queue: queue.Queue[str | None] = queue.Queue()
         self._reward_status_active = False
         self._next_reward_status_poll = 0.0
         self._parent_response_queue: queue.Queue[list[dict[str, object]]] = queue.Queue()
+        self._recipient_queue: queue.Queue[str] = queue.Queue()
         self._parent_response_poll_active = False
         self._next_parent_response_poll = 0.0
         self._parent_response_ids_shown: set[str] = set()
@@ -336,51 +401,75 @@ class TrayApplication:
         if demo_save_grace:
             self.status_var.set("Hạn mức demo đã hết • còn 60 giây để lưu bài")
             self.timer_var.set("Thời gian lưu bài còn lại: 00:01:00")
-        # One grid column: hidden rows (grid_remove) take no space, so the window fits its content.
-        body = self._body = tk.Frame(self.root)
-        body.pack(padx="16p", pady=("12p", "10p"), fill="both")
-        body.columnconfigure(0, minsize="278p", weight=1)
-        tk.Label(body, text="OpenGuard Kids", font=("Segoe UI", 11, "bold")).grid(row=0, column=0)
-        self._build_timer_card(body, row=1)
-        tk.Label(body, textvariable=self.status_var, font=("Segoe UI", 9), fg=_CHILD_THEME["muted"],
-                 wraplength="270p", justify="center").grid(row=2, column=0, pady=(0, "6p"))
+        shell = tk.Frame(self.root)
+        shell.pack(padx="16p", pady=("12p", "10p"), fill="both")
+        tk.Label(shell, text="OpenGuard Kids", font=("Segoe UI", 12, "bold"),
+                 fg=_CHILD_THEME["primary_strong"]).pack(anchor="w", pady=(0, "8p"))
+        navigation = tk.Frame(shell)
+        navigation.pack(fill=tk.X, pady=(0, "8p"))
+        navigation.columnconfigure((0, 1, 2), weight=1, uniform="child-tabs")
+        self._pages = {key: tk.Frame(shell) for key in ("home", "requests", "notices")}
+        self._page_buttons = {}
+        for column, (key, label) in enumerate(zip(self._pages, ("Trang chính", "Yêu cầu", "Thông báo"), strict=True)):
+            button = tk.Button(navigation, text=label, command=lambda key=key: self._show_child_page(key),
+                               **_SECONDARY_BUTTON)
+            button.grid(row=0, column=column, sticky="ew", padx=2)
+            self._page_buttons[key] = button
+        for page in self._pages.values():
+            page.columnconfigure(0, minsize="278p", weight=1)
+        body = self._body = self._pages["home"]
+        requests = self._pages["requests"]
+        notices = self._pages["notices"]
+        self._child_page_heading(requests, "Nhờ bố mẹ giúp", "Em muốn xin thêm giờ hay báo một vấn đề?")
+        self._recipient = "Bố mẹ"
+        self._recipient_text = tk.StringVar(value=f"Gửi cho {self._recipient}")
+        tk.Label(requests, textvariable=self._recipient_text, wraplength="246p", justify="left",
+                 fg=_CHILD_THEME["primary_strong"]).grid(row=1, column=0, sticky="w")
+        self._child_page_heading(notices, "Thông báo của em", "Xem tin mới và câu trả lời của bố mẹ.")
+        self._build_child_header(body)
+        self._build_timer_card(body, row=2)
         self.parent_response_status_var = tk.StringVar(value="")
-        if self._request_access_token or self._managed_requests:
-            self._status_line(body, self.parent_response_status_var, row=3, bold=True)
+        tk.Label(notices, textvariable=self.status_var, justify="left", wraplength="246p",
+                 bg=_CHILD_THEME["card"], padx="12p", pady="10p").grid(row=1, column=0, sticky="ew", pady="8p")
+        self._status_line(notices, self.parent_response_status_var, row=2, bold=True)
+        tk.Button(body, text="Xem thông báo", command=lambda: self._show_child_page("notices"),
+                  **_SECONDARY_BUTTON).grid(row=8, column=0, sticky="ew", pady=(4, 0))
 
         self.request_status_var = tk.StringVar(value="")
         self.request_button = None
         if (request_extra_time and self._request_access_token) or self._managed_requests:
             self.request_button = tk.Button(
-                body,
+                requests,
                 text="Xin thêm 15 phút",
                 font=("Segoe UI", 12, "bold"),
                 pady="7p",
                 command=self._send_extra_time_request,
                 state=tk.DISABLED if self._managed_requests else tk.NORMAL,
             )
-            self.request_button.grid(row=4, column=0, sticky="ew", pady=("2p", "3p"))
-            self._status_line(body, self.request_status_var, row=5)
+            self.request_button.grid(row=2, column=0, sticky="ew", pady=("8p", "3p"))
+            self._status_line(requests, self.request_status_var, row=3)
+            tk.Button(body, text="Nhờ bố mẹ giúp", command=lambda: self._show_child_page("requests"),
+                      font=("Segoe UI", 12, "bold"), pady="7p").grid(row=11, column=0, sticky="ew", pady=("8p", 0))
         self.reward_task_status_var = tk.StringVar(value="")
-        self.reward_task_button = None
         self._report_window = None
         self._block_window = None
         self._block_window_kind: str | None = None
         self._block_domain_shown: dict[str, float] = {}
         self._report_active = False
-        self._report_queue: queue.Queue[str] = queue.Queue()
+        self._report_queue: queue.Queue[tuple[tuple[str, str, tuple[str, ...]], tuple[list[str], ...]]] = queue.Queue()
         self.report_button = None
         if self._managed_requests:
-            pair = tk.Frame(body)
-            pair.grid(row=6, column=0, sticky="ew", pady=(4, 2))
-            pair.columnconfigure((0, 1), weight=1, uniform="pair")
-            self.reward_task_button = tk.Button(
-                pair, text="Em làm xong nhiệm vụ", command=self._submit_reward_task, **_SECONDARY_BUTTON)
-            self.reward_task_button.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+            tasks = tk.LabelFrame(body, text="Nhiệm vụ của em", padx="8p", pady="4p")
+            tasks.grid(row=5, column=0, sticky="ew", pady=(4, 0))
+            tk.Button(tasks, text="Tải lại nhiệm vụ", command=self._open_reward_tasks,
+                      **_LINK_BUTTON).pack(anchor="e")
+            self.reward_task_rows = tk.Frame(tasks)
+            self.reward_task_rows.pack(fill=tk.X)
+            tk.Label(self.reward_task_rows, text="Đang chờ kết nối để xem nhiệm vụ…").pack(anchor="w")
             self.report_button = tk.Button(
-                pair, text="Hôm nay em dùng gì?", command=self._open_child_report, state=tk.DISABLED,
+                body, text="Xem em đã dùng gì hôm nay", command=self._open_child_report, state=tk.DISABLED,
                 **_SECONDARY_BUTTON)
-            self.report_button.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+            self.report_button.grid(row=6, column=0, sticky="ew", pady=(4, 0))
             self._status_line(body, self.reward_task_status_var, row=7)
 
         # Reporting a wrong block stays folded until a website is blocked or the child opens it.
@@ -391,16 +480,16 @@ class TrayApplication:
         self._false_block_panel = None
         if (self._report_false_blocks and self._request_access_token) or self._managed_requests:
             self._false_block_link = tk.Button(
-                body, text="Trang web bị chặn nhầm?", command=self._open_false_block_panel, **_LINK_BUTTON)
+                requests, text="Nhờ bố mẹ xem lại một trang web", command=self._open_false_block_panel, **_LINK_BUTTON)
             self._false_block_link.grid(row=8, column=0, pady=(2, 0))
             panel = self._false_block_panel = tk.Frame(
-                body, bg="#ffffff", highlightthickness=1, highlightbackground=_CHILD_THEME["line"], padx="10p", pady="8p")
+                requests, bg=_CHILD_THEME["card"], highlightthickness=1, highlightbackground=_CHILD_THEME["line"], padx="10p", pady="8p")
             panel.grid(row=9, column=0, sticky="ew", pady=(6, 2))
             panel.columnconfigure(0, weight=1)
             tk.Label(panel, text="Báo trang web bị chặn nhầm", font=("Segoe UI", 10, "bold"),
-                     bg="#ffffff").grid(row=0, column=0, sticky="w")
+                     bg=_CHILD_THEME["card"]).grid(row=0, column=0, sticky="w")
             if self._managed_requests:
-                tk.Label(panel, text="Địa chỉ trang, ví dụ example.org", font=("Segoe UI", 9), bg="#ffffff",
+                tk.Label(panel, text="Địa chỉ trang, ví dụ example.org", font=("Segoe UI", 9), bg=_CHILD_THEME["card"],
                          fg=_CHILD_THEME["muted"]).grid(row=1, column=0, sticky="w")
                 tk.Entry(panel, textvariable=self.false_block_domain_var).grid(
                     row=2, column=0, sticky="ew", pady="3p", ipady="3p")
@@ -408,16 +497,17 @@ class TrayApplication:
                 panel, text="Gửi cho bố mẹ", command=self._send_false_block_report, state=tk.DISABLED,
                 **{**_SECONDARY_BUTTON, "bg": _CHILD_THEME["primary_soft"]})
             self.false_block_button.grid(row=3, column=0, sticky="ew", pady=(2, 0))
-            self._status_line(panel, self.false_block_status_var, row=4, bg="#ffffff")
+            self._status_line(panel, self.false_block_status_var, row=4, bg=_CHILD_THEME["card"])
             panel.grid_remove()
         tk.Label(
             body,
-            text="Khi biểu tượng OpenGuard hiện ở góc màn hình, máy đang tính giờ và ghi tên ứng dụng, trang web đã mở (không ghi nội dung).",
+            text="OpenGuard tính giờ, ghi tên ứng dụng và tên miền. Nội dung em xem hay gõ vẫn riêng tư.",
             wraplength="266p",
             justify="center",
             font=("Segoe UI", 9),
             fg=_CHILD_THEME["muted"],
         ).grid(row=10, column=0, pady=(10, 0))
+        self._show_child_page("home")
         self._closed = False
         self._exit_dialog = None
         self._exit_message_var = None
@@ -432,10 +522,18 @@ class TrayApplication:
         self._quota_warning_queue: list[int] = []
         self._next_quota_warning_at = 0.0
         self._save_grace_visible = False
+        self._windows_lock_attempted = False
+        self._windows_lock_confirmed = False
+        self._next_windows_lock_attempt = 0.0
         self._next_poll = 0.0
         self._next_icon_check = 0.0
         self._icon_missing_since: float | None = None
+        self._web = None
         self._setup_tray_icon()
+        if modern_window and self._managed_requests:
+            from app.tray_web import web_window
+
+            self._web = web_window(self, shell)  # None keeps the Tk pages built above.
         self._show_startup_notice()
         self.root.after(100, self._tick)
 
@@ -456,24 +554,74 @@ class TrayApplication:
         variable.trace_add("write", refresh)
         refresh()
 
+    def _build_child_header(self, parent) -> None:
+        tk = self.tk
+        theme = _CHILD_THEME
+        hero = tk.Frame(parent, bg=theme["card"], highlightthickness=1, highlightbackground=theme["line"],
+                        padx="10p", pady="8p")
+        hero.grid(row=1, column=0, sticky="ew")
+        hero.columnconfigure(0, weight=1)
+        tk.Label(hero, text="Xin chào, bạn nhỏ!", bg=theme["card"],
+                 font=("Segoe UI", 15, "bold")).grid(row=0, column=0, sticky="w")
+        tk.Label(hero, textvariable=self.status_var, font=("Segoe UI", 9), fg=theme["muted"], bg=theme["card"],
+                 wraplength="180p", justify="left").grid(row=1, column=0, sticky="w", pady=("2p", 0))
+        shield = tk.Canvas(hero, width="58p", height="54p", bg=theme["card"], highlightthickness=0)
+        shield.grid(row=0, column=1, rowspan=2, padx=(6, 0))
+        unit = shield.winfo_fpixels("1p")
+
+        def points(*values):
+            return tuple(value * unit for value in values)
+
+        shield.create_oval(*points(3, 2, 55, 53), fill=theme["primary_soft"], outline="")
+        shield.create_polygon(*points(29, 5, 47, 13, 46, 31, 39, 42, 29, 49, 19, 42, 12, 31, 11, 13),
+                              fill="#123d70", outline=theme["primary"], width=2 * unit)
+        shield.create_line(*points(22, 27, 27, 32, 36, 22), fill=theme["primary_strong"], width=3 * unit)
+
+    def _child_page_heading(self, page, title: str, description: str) -> None:
+        heading = self.tk.Frame(page)
+        heading.grid(row=0, column=0, sticky="ew", pady=(0, "4p"))
+        self.tk.Label(heading, text=title, font=("Segoe UI", 15, "bold")).pack(anchor="w")
+        self.tk.Label(heading, text=description, fg=_CHILD_THEME["muted"]).pack(anchor="w")
+
+    def _show_child_page(self, selected: str) -> None:
+        for key, page in self._pages.items():
+            if key == selected:
+                page.pack(fill=self.tk.BOTH, expand=True)
+            else:
+                page.pack_forget()
+            self._page_buttons[key].configure(
+                bg=_CHILD_THEME["primary_soft"] if key == selected else _CHILD_THEME["card"],
+            )
+
     def _build_timer_card(self, parent, *, row: int) -> None:
         tk = self.tk
         card = tk.Frame(parent, bg=_CHILD_THEME["card"], highlightthickness=1, highlightbackground=_CHILD_THEME["line"],
                         padx="12p", pady="12p")
         card.grid(row=row, column=0, sticky="ew", pady=("8p", "8p"))
-        card.columnconfigure(0, weight=1)
+        card.columnconfigure(1, weight=1)
+        tk.Label(card, text="Giờ dùng máy hôm nay", bg=_CHILD_THEME["card"],
+                 fg=_CHILD_THEME["primary_strong"], font=("Segoe UI", 11, "bold")).grid(
+                     row=0, column=0, columnspan=2, sticky="w", pady=(0, "6p"))
         self._timer_caption_var = tk.StringVar()
         self._timer_value_var = tk.StringVar()
-        caption = tk.Label(card, textvariable=self._timer_caption_var, bg=_CHILD_THEME["card"], wraplength="246p",
-                           justify="center")
-        caption.grid(row=0, column=0)
-        value = tk.Label(card, textvariable=self._timer_value_var, font=("Segoe UI", 32, "bold"),
+        caption = tk.Label(card, textvariable=self._timer_caption_var, bg=_CHILD_THEME["card"], wraplength="146p",
+                           justify="left")
+        caption.grid(row=1, column=1, sticky="sw", padx=("10p", 0))
+        value = tk.Label(card, textvariable=self._timer_value_var, font=("Segoe UI", 22, "bold"),
                          bg=_CHILD_THEME["card"], fg=_CHILD_THEME["primary"])
-        value.grid(row=1, column=0)
-        self._progress = tk.Canvas(card, height="8p", width="246p", bg=_CHILD_THEME["primary_soft"], highlightthickness=0)
-        self._progress_fill = self._progress.create_rectangle(0, 0, 0, 0, width=0, fill=_CHILD_THEME["primary"])
-        self._progress.grid(row=2, column=0, sticky="ew", pady=("6p", "2p"))
-        self._progress.grid_remove()
+        value.grid(row=2, column=1, sticky="nw", padx=("10p", 0))
+        self._quota_detail = tk.StringVar()
+        tk.Label(card, textvariable=self._quota_detail, bg=_CHILD_THEME["card"], fg=_CHILD_THEME["muted"],
+                 font=("Segoe UI", 9), justify="left").grid(row=3, column=1, sticky="w", padx=("10p", 0))
+        self._progress = tk.Canvas(card, height="86p", width="86p", bg=_CHILD_THEME["card"], highlightthickness=0)
+        low, high = (self._progress.winfo_fpixels(points) for points in ("6p", "80p"))
+        bounds = (low, low, high, high)
+        stroke = self._progress.winfo_fpixels("6p")
+        self._progress.create_oval(*bounds, width=stroke, outline=_CHILD_THEME["line"])
+        self._progress_fill = self._progress.create_arc(*bounds, width=stroke, start=90, style=tk.ARC)
+        self._progress_label = self._progress.create_text((low + high) / 2, (low + high) / 2,
+                                                          fill=_CHILD_THEME["muted"], font=("Segoe UI", 12, "bold"))
+        self._progress.grid(row=1, column=0, rowspan=3, sticky="w")
 
         def refresh(*_args: object) -> None:
             label, number = split_timer_text(self.timer_var.get())
@@ -490,19 +638,34 @@ class TrayApplication:
 
     def _update_progress(self) -> None:
         fraction = remaining_fraction(self._service_status)
-        if fraction is None:
-            self._progress.grid_remove()
-            return
-        self._progress.grid()
-        width = max(self._progress.winfo_width(), 1)
-        self._progress.coords(self._progress_fill, 0, 0, round(width * fraction), self._progress.winfo_height())
+        status = self._service_status or {}
+        limit, remaining = status.get("limit_seconds"), status.get("remaining_seconds")
+        if type(limit) is int and type(remaining) is int:
+            detail = f"Em đã dùng {max(0, limit - remaining) // 60} phút\nHôm nay em có {limit // 60} phút"
+        else:
+            detail = ""
+        if detail != self._quota_detail.get():
+            self._quota_detail.set(detail)
+        self._progress.itemconfigure(self._progress_label, text="—" if fraction is None else f"{fraction:.0%}")
         self._progress.itemconfigure(
-            self._progress_fill, fill=_CHILD_THEME["sun"] if fraction <= 0.1 else _CHILD_THEME["primary"])
+            self._progress_fill, state="hidden" if not fraction else "normal",
+            extent=-min(359.99, 360 * (fraction or 0)),
+            outline=_CHILD_THEME["sun"] if fraction is not None and fraction <= 0.1 else _CHILD_THEME["primary"],
+        )
 
-    def _open_false_block_panel(self) -> None:
+    def _open_false_block_panel(self, *, select_page: bool = True) -> None:
         if self._false_block_panel is not None:
+            if select_page:
+                self._show_child_page("requests")
+                if self._web is not None:
+                    self._web.open_block_report(self.false_block_domain_var.get())
             self._false_block_link.grid_remove()
             self._false_block_panel.grid()
+
+    def _take_note(self) -> dict[str, str]:
+        """Use the words the child typed for the action being sent, once."""
+        note, self.next_note = " ".join(self.next_note.split())[:200], ""
+        return {"note": note} if note else {}
 
     def _send_extra_time_request(self) -> None:
         if self._managed_requests:
@@ -510,10 +673,11 @@ class TrayApplication:
                 return
             self._request_active = True
             self.request_button.configure(state=self.tk.DISABLED)
+            payload = {"action": "extra_time", **self._take_note()}
 
             def queue_request() -> None:
                 try:
-                    result = self._request("/v1/requests", {"action": "extra_time"})
+                    result = self._request("/v1/requests", payload)
                     if result.get("queued") is not True:
                         raise ValueError("Service did not queue the request")
                     self._request_result_queue.put((True, "Đã ghi yêu cầu 15 phút. Máy sẽ gửi cho bố mẹ khi có mạng."))
@@ -560,7 +724,7 @@ class TrayApplication:
                     result = json.loads(response.read().decode("utf-8"))
                 if result.get("accepted", 0) + result.get("duplicates", 0) != 1:
                     raise ValueError("API không xác nhận đã lưu yêu cầu")
-                self._request_result_queue.put((True, "Đã gửi yêu cầu 15 phút tới phụ huynh; chưa được phê duyệt."))
+                self._request_result_queue.put((True, f"Đã gửi yêu cầu thêm 15 phút. Đang chờ {self._recipient} xem."))
             except urllib.error.HTTPError as exc:
                 self._request_result_queue.put((False, f"API từ chối yêu cầu (HTTP {exc.code}); có thể thử lại."))
             except (urllib.error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
@@ -598,7 +762,7 @@ class TrayApplication:
             gui.NIF_MESSAGE | gui.NIF_ICON | gui.NIF_TIP,
             self._callback_message,
             self._icon,
-            "OpenGuard Kids — đang hiện diện",
+            ICON_TIP,
         )
         deadline = time.monotonic() + ICON_RETRY_SECONDS
         while not self._shell_icon(gui.NIM_ADD, self._nid):
@@ -606,6 +770,12 @@ class TrayApplication:
                 raise RuntimeError("Windows không tạo được biểu tượng khay; agent sẽ thoát an toàn")
             time.sleep(1)  # The taskbar may not be ready right after sign-in.
         self._icon_added = True
+
+    def _show_web_filter_tip(self, web_filter: object) -> None:
+        """The icon is refreshed every few seconds, so only its text is replaced here."""
+        tip = "OpenGuard Kids — lọc web đang tắt" if web_filter in WEB_FILTER_TEXT else ICON_TIP
+        if self._nid[5] != tip:
+            self._nid = (*self._nid[:5], tip)
 
     def _shell_icon(self, operation: int, data: tuple) -> bool:
         """Return whether the taskbar accepted the icon change."""
@@ -704,6 +874,7 @@ class TrayApplication:
 
     def _update_save_grace_notice(self, status: dict) -> None:
         if not status.get("quota_warnings_enabled"):
+            self._save_grace_visible = False
             return
         grace = status.get("grace_seconds")
         active = type(grace) is int and grace > 0 and not status.get("schedule_lock_due")
@@ -741,7 +912,7 @@ class TrayApplication:
             self.status_var.set("Không hiển thị được giải thích chặn trong Windows.")
         self._show_block_window("time" if time_warning else "application", application_name, explanation)
 
-    def _show_block_window(self, kind: str, subject: str, explanation: str) -> None:
+    def _show_block_window(self, kind: str, subject: str, explanation: str, *, review_required: bool = False) -> None:
         """Keep the reason on screen until the child closes it; Windows may hide notifications."""
         tk = self.tk
         is_open = self._block_window is not None and self._block_window.winfo_exists()
@@ -788,6 +959,7 @@ class TrayApplication:
         }[kind])
         self._block_text_var.set(explanation)
         if kind == "website" and self.false_block_button is not None:
+            self._block_report_button.configure(text="Nhờ bố mẹ duyệt" if review_required else "Báo chặn nhầm")
             self._block_report_button.pack(side=tk.RIGHT, padx=(0, 8))
         else:
             self._block_report_button.pack_forget()
@@ -807,15 +979,17 @@ class TrayApplication:
     def _show_blocked_domain_notice(self, domain: str, reason: str, rule_set_by: str) -> None:
         # DNS filtering passes the matched canonical rule, not the full URL or query.
         self._current_blocked_domain = domain
+        review_required = rule_set_by == REVIEW_RULE_SET_BY
         if self._managed_requests:
             self.false_block_domain_var.set(domain)
         if self.false_block_button is not None:
             self.false_block_button.configure(state=self.tk.NORMAL)
-            self._open_false_block_panel()
-            self.false_block_status_var.set(f"Trang vừa bị chặn: {domain}")
+            self._open_false_block_panel(select_page=False)
+            self.false_block_status_var.set(f"Trang chờ bố mẹ duyệt: {domain}" if review_required else f"Trang vừa bị chặn: {domain}")
         explanation = format_block_explanation("website", domain, reason, rule_set_by)
         notice_text = (
-            format_block_explanation("website", domain, reason, rule_set_by, limit=165)[:165] + " Bấm thông báo hoặc biểu tượng khay để báo chặn nhầm."
+            format_block_explanation("website", domain, reason, rule_set_by, limit=165)[:165]
+            + (" Bấm để nhờ bố mẹ duyệt." if review_required else " Bấm thông báo hoặc biểu tượng khay để báo chặn nhầm.")
             if self.false_block_button is not None
             else explanation[:240]
         )
@@ -835,7 +1009,7 @@ class TrayApplication:
         shown = self.win32gui.Shell_NotifyIcon(self.win32gui.NIM_MODIFY, nid)
         if shown is not None and not shown:
             self.status_var.set("Không hiển thị được giải thích chặn trong Windows.")
-        self._show_block_window("website", domain, explanation)
+        self._show_block_window("website", domain, f"{explanation}\n\n{SAVED_PAGE_TEXT}", review_required=review_required)
 
     def _send_false_block_report(self) -> None:
         domain = self.false_block_domain_var.get().strip().lower() if self._managed_requests else self._current_blocked_domain
@@ -850,11 +1024,12 @@ class TrayApplication:
         self._false_block_active = True
         self.false_block_button.configure(state=self.tk.DISABLED)
         self.false_block_status_var.set("Đang gửi cho bố mẹ…")
+        note = self._take_note()
 
         def submit() -> None:
             try:
                 if self._managed_requests:
-                    result = self._request("/v1/requests", {"action": "false_block", "domain": domain})
+                    result = self._request("/v1/requests", {"action": "false_block", "domain": domain, **note})
                 else:
                     request = urllib.request.Request(
                         f"{self._request_api_url}/reports/false-block",
@@ -878,35 +1053,89 @@ class TrayApplication:
 
         threading.Thread(target=submit, name="OpenGuardFalseBlockReport", daemon=True).start()
 
-    def _submit_reward_task(self) -> None:
-        """Report the oldest assigned parent task; the parent still approves the reward."""
+    def _open_reward_tasks(self) -> None:
+        """Show what the parent assigned before offering to report completion."""
         if not self._managed_requests or self._reward_task_active:
             return
         self._reward_task_active = True
-        self.reward_task_button.configure(state=self.tk.DISABLED)
-        self.reward_task_status_var.set("Đang kiểm tra nhiệm vụ…")
+        self._next_reward_list_poll = time.monotonic() + 30
+        self.reward_task_status_var.set("Đang tải nhiệm vụ…")
 
-        def submit() -> None:
+        def load() -> None:
             try:
                 result = self._request("/v1/requests", {"action": "reward_tasks"})
                 tasks = result.get("tasks") if isinstance(result, dict) else None
                 if not isinstance(tasks, list):
                     raise ValueError("Service did not return tasks")
-                assigned = [task for task in tasks if isinstance(task, dict) and task.get("status") == "assigned"]
-                if not assigned:
-                    self._reward_task_result_queue.put("Hiện không có nhiệm vụ nào đang chờ em.")
-                    return
-                task = assigned[-1]
-                reply = self._request("/v1/requests", {"action": "submit_reward_task", "task_id": str(task.get("id"))})
+                assigned = [
+                    (str(task["id"]), str(task["title"]), int(task["reward_minutes"]), str(task["status"]))
+                    for task in tasks if isinstance(task, dict) and task.get("status") in {"assigned", "submitted"}
+                ]
+                self._reward_task_choices.put(assigned)
+            except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+                self._reward_task_result_queue.put(("Chưa tải được nhiệm vụ. Em thử lại sau nhé.", None))
+
+        threading.Thread(target=load, name="OpenGuardRewardTaskList", daemon=True).start()
+
+    def _show_reward_tasks(self) -> None:
+        tk = self.tk
+        panel = self.reward_task_rows
+        for widget in panel.winfo_children():
+            widget.destroy()
+        if not self._reward_tasks:
+            tk.Label(panel, text="Hiện em chưa có nhiệm vụ.").pack(anchor="w")
+            return
+
+        page_size = 2
+        last_page = (len(self._reward_tasks) - 1) // page_size
+        self._reward_page = min(self._reward_page, last_page)
+        start = self._reward_page * page_size
+        for task_id, title, minutes, status in self._reward_tasks[start:start + page_size]:
+            row = tk.Frame(panel, pady=4)
+            row.pack(fill=tk.X)
+            tk.Label(row, text=title, font=("Segoe UI", 11, "bold"),
+                     wraplength="230p", justify="left").pack(anchor="w")
+            if status == "submitted":
+                tk.Label(row, text=f"Thưởng {minutes} phút · đang chờ bố mẹ duyệt",
+                         wraplength="230p", justify="left").pack(anchor="w")
+            else:
+                tk.Label(row, text=f"Thưởng {minutes} phút khi bố mẹ duyệt").pack(anchor="w")
+                tk.Button(row, text="Báo đã làm xong", **_SECONDARY_BUTTON,
+                          command=lambda task=(task_id, title, minutes): self._submit_reward_task(task)).pack(anchor="w")
+
+        if last_page:
+            navigation = tk.Frame(panel)
+            navigation.pack(fill=tk.X)
+            tk.Button(navigation, text="Trước", command=lambda: self._change_reward_page(-1),
+                      state=tk.NORMAL if self._reward_page else tk.DISABLED).pack(side=tk.LEFT)
+            tk.Label(navigation, text=f"{self._reward_page + 1} / {last_page + 1}").pack(side=tk.LEFT, padx=6)
+            tk.Button(navigation, text="Sau", command=lambda: self._change_reward_page(1),
+                      state=tk.NORMAL if self._reward_page < last_page else tk.DISABLED).pack(side=tk.LEFT)
+
+    def _change_reward_page(self, offset: int) -> None:
+        self._reward_page += offset
+        self._show_reward_tasks()
+
+    def _submit_reward_task(self, task: tuple[str, str, int]) -> None:
+        if self._reward_task_active:
+            return
+        self._reward_task_active = True
+        task_id, title, minutes = task
+        self.reward_task_status_var.set("Đang gửi cho bố mẹ…")
+        note = self._take_note()
+
+        def submit() -> None:
+            try:
+                reply = self._request("/v1/requests", {"action": "submit_reward_task", "task_id": task_id, **note})
                 if not isinstance(reply, dict) or reply.get("status") != "submitted":
                     raise ValueError("Service did not confirm the submission")
-                self._reward_task_pending = (str(task.get("id")), str(task.get("title")), int(task.get("reward_minutes")))
+                self._reward_task_pending = task
                 self._next_reward_status_poll = 0.0
-                self._reward_task_result_queue.put(
-                    f"Đã báo xong “{task.get('title')}”. Chờ bố mẹ duyệt {task.get('reward_minutes')} phút thưởng."
-                )
+                self._reward_task_result_queue.put((
+                    f"Đã báo xong “{title}”. Chờ bố mẹ duyệt {minutes} phút thưởng.", task_id,
+                ))
             except (OSError, ValueError, TypeError, json.JSONDecodeError):
-                self._reward_task_result_queue.put("Chưa gửi được. Em thử lại khi có mạng nhé.")
+                self._reward_task_result_queue.put(("Chưa gửi được. Em thử lại khi có mạng nhé.", None))
 
         threading.Thread(target=submit, name="OpenGuardRewardTaskSubmit", daemon=True).start()
 
@@ -919,43 +1148,103 @@ class TrayApplication:
 
         def load() -> None:
             try:
-                text = child_report_text(self._request("/v1/requests", {"action": "child_report"}))
+                report = self._request("/v1/requests", {"action": "child_report"})
+                view = str(report["today"]), str(report["date"]), child_report_sections(report, friendly_app_names=True)
+                icons = (
+                    [child_activity_icon(item["name"]) for item in report["apps"]],
+                    [child_activity_icon(item["name"], website=True) for item in report["domains"]],
+                    [child_activity_icon(item["subject"], website=not item["kind"].startswith("Ứng dụng"))
+                     for item in report["blocks"]],
+                )
             except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
-                text = "Chưa xem được báo cáo. Máy cần có mạng và kết nối được với máy chủ. Em thử lại sau nhé."
-            self._report_queue.put(text)
+                view = "Chưa tải được", "Kiểm tra mạng rồi thử lại nhé.", ()
+                icons = ()
+            self._report_queue.put((view, icons))
 
         threading.Thread(target=load, name="OpenGuardChildReport", daemon=True).start()
 
-    def _show_child_report(self, text: str) -> None:
+    def _show_child_report(
+        self, report: tuple[str, str, tuple[str, ...]], row_icons: tuple[list[str], ...] = (),
+    ) -> None:
         tk = self.tk
-        if self._report_window is None or not self._report_window.winfo_exists():
-            window = tk.Toplevel(self.root)
-            window.title("OpenGuard Kids — báo cáo của em")
-            # Leave room for the title bar and taskbar, so the last lines stay visible on small screens.
-            width, gap = round(window.winfo_fpixels("380p")), round(window.winfo_fpixels("24p"))
-            height = min(round(window.winfo_fpixels("430p")), window.winfo_screenheight() - 5 * gap)
-            window.geometry(f"{width}x{height}+{max(0, (window.winfo_screenwidth() - width) // 2)}+{gap}")
-            scrollbar = tk.Scrollbar(window)
-            scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-            self._report_box = tk.Text(
-                window, wrap=tk.WORD, font=("Segoe UI", 10), padx="14p", pady="12p", relief="flat",
-                bg=_CHILD_THEME["card"], spacing1="1p", spacing3="1p",
-                yscrollcommand=scrollbar.set,
-            )
-            self._report_box.pack(fill=tk.BOTH, expand=True)
-            scrollbar.configure(command=self._report_box.yview)
-            self._report_box.tag_configure("heading", font=("Segoe UI", 11, "bold"))
-            window.bind("<Escape>", lambda _event: window.destroy())
-            self._report_window = window
-        self._report_box.configure(state=tk.NORMAL)
-        self._report_box.delete("1.0", tk.END)
-        lines = text.split("\n")
-        for index, line in enumerate(lines):
-            heading = not line.startswith(" ") and index + 1 < len(lines) and lines[index + 1].startswith("  • ")
-            self._report_box.insert(tk.END, line + ("\n" if index + 1 < len(lines) else ""), "heading" if heading else ())
-        self._report_box.configure(state=tk.DISABLED)
-        self._report_window.deiconify()
-        self._report_window.lift()
+        theme = _CHILD_THEME
+        duration, day, sections = report
+        if self._report_window is not None and self._report_window.winfo_exists():
+            self._report_window.destroy()
+        window = self._report_window = tk.Toplevel(self.root)
+        window.title("OpenGuard Kids — Hoạt động của em")
+        gap = round(window.winfo_fpixels("12p"))
+        width = min(round(window.winfo_fpixels("390p")), window.winfo_screenwidth() - 2 * gap)
+        height = min(round(window.winfo_fpixels("450p")), window.winfo_screenheight() - 5 * gap)
+        window.geometry(f"{width}x{height}+{max(0, (window.winfo_screenwidth() - width) // 2)}+{gap}")
+        window.bind("<Escape>", lambda _event: window.destroy())
+        shell = tk.Frame(window)
+        shell.pack(fill=tk.BOTH, expand=True, padx="12p", pady="10p")
+        tk.Label(shell, text="Hoạt động của em", fg=theme["primary_strong"],
+                 font=("Segoe UI", 18, "bold")).pack(anchor="w", pady=(0, "7p"))
+        hero = tk.Frame(shell, bg=theme["card"], highlightthickness=1, highlightbackground=theme["line"],
+                        padx="12p", pady="8p")
+        hero.pack(fill=tk.X)
+        tk.Label(hero, text="Hôm nay em đã dùng ứng dụng", bg=theme["card"],
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Label(hero, text=duration, bg=theme["card"], fg=theme["primary"],
+                 font=("Segoe UI", 23, "bold")).pack(anchor="w")
+        tk.Label(hero, text=day, bg=theme["card"], fg=theme["muted"]).pack(anchor="w")
+        if not sections:
+            return
+
+        navigation = tk.Frame(shell)
+        navigation.pack(fill=tk.X, pady="8p")
+        navigation.columnconfigure((0, 1), weight=1, uniform="report")
+        panel = tk.Frame(shell, bg=theme["card"], highlightthickness=1, highlightbackground=theme["line"])
+        panel.pack(fill=tk.BOTH, expand=True)
+        scrollbar = tk.Scrollbar(panel)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        box = tk.Text(panel, wrap=tk.WORD, font=("Segoe UI", 12), padx="12p", pady="8p", relief="flat",
+                      bg=theme["card"], spacing1="3p", spacing3="3p", yscrollcommand=scrollbar.set)
+        box.pack(fill=tk.BOTH, expand=True)
+        scrollbar.configure(command=box.yview)
+        box.tag_configure("heading", font=("Segoe UI", 13, "bold"), foreground=theme["primary_strong"],
+                          spacing3="7p")
+        images = {}
+        if row_icons:
+            try:
+                atlas = tk.PhotoImage(master=window, file=str(_ACTIVITY_ICON_FILE))
+                for index, name in enumerate(_ACTIVITY_ICONS):
+                    tile = tk.PhotoImage(master=window, width=24, height=24)
+                    start = index * 24
+                    window.tk.call(str(tile), "copy", str(atlas), "-from", start, 0, start + 24, 24)
+                    images[name] = tile
+            except tk.TclError:
+                images.clear()
+
+        buttons = []
+
+        def select_section(index: int) -> None:
+            heading, _, items = sections[index].partition("\n")
+            for position, button in enumerate(buttons):
+                button.configure(relief="sunken" if position == index else "flat",
+                                 bg=theme["primary_soft"] if position == index else theme["card"])
+            box.configure(state=tk.NORMAL)
+            box.delete("1.0", tk.END)
+            box.insert(tk.END, heading + "\n", "heading")
+            icons = iter(row_icons[index] if index < len(row_icons) else ())
+            for line in items.splitlines(keepends=True):
+                mark = images.get(next(icons, "")) if line.startswith("  • ") else None
+                if mark is not None:
+                    box.image_create(tk.END, image=mark, padx=5)
+                    line = line[4:]
+                box.insert(tk.END, line)
+            box.configure(state=tk.DISABLED)
+            box.yview_moveto(0)
+
+        for index, label in enumerate(("Em dùng gì?", "Em mở trang nào?", "Máy đã chặn gì?", "Bố mẹ trả lời", "Luật dùng máy thay đổi")):
+            button = tk.Button(navigation, text=label, command=lambda index=index: select_section(index),
+                               **{**_SECONDARY_BUTTON, "font": ("Segoe UI", 11, "bold")})
+            button.grid(row=index // 2, column=index % 2, sticky="ew", padx=3, pady=2,
+                        columnspan=2 if index == 4 else 1)
+            buttons.append(button)
+        select_section(0)
 
     def _poll_reward_task_status(self, task_id: str) -> None:
         """Ask the local service for the last synchronized decision on the submitted task."""
@@ -964,6 +1253,8 @@ class TrayApplication:
             try:
                 reply = self._request("/v1/requests", {"action": "reward_task_status", "task_id": task_id})
                 status = reply.get("status") if isinstance(reply, dict) else None
+                note = reply.get("note") if isinstance(reply, dict) else None
+                self._reward_note = note[:200] if isinstance(note, str) else ""
                 self._reward_status_queue.put(status if isinstance(status, str) else None)
             except (OSError, ValueError, json.JSONDecodeError):
                 self._reward_status_queue.put(None)
@@ -980,6 +1271,10 @@ class TrayApplication:
             self.reward_task_status_var.set(f"Phụ huynh chưa đồng ý nhiệm vụ “{title}”. Không cộng thêm thời gian.")
         else:
             return
+        if self._reward_note:
+            self.reward_task_status_var.set(f"{self.reward_task_status_var.get()} {self._recipient} viết: “{self._reward_note}”")
+        if self._web is not None:
+            self._web.parent_replied(answers_time=False)
         self._reward_task_pending = None
 
     def _poll_parent_responses(self) -> None:
@@ -1002,6 +1297,9 @@ class TrayApplication:
                     with _open_tray_api(request, timeout=4) as response:
                         result = json.loads(response.read().decode("utf-8"))
                 responses = result.get("responses", []) if isinstance(result, dict) else []
+                recipient = result.get("recipient") if isinstance(result, dict) else None
+                if isinstance(recipient, str) and recipient.strip():
+                    self._recipient_queue.put(recipient[:30])
                 self._parent_response_queue.put(
                     [item for item in responses if isinstance(item, dict)]
                     if isinstance(responses, list)
@@ -1064,6 +1362,9 @@ class TrayApplication:
             self._acknowledge_parent_response(decision_id)
             return
         self.parent_response_status_var.set(message)
+        if self._web is not None:
+            opinion = item.get("request_type") == "opinion"
+            self._web.parent_replied(answers_time=not opinion, opinion=opinion)
         nid = (
             self._hwnd,
             0,
@@ -1114,6 +1415,7 @@ class TrayApplication:
         return gui.DefWindowProc(hwnd, message, wparam, lparam)
 
     def show_window(self) -> None:
+        self._next_reward_list_poll = 0.0
         self.root.deiconify()
         self.root.lift()
 
@@ -1201,6 +1503,9 @@ class TrayApplication:
         dialog.bind("<Escape>", lambda _event: dismiss())
         entry.focus_force()
 
+    def _web_visible(self) -> bool:
+        return self._web is not None and self._web.visible
+
     def hide_window(self) -> None:
         self.root.withdraw()
 
@@ -1208,6 +1513,8 @@ class TrayApplication:
         if self._closed:
             return
         self._closed = True
+        if self._web is not None:
+            self._web.close()
         if self._icon_added:
             self._shell_icon(self.win32gui.NIM_DELETE, (self._hwnd, 0))
             self._icon_added = False
@@ -1237,17 +1544,21 @@ class TrayApplication:
     def _format_remaining(self) -> str:
         if self._service_status and "device_status" in self._service_status:
             if self._service_status.get("parent_lock"):
-                return "Bố mẹ đã khoá trò chơi. Ứng dụng học tập vẫn dùng được."
+                return "Trò chơi đang tạm khóa. Em vẫn có thể dùng ứng dụng học tập."
+            paused = self._service_status.get("pause_remaining_seconds")
+            if isinstance(paused, int) and paused > 0:
+                minutes, seconds = divmod(paused, 60)
+                return f"Tạm dừng hạn mức và lịch: {minutes:02d}:{seconds:02d}"
             if self._service_status.get("schedule_lock_due"):
-                return "Đã ngoài khung giờ được phép."
+                return "Chưa đến giờ dùng máy theo lịch của em."
             grace = self._service_status.get("grace_seconds")
             if isinstance(grace, int) and grace > 0:
                 return f"Thời gian lưu bài còn lại: {grace} giây"
             remaining = self._service_status.get("remaining_seconds")
             if self._service_status.get("quota_lock_due"):
-                return "Đã hết hạn mức và thời gian lưu bài."
+                return "Hôm nay em đã dùng hết giờ."
             if not isinstance(remaining, int):
-                return "Hôm nay chưa có hạn mức thời gian."
+                return "Hôm nay bố mẹ chưa đặt giới hạn giờ dùng máy."
             hours, rest = divmod(remaining, 3600)
             minutes, seconds = divmod(rest, 60)
             return f"Thời gian còn lại: {hours:02d}:{minutes:02d}:{seconds:02d}"
@@ -1257,6 +1568,21 @@ class TrayApplication:
         hours, rest = divmod(seconds, 3600)
         minutes, seconds = divmod(rest, 60)
         return f"Thời gian còn lại: {hours:02d}:{minutes:02d}:{seconds:02d}"
+
+    def _apply_windows_quota_lock(self, status: dict, locked: bool, now: float) -> None:
+        expected_sid = status.get("windows_quota_lock_sid")
+        if not self._managed_requests or not isinstance(expected_sid, str) or status.get("quota_lock_due") is not True:
+            self._windows_lock_attempted = False
+            self._windows_lock_confirmed = False
+            self._next_windows_lock_attempt = 0.0
+            return
+        if locked:
+            if self._windows_lock_attempted:
+                self._windows_lock_confirmed = True
+            return
+        if not self._windows_lock_confirmed and now >= self._next_windows_lock_attempt:
+            self._next_windows_lock_attempt = now + 2
+            self._windows_lock_attempted = self._activity.request_console_lock(expected_sid) or self._windows_lock_attempted
 
     def _sync_button_colours(self) -> None:
         # Tk buttons have no disabled background; show a paler blue instead.
@@ -1335,6 +1661,7 @@ class TrayApplication:
                     else:
                         status = self._request("/v1/status")
                 self._service_status = status
+                self._apply_windows_quota_lock(status, locked=bool(activity["workstation_locked"]), now=now)
                 remaining = status.get("remaining_seconds")
                 if isinstance(remaining, int) and not isinstance(remaining, bool) and remaining >= 0:
                     self._remaining_deadline = now + remaining
@@ -1367,12 +1694,15 @@ class TrayApplication:
                 elif policy_status == "cached_valid":
                     if status.get("server_connectivity") == "offline":
                         self.status_var.set("Đang mất mạng. Máy dùng cài đặt đã nhận gần nhất.")
+                    elif status.get("web_filter") in WEB_FILTER_TEXT:
+                        self.status_var.set(WEB_FILTER_TEXT[status["web_filter"]])
                     else:
                         self.status_var.set("OpenGuard đang chạy bình thường.")
                 elif status.get("demo_mode"):
                     self.status_var.set("OpenGuard đang chạy • demo")
                 else:
                     self.status_var.set("OpenGuard đang chạy.")
+                self._show_web_filter_tip(status.get("web_filter"))
                 self._update_save_grace_notice(status)
                 notice = status.get("blocked_domain_notice")
                 if isinstance(notice, dict) and all(
@@ -1400,12 +1730,12 @@ class TrayApplication:
         if self._managed_requests and not self._report_active:
             self.report_button.configure(state=self.tk.NORMAL if managed_ready else self.tk.DISABLED)
         try:
-            report_text = self._report_queue.get_nowait()
+            report_text, row_icons = self._report_queue.get_nowait()
         except queue.Empty:
             pass
         else:
             self._report_active = False
-            self._show_child_report(report_text)
+            self._show_child_report(report_text, row_icons)
         if self._managed_requests and not self._false_block_active:
             self.false_block_button.configure(state=self.tk.NORMAL if managed_ready else self.tk.DISABLED)
         if (self._request_access_token or managed_ready) and now >= self._next_parent_response_poll:
@@ -1452,8 +1782,17 @@ class TrayApplication:
             self.request_status_var.set(request_message)
             if request_ok:
                 self._request_pending = None
+                if self._web is not None:
+                    self._web.request_sent()
             if self.request_button is not None:
                 self.request_button.configure(state=self.tk.NORMAL)
+        try:
+            recipient = self._recipient_queue.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self._recipient = recipient
+            self._recipient_text.set(f"Gửi cho {recipient}")
         if (
             managed_ready and self._reward_task_pending is not None
             and not self._reward_status_active and now >= self._next_reward_status_poll
@@ -1468,15 +1807,31 @@ class TrayApplication:
         else:
             self._reward_status_active = False
             self._apply_reward_task_status(reward_status)
+        if managed_ready and (self.reward_task_rows.winfo_viewable() or self._web_visible()) and now >= self._next_reward_list_poll:
+            self._open_reward_tasks()
         try:
-            reward_message = self._reward_task_result_queue.get_nowait()
+            reward_choices = self._reward_task_choices.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            self._reward_task_active = False
+            self.reward_task_status_var.set("")
+            self._reward_tasks = reward_choices
+            self._show_reward_tasks()
+        try:
+            reward_message, submitted_id = self._reward_task_result_queue.get_nowait()
         except queue.Empty:
             pass
         else:
             self._reward_task_active = False
             self.reward_task_status_var.set(reward_message)
-            if self.reward_task_button is not None:
-                self.reward_task_button.configure(state=self.tk.NORMAL)
+            if submitted_id is not None:
+                self._reward_tasks = [
+                    (task_id, title, minutes, "submitted" if task_id == submitted_id else status)
+                    for task_id, title, minutes, status in self._reward_tasks
+                ]
+                self._show_reward_tasks()
+                self._next_reward_list_poll = 0.0
         try:
             report_ok, report_message = self._false_block_result_queue.get_nowait()
         except queue.Empty:
@@ -1515,6 +1870,8 @@ class TrayApplication:
         if timer_text != self.timer_var.get():
             self.timer_var.set(timer_text)
         self._update_progress()
+        if self._web is not None:
+            self._web.tick()
         self.root.after(100, self._tick)
 
     def run(self) -> None:
@@ -1622,7 +1979,7 @@ def main() -> None:
         # Another visible tray already serves this Windows session; one icon is enough.
         return
     try:
-        TrayApplication().run()
+        TrayApplication(modern_window=True).run()
     finally:
         if instance is not None:
             instance.close()

@@ -7,7 +7,6 @@ window.OGK = (() => {
   const KEY = "ogk-theme";
   const root = document.documentElement;
   const saved = (() => { try { return localStorage.getItem(KEY); } catch (_) { return null; } })();
-  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 
   const icon = name => {
     const ns = "http://www.w3.org/2000/svg";
@@ -38,7 +37,7 @@ window.OGK = (() => {
       setIcon(button, dark ? "sun" : "moon");
     });
   };
-  applyTheme(saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light"));
+  applyTheme(saved === "light" ? "light" : "dark");
 
   // ---------- Requests ----------
   const knownErrors = {

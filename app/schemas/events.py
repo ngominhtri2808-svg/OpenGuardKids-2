@@ -67,6 +67,14 @@ def is_second_level_domain(subject: str) -> bool:
     return suffix in _MULTI_LABEL_PUBLIC_SUFFIXES and len(labels) == 3
 
 
+def registrable_domain(hostname: str) -> str | None:
+    labels = hostname.split(".")
+    return next((
+        ".".join(labels[index:]) for index in range(len(labels) - 1)
+        if is_second_level_domain(".".join(labels[index:]))
+    ), None)
+
+
 def is_application_name(subject: str) -> bool:
     return bool(_APP_NAME.fullmatch(subject.strip())) and subject == subject.strip()
 

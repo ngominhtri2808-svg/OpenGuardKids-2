@@ -19,6 +19,9 @@ from app.models import Device
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=30)
 TOKEN_VERSION = 1
+# Set by a database restore. No token hashes to it. The stored hash is then older than the one the
+# computer holds, so its next correctly signed, unexpired refresh token is accepted once.
+RESTORED_REFRESH_MARKER = b"\x00" * 32
 
 
 class DeviceTokenError(ValueError):
@@ -208,7 +211,7 @@ def refresh_device_tokens(
     device = session.scalar(
         select(Device).where(
             Device.id == device_id,
-            Device.refresh_token_hash == _hash_token(refresh_token),
+            Device.refresh_token_hash.in_((_hash_token(refresh_token), RESTORED_REFRESH_MARKER)),
         )
     )
     if device is None or device.revoked_at is not None:

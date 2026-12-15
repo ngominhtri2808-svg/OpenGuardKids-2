@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.agent_runtime import AgentRuntime, DeviceEnrollment
 from app.database_dependencies import _session_factory
+from app.dns_filter import decide_domain
 from app.local_channel import LocalControlChannel
 from app.local_store import LocalStateStore
 from app.main import app
@@ -272,10 +273,23 @@ def run_managed_cases(root, parent, child_path, survivor_id, enrollment):
             except HTTPError as error:
                 with error:
                     assert error.code == 304, error.code
-        activity()
+        parent.request(child_path + "/protection", method="PUT", data={
+            "category_filter": None, "school_portal_domains": ["school.example"],
+            "rescue_service_domains": ["tongdai111.vn"], "review_unknown_domains": True,
+        }, expected=200)
+        wait_for(lambda: activity()["policy_revision"] == version + 1, 8, "Unknown domain review policy sync")
+        version += 1
+        domains, safety, _ = runtime._dns_policies()
+        assert decide_domain("news.one.example", domains, safety_policy=safety)["reason"] == "pending_parent_approval"
+        assert decide_domain("www.school.example", domains, safety_policy=safety)["reason"] == "safety_exception"
         false_block_ids = [
             tray("false_block", domain=domain)["report_id"] for domain in ("one.example", "two.example")
         ]
+        profile = {"display_name": "Phụ huynh thử", "child_label": "Mẹ Lan"}
+        assert parent.request("/parent/profile", method="PUT", data=profile) == profile
+        pending = tray("responses")
+        assert pending["recipient"] == "Mẹ Lan" and not pending["responses"]
+        assert "display_name" not in pending and "email" not in pending
         start = time.monotonic()
         decisions = [
             parent.request(f"{child_path}/requests/{kind}/{request_id}/{outcome}", method="POST")["decision_id"]
@@ -295,6 +309,7 @@ def run_managed_cases(root, parent, child_path, survivor_id, enrollment):
         assert activity()["remaining_seconds"] > 900
         responses = tray("responses")["responses"]
         assert {item["decision_id"] for item in responses} == set(decisions)
+        assert all(item["message"].startswith("Mẹ Lan ") for item in responses)
         for decision_id in decisions:
             tray("ack", decision_id=decision_id)
         assert tray("responses")["responses"] == []
@@ -305,6 +320,9 @@ def run_managed_cases(root, parent, child_path, survivor_id, enrollment):
         version += 1
         approved = store.latest_remote_policy()["payload"]["domain_filter_policy"]
         assert approved["allowed_domains"] == ["one.example"] and "two.example" not in approved["allowed_domains"]
+        domains, safety, _ = runtime._dns_policies()
+        assert decide_domain("news.one.example", domains, safety_policy=safety)["action"] == "allow"
+        assert decide_domain("news.two.example", domains, safety_policy=safety)["reason"] == "pending_parent_approval"
         false_blocks = parent.request(child_path + "/false-block-reports")
         assert "one.example" in false_blocks and "two.example" in false_blocks
         assert activity()["policy_revision"] == version

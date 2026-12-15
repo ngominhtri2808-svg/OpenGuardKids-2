@@ -2,19 +2,19 @@
 
 Bản lab có backend FastAPI, dashboard phụ huynh và Windows Service dùng chung dữ liệu với tray. Xem [PROGRESS.md](PROGRESS.md) để biết kết quả kiểm thử và các bước nghiệm thu đang mở.
 
-Bản **x64 Alpha** có bộ cài độc lập và runtime đi kèm trong `dist/release-x64`. Bản này dùng backend HTTPS riêng. Xem [cách cài](INSTALLATION_GUIDE.md), [cách build và ký](BUILD_GUIDE.md) và [ma trận nghiệm thu](WINDOWS_TEST_MATRIX.md). Lượt ghép đôi đang chạy trong VM tiếp tục dùng quy trình cập nhật lab cũ.
+Bản **x64 Alpha** có bộ cài độc lập và runtime đi kèm trong `dist/release-x64`. Bản này dùng backend HTTPS riêng. Xem [cách cài](docs/trien-khai/INSTALLATION_GUIDE.md), [cách build và ký](docs/trien-khai/BUILD_GUIDE.md) và [ma trận nghiệm thu](docs/phat-hanh/WINDOWS_TEST_MATRIX.md). Lượt ghép đôi đang chạy trong VM tiếp tục dùng quy trình cập nhật lab cũ.
 
 > **Trạng thái ngày 12/12/2026:** 83/84 TASK Done; chỉ còn TASK-084 (một người khác chạy cài sạch theo [hướng dẫn bàn giao](evidence/TASK-084-handoff.md)). Windows Service + Tray thực thi quota, lịch, khóa ứng dụng theo policy, lọc DNS/SafeSearch và thưởng giờ trên VM Windows 11, kể cả khi mất kết nối máy chủ. Bộ cài sạch: `dist/OpenGuardKids-Agent-Lab-Setup.exe` (SHA-256 ghi trong `evidence/TASK-084-independent-run.md`). Hồi quy mã cuối: 80 PASS, 0 FAIL, 2 NOT RUN (`031_service_store`, `032_http_csrf`) trong 82 bài. Các mục theo TASK bên dưới là nhật ký phát triển; câu “còn In Progress/chưa nối” trong đó phản ánh thời điểm viết — trạng thái hiện hành nằm ở [Checklist](Checklist_OpenGuard_Kids.md) và [PROGRESS.md](PROGRESS.md).
 
 Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài liệu nguồn yêu cầu thêm Windows 10 x64, nhưng chủ dự án đã loại hệ điều hành đó khỏi cổng hoàn thành bản cá nhân ngày 08/12/2026. Dự án chưa có bằng chứng tương thích Windows 10.
 
-> **Giao diện (13/12/2026):** màu, cỡ chữ, khoảng cách và chế độ tối nằm ở `static/css/tokens.css`; thành phần chung và bố cục phụ huynh ở `static/css/parent.css`; trang trẻ em ở `static/css/child.css`. Template không có khối `<style>` riêng. Macro biểu tượng và trạng thái trống ở `templates/_ui.html`, biểu tượng ở `static/icons.svg`. Xem thử bằng bản demo `app.dashboard_demo` (`/parent-preview`, `/login-preview`, `/register-preview`, `/quota-preview`…). Khi sửa CSS/JS, tăng tham số `?v=` trong link để trình duyệt tải bản mới. Báo cáo đầy đủ: `UI_UX_REDESIGN_REPORT.md`.
+> **Giao diện (13/12/2026):** màu, cỡ chữ, khoảng cách và chế độ tối nằm ở `static/css/tokens.css`; thành phần chung và bố cục phụ huynh ở `static/css/parent.css`; trang trẻ em ở `static/css/child.css`. Template không có khối `<style>` riêng. Macro biểu tượng và trạng thái trống ở `templates/_ui.html`, biểu tượng ở `static/icons.svg`. Xem thử bằng bản demo `app.dashboard_demo` (`/parent-preview`, `/login-preview`, `/register-preview`, `/quota-preview`…). Khi sửa CSS/JS, tăng tham số `?v=` trong link để trình duyệt tải bản mới. Báo cáo đầy đủ: `docs/phat-hanh/UI_UX_REDESIGN_REPORT.md`.
 >
-> **Môi trường và chữ "lab":** đặt biến `OGK_ENVIRONMENT=production` cho backend để ẩn nhãn "Môi trường lab" và các ghi chú lab ở trang đăng ký. Không đặt, hoặc đặt giá trị khác, thì giữ chữ lab (mặc định an toàn vì sản phẩm mới nghiệm thu trong lab). Trang Jinja dùng `{% if ogk_is_lab() %}`; trang trả nguyên tệp dùng `<!--ogk:lab-->…<!--ogk:else-->…<!--/ogk:lab-->` (xem `app/deployment.py`).
+> **Môi trường và chữ "lab":** đặt biến `OGK_ENVIRONMENT=production` cho backend để ẩn nhãn "Môi trường lab" và các ghi chú lab ở trang đăng ký. Không đặt, hoặc đặt giá trị khác, thì giữ chữ lab (mặc định an toàn vì sản phẩm mới nghiệm thu trong lab). Từ 15/12/2026, biến này còn tắt trang tài liệu API và bắt buộc HTTPS; chạy máy chủ thật bằng `scripts/run_production.py` theo [INTERNET.md](docs/trien-khai/INTERNET.md). Trang Jinja dùng `{% if ogk_is_lab() %}`; trang trả nguyên tệp dùng `<!--ogk:lab-->…<!--ogk:else-->…<!--/ogk:lab-->` (xem `app/deployment.py`).
 >
 > **Thông báo yêu cầu mới (tuỳ chọn):** nút "Báo khi có yêu cầu mới" trong menu trái. Chỉ bật khi phụ huynh bấm và trình duyệt cho phép; khi trang phụ huynh đang mở, `static/js/notify.js` hỏi `/parent/pending-summary` mỗi phút. API chỉ trả số đếm, không có tên con hay trang web, và không gia hạn phiên đăng nhập.
 >
-> **Điều hướng phụ huynh:** mọi trang phụ huynh kế thừa `templates/_parent_base.html` (đặt `nav_active`; trang của một trẻ cần `child_id`, `child_name`), gồm menu trái `_parent_sidebar.html` và thanh dưới trên điện thoại `_parent_tabbar.html`. `parent_login.html`, `parent_register.html` và `parent_totp.html` được trả nguyên tệp, không qua Jinja: khi sửa menu chung phải chép lại vào `parent_totp.html`, `scripts/verify_parent_navigation.py` sẽ báo nếu lệch. `static/js/ui.js` lo chế độ tối (`ogk-theme`), gọi API kèm CSRF, hộp xác nhận và thông báo nổi; `shell.js` lo menu, thu gọn (`ogk-nav`), đổi trẻ và đăng xuất.
+> **Điều hướng phụ huynh:** mọi trang phụ huynh kế thừa `templates/_parent_base.html` (đặt `nav_active`; trang của một trẻ cần `child_id`, `child_name`), gồm menu trái `_parent_sidebar.html` và thanh dưới trên điện thoại `_parent_tabbar.html`. `parent_login.html`, `parent_register.html` và `parent_totp.html` được trả nguyên tệp, không qua Jinja: khi sửa menu chung phải chép lại vào `parent_totp.html`, `scripts/verify_parent_navigation.py` sẽ báo nếu lệch. `static/js/ui.js` lo chế độ tối (`ogk-theme`), gọi API kèm CSRF, hộp xác nhận và thông báo nổi; `shell.js` lo menu trượt trên màn hình hẹp, đổi trẻ và đăng xuất. Từ 1025px, menu trái là cột biểu tượng, tự mở khi rê chuột hoặc dùng phím Tab (chỉ bằng CSS trong `parent.css`).
 
 ## Sơ đồ thư mục
 
@@ -26,7 +26,12 @@ Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài li
 | `decisions/`, `evidence/` | Quyết định thiết kế và biên bản kiểm thử, tên file theo số TASK |
 | `app/`, `templates/`, `static/`, `catalogs/` | Mã nguồn, giao diện và danh mục |
 | `scripts/` | Script chạy, đóng gói, cài đặt và kiểm thử; xem `scripts/README.md` |
-| `dist/` | Bộ cài đã đóng gói |
+| `docs/user-guide/` | Hướng dẫn cho người dùng |
+| `docs/trien-khai/` | Cách build, cài và chạy máy chủ |
+| `docs/phat-hanh/` | Ghi chú phát hành, ma trận kiểm thử, báo cáo bảo mật, giao diện và tương thích |
+| `design/` | Trang xem thử giao diện, do bản demo phục vụ |
+| `dist/` | Bộ cài đã đóng gói; log hồi quy cũ ở `dist/regression-logs/` |
+| `_cho-xoa/` | File thừa chờ chủ dự án duyệt xóa |
 | `data/`, `.local-certs/`, `.venv/` | Dữ liệu, khoá và môi trường Python của máy này; không chia sẻ |
 
 ## Yêu cầu
@@ -73,7 +78,26 @@ Mở `http://127.0.0.1:8000/health` để xem trạng thái API, hoặc `http://
 
 Route đăng nhập dùng Argon2id, khóa tài khoản sau 5 lần sai trong 15 phút, phiên server-side 12 giờ, cookie HttpOnly/SameSite=Lax, token CSRF và giới hạn IP của `/auth`. Đã có đăng ký phụ huynh tại `/auth/register`; email được mã hóa, mật khẩu băm Argon2id, đăng ký có CSRF và giới hạn 5 lần/phút theo IP. Đăng ký không tự đăng nhập; sau khi tạo tài khoản, vào `/auth/login`. Tên/email không được in ra log bởi luồng đăng ký.
 
-Đây là bản lab: email chưa được xác minh và chưa có khôi phục mật khẩu qua email. Nếu quên mật khẩu, quản trị viên lab đặt lại bằng công cụ cục bộ. Chỉ sử dụng qua HTTPS; HTTP chỉ được chấp nhận trên loopback. HTTP từ thiết bị khác bị từ chối. Trước khi đăng ký tài khoản đầu tiên, mở PowerShell thường tại thư mục dự án và nạp khóa dữ liệu (lệnh giữ khóa bền ở biến môi trường User, không in khóa):
+### Quản trị nền tảng
+
+Người vận hành cấu hình `OGK_PLATFORM_ADMIN_IDS` bằng các ID tài khoản phân cách bằng dấu phẩy. Lấy ID của tài khoản được chọn từ phản hồi `/auth/session` khi tài khoản đó đã đăng nhập. Bật xác thực hai bước cho tài khoản, khởi động lại Backend sau khi đổi cấu hình, rồi truy cập `/admin`. Trang quản trị hiển thị số liệu tổng hợp về tài khoản và thiết bị. Tài khoản phụ huynh vẫn dùng Dashboard riêng theo quyền sở hữu. Gỡ ID khỏi cấu hình và khởi động lại Backend để thu hồi quyền quản trị.
+
+### Gửi thư xác minh và đặt lại mật khẩu
+
+Thiết lập các biến môi trường dưới tài khoản chạy Backend rồi khởi động lại tiến trình.
+
+| Biến | Giá trị |
+| --- | --- |
+| `OGK_MAIL_ORIGIN` | Địa chỉ HTTPS chính thức của Dashboard, gồm cổng nếu cần, ví dụ `https://guard.example.org`. |
+| `OGK_SMTP_HOST`, `OGK_SMTP_PORT` | Máy chủ SMTP dùng TLS ngay khi kết nối, cổng mặc định 465. |
+| `OGK_SMTP_FROM` | Địa chỉ gửi mà nhà cung cấp SMTP cho phép. |
+| `OGK_SMTP_USERNAME`, `OGK_SMTP_PASSWORD` | Tên đăng nhập và mật khẩu SMTP nếu máy chủ yêu cầu xác thực. Giữ mật khẩu trong cấu hình riêng của Backend. |
+
+Đăng ký mới khi đã cấu hình thư cần xác minh trước khi đăng nhập. Tài khoản trước đây vẫn đăng nhập được và cần mật khẩu hiện tại để xác minh lần đầu. Chỉ email đã xác minh nhận liên kết đặt lại mật khẩu. Liên kết dùng một lần, hết hạn sau 30 phút. Đặt lại thu hồi phiên cũ và giữ TOTP. Nếu thiếu cấu hình thư, chế độ lab giữ đăng ký trực tiếp, còn chế độ production từ chối đăng ký mới.
+
+### Chuẩn bị khóa dữ liệu
+
+HTTP chỉ được chấp nhận trên loopback. Trước khi đăng ký tài khoản đầu tiên, mở PowerShell thường tại thư mục dự án và nạp khóa dữ liệu. Lệnh giữ khóa bền ở biến môi trường User và không in khóa.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "G:\open\scripts\initialize_parent_lab_secret.ps1"
@@ -1081,7 +1105,9 @@ Phụ huynh có trang **Nhiệm vụ và thưởng giờ** từ dashboard để 
 
 ## TASK-082 — TOTP cho phụ huynh
 
-Sau khi đăng nhập, mở **Tài khoản → Cài đặt xác thực 2 bước** (`/auth/totp`). Nhập mật khẩu để tạo khóa Base32, thêm khóa vào ứng dụng xác thực TOTP (6 số, 30 giây), rồi nhập mã hiện tại để bật. Phiên cũ bị thu hồi; lần đăng nhập sau nhập mật khẩu và mã. Tắt TOTP cần mật khẩu cùng mã mới. Tài khoản chưa bật TOTP tiếp tục dùng mật khẩu như trước. Hiện chưa có mã khôi phục, vì vậy chỉ bật trên tài khoản lab khi đã giữ bản sao cấu hình ứng dụng xác thực. Verifier `scripts/verify_task082_totp.py` PASS với tài khoản giả ngày 2026-12-06; xem `decisions/TASK-082-totp.md` và `evidence/TASK-082-totp-verification.md`.
+Sau khi đăng nhập, mở **Bảo mật tài khoản** (`/auth/totp`). Nhập mật khẩu để tạo khóa Base32, thêm vào ứng dụng xác thực TOTP, rồi nhập mã 6 số để bật. Phiên cũ bị thu hồi. Lưu 10 mã khôi phục trước khi đăng nhập lại. Với tài khoản đã bật TOTP, mục **Tạo bộ mã mới** yêu cầu mật khẩu và một mã TOTP còn hiệu lực. Bộ mới thay thế bộ cũ.
+
+Mỗi mã khôi phục dùng một lần cùng mật khẩu. Khi mất thiết bị xác thực, chọn tùy chọn tắt cấu hình cũ trong luồng đăng nhập bằng mã khôi phục. Hệ thống thu hồi phiên và mã cũ, rồi mở trang thiết lập để bật lại TOTP. Xem [cách sử dụng](docs/user-guide/USER_GUIDE_VI.md#đăng-ký-và-đăng-nhập) và verifier `scripts/verify_task082_totp.py`.
 
 ## Chạy service sau TASK-030/031 (Administrator)
 

@@ -36,6 +36,7 @@ def run() -> None:
         time.sleep(3)
 
     win32gui.TrackPopupMenu = open_menu
+    win32gui.GetCursorPos = lambda: (0, 0)
     win32gui.SetForegroundWindow = lambda *_args: None
     tray_agent.token_path = lambda: PROJECT_ROOT / "no-such-token"
 
