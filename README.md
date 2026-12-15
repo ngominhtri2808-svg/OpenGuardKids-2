@@ -31,7 +31,6 @@ Phạm vi hoàn thiện bản cá nhân hiện tại là Windows 11 x64. Tài li
 | `docs/phat-hanh/` | Ghi chú phát hành, ma trận kiểm thử, báo cáo bảo mật, giao diện và tương thích |
 | `design/` | Trang xem thử giao diện, do bản demo phục vụ |
 | `dist/` | Bộ cài đã đóng gói; log hồi quy cũ ở `dist/regression-logs/` |
-| `_cho-xoa/` | File thừa chờ chủ dự án duyệt xóa |
 | `data/`, `.local-certs/`, `.venv/` | Dữ liệu, khoá và môi trường Python của máy này; không chia sẻ |
 
 ## Yêu cầu
