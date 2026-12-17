@@ -13,9 +13,11 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.error import HTTPError
 
-from app.webview_host import WebViewHost, runtime_version
+if TYPE_CHECKING:
+    from app.webview_host import WebViewHost
 
 PAGE = Path(__file__).with_name("tray_page.html")
 ICONS = Path(__file__).with_name("activity-icons.png")
@@ -126,6 +128,8 @@ class ChildWebWindow:
     """Show the web page in place of the Tk pages while the tray window is open."""
 
     def __init__(self, app, classic) -> None:
+        from app.webview_host import WebViewHost, runtime_version
+
         self._app, self._classic = app, classic
         self._host: WebViewHost | None = None
         self._frame = None
