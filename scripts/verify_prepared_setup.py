@@ -140,19 +140,35 @@ def check_upgrade_targets(folder: Path) -> None:
     print("Prepared upgrade preserves matched DPAPI enrollment and rejects mismatched trust: PASS")
 
 
+def build_package(folder: Path) -> Path:
+    """Build a package from the current code with a synthetic certificate and policy key."""
+    trust = folder / "trust"
+    trust.mkdir()
+    create_certificate(trust, "server")  # writes server-cert.pem
+    key = Ed25519PrivateKey.generate().public_key().public_bytes_raw()
+    (trust / "policy-trust.json").write_text(json.dumps({
+        "key_id": "synthetic", "public_key_b64": base64.b64encode(key).decode("ascii")}), encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT / "scripts/build_agent_package.py"), "--lab-origin", "https://127.0.0.1:18444",
+                    "--lab-trust", str(trust), "--output-dir", str(folder)], check=True, stdout=subprocess.DEVNULL)
+    return folder / "OpenGuardKids-Prepared-VM.zip"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path, nargs="?",
-                        help="Prepared ZIP; defaults to the most recently built one under dist/")
+                        help="Prepared ZIP; defaults to the latest one under dist/, or a temporary build if there is none")
     package = parser.parse_args().package
     if package is None:
         built = sorted((ROOT / "dist").rglob("OpenGuardKids-Prepared-VM.zip"), key=lambda item: item.stat().st_mtime)
-        if not built:
-            raise SystemExit("No prepared package under dist/; build one or pass its path")
-        package = built[-1]
-        print(f"Checking latest prepared package: {package.relative_to(ROOT)}")
+        if built:
+            package = built[-1]
+            print(f"Checking latest prepared package: {package.relative_to(ROOT)}")
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    with tempfile.TemporaryDirectory(prefix="ogk-prepared-check-") as folder:
+    with tempfile.TemporaryDirectory(prefix="ogk-prepared-check-") as folder, \
+            tempfile.TemporaryDirectory(prefix="ogk-prepared-build-") as build_folder:
+        if package is None:
+            package = build_package(Path(build_folder))
+            print("Checking a temporary package built from the current code")
         with ZipFile(package) as archive:
             if archive.testzip() is not None:
                 raise RuntimeError("Prepared archive failed its checksum")

@@ -53,7 +53,15 @@ def call(opener, url: str, body: dict | None = None, headers: dict | None = None
         return error.code, error.headers, error.read()
 
 
+def ensure_installer() -> None:
+    """A clean checkout has no build output, so build the lab installer the server offers."""
+    if not (ROOT / "dist/OpenGuardKids-Agent-Lab-Setup.exe").is_file():
+        subprocess.run([sys.executable, str(ROOT / "scripts/build_agent_package.py"), "--exe"],
+                       check=True, stdout=subprocess.DEVNULL)
+
+
 def main() -> None:
+    ensure_installer()
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         subprocess.run([sys.executable, str(ROOT / "scripts/create_task078_lab_certificate.py"), "--host-ip", "127.0.0.1",
