@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $keyName = 'OPENGUARD_POLICY_SIGNING_PRIVATE_KEY_B64'
 $idName = 'OPENGUARD_POLICY_SIGNING_KEY_ID'
 $privateKeyB64 = [Environment]::GetEnvironmentVariable($keyName, 'User')

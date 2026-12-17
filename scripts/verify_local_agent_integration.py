@@ -26,7 +26,7 @@ def request_json(url: str, token: str | None, payload: dict[str, object] | None 
         headers["Content-Type"] = "application/json"
     request = Request(url, data=data, headers=headers)
     try:
-        with urlopen(request, timeout=3) as response:
+        with urlopen(request, timeout=10) as response:
             return response.status, json.loads(response.read())
     except HTTPError as exc:
         return exc.code, json.loads(exc.read())

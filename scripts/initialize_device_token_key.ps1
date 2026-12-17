@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $keyName = 'OPENGUARD_DEVICE_TOKEN_SIGNING_KEY_B64'
 $key = [Environment]::GetEnvironmentVariable($keyName, 'User')
 

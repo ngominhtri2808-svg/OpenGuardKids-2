@@ -1,4 +1,4 @@
-# Loaded from the protected setup staging directory by install_agent.ps1.
+﻿# Loaded from the protected setup staging directory by install_agent.ps1.
 function Invoke-AgentCommand([string]$Python, [string[]]$Arguments) {
     & $Python -m app.windows_service @Arguments
     if ($LASTEXITCODE -ne 0) { throw "OpenGuard Kids: thao tác $($Arguments[0]) thất bại (mã $LASTEXITCODE)." }

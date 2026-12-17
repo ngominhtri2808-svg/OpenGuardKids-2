@@ -245,7 +245,7 @@ def run_managed_cases(root, parent, child_path, survivor_id, enrollment):
         policy_latency = time.monotonic() - start
         assert LocalStateStore(store.database_path).latest_remote_policy()["revision"] == version
         first, second = wait_for(lambda: queued_requests(2), 5, "Offline request batch drain")
-        assert lost_ack.is_set()
+        assert lost_ack.wait(8), "No upload response was lost"  # set just after the server commits
         # A quota warning raised after the batch was claimed goes out with the next one.
         requested_ids = {row["event_id"] for row in requested}
         wait_for(lambda: not requested_ids & {row["event_id"] for row in store.pending_events()}, 8,

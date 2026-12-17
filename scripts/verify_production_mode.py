@@ -92,18 +92,6 @@ def verify_state(folder: Path) -> tuple[Path, Path]:
     return state, good
 
 
-def wait_until_released(database: Path) -> None:
-    """On Windows the venv launcher ends first; its child frees the database a moment later."""
-    for _ in range(150):
-        try:
-            if database.exists():
-                os.rename(database, database)  # refused by Windows while another process has it open
-            return
-        except PermissionError:
-            time.sleep(0.1)
-    raise AssertionError("the stopped server still has the database open")
-
-
 @contextmanager
 def running(state: Path, certificate: Path):
     with socket.socket() as probe:
@@ -129,7 +117,6 @@ def running(state: Path, certificate: Path):
         finally:
             process.terminate()
             process.wait(15)
-            wait_until_released(state / run_production.DATABASE_NAME)
 
 
 def call(port: int, path: str, *, client: str = "203.0.113.5", proxied: bool = True, host: str = HOST,

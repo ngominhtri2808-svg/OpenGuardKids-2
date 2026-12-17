@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $dataRoot = Join-Path $env:ProgramData 'OpenGuardKids'
 $ipcRoot = Join-Path $dataRoot 'IPC'
 $tokenFile = Join-Path $ipcRoot 'tray.token'
