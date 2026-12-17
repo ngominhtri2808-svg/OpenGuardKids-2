@@ -55,7 +55,8 @@ exit $LASTEXITCODE
 
 def uninstall(*arguments: str) -> tuple[subprocess.CompletedProcess, dict[str, bool]]:
     with tempfile.TemporaryDirectory(prefix="ogk-uninstall-") as temp:
-        root = Path(temp)
+        # Windows may give a short path such as RUNNER~1; PowerShell reports the long one.
+        root = Path(temp).resolve()
         program, data, links = root / "pf/OpenGuardKids", root / "pd/OpenGuardKids", root / "links"
         for folder in (program / "runtime", data / "IPC", links):
             folder.mkdir(parents=True)

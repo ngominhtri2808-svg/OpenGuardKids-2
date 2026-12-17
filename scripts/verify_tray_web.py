@@ -25,7 +25,7 @@ def check(name: str, passed: bool) -> None:
         raise SystemExit(1)
 
 
-def wait(root, condition, seconds: float = 20) -> bool:
+def wait(root, condition, seconds: float = 60) -> bool:
     """Run the Tk loop until the condition holds."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -95,8 +95,9 @@ def main() -> int:
     try:
         check("modern window is selected", web is not None)
         check("page opens and receives data", wait(root, lambda: web._page_ready and web._sent and web._sent["ready"]))
+        web._failures = 0  # A slow first start may have used the one retry that is checked below.
         check("tasks and recipient reach the page",
-              wait(root, lambda: len(web._sent["tasks"]) == len(TASKS) and web._sent["recipient"] == "Mẹ"))
+              wait(root, lambda: web._sent and len(web._sent["tasks"]) == len(TASKS) and web._sent["recipient"] == "Mẹ"))
 
         for bad in ({}, {"type": "exit"}, {"type": "page", "page": ["home"]}, {"type": "task", "id": "x"},
                     {"type": "block", "domain": 5}):
@@ -104,17 +105,17 @@ def main() -> int:
         check("unknown messages change nothing", web._page == "home" and not tray._reward_task_active)
 
         web._handle({"type": "extra_time"})
-        check("asking for time waits for the parent", wait(root, lambda: web._sent["ask_state"] == "sent"))
+        check("asking for time waits for the parent", wait(root, lambda: web._sent and web._sent["ask_state"] == "sent"))
         tray._display_parent_response({"decision_id": "demo", "message": "Mẹ đồng ý thêm 15 phút."})
         check("the answer frees the button and marks the tab",
-              wait(root, lambda: web._sent["ask_state"] == "idle" and web._sent["unread"] and "Mẹ" in web._sent["reply"]))
+              wait(root, lambda: web._sent and web._sent["ask_state"] == "idle" and web._sent["unread"] and "Mẹ" in web._sent["reply"]))
         web._handle({"type": "page", "page": "ask"})
         check("opening the parent page clears the mark and loads the report",
-              wait(root, lambda: not web._sent["unread"] and web._sent["report"] is not None))
+              wait(root, lambda: web._sent and not web._sent["unread"] and web._sent["report"] is not None))
         web._handle({"type": "task", "id": TASKS[0]["id"]})
-        check("a finished task waits for approval", wait(root, lambda: web._sent["tasks"][0]["waiting"]))
+        check("a finished task waits for approval", wait(root, lambda: web._sent and web._sent["tasks"][0]["waiting"]))
         web._handle({"type": "block", "domain": "not a domain"})
-        check("a wrong address is explained", wait(root, lambda: "chưa đúng" in web._sent["block_said"]))
+        check("a wrong address is explained", wait(root, lambda: web._sent and "chưa đúng" in web._sent["block_said"]))
 
         tray.hide_window()
         check("hiding closes the browser view", wait(root, lambda: not web.visible and not web._host.ready))

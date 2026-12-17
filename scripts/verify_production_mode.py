@@ -98,11 +98,16 @@ def running(state: Path, certificate: Path):
         probe.bind((HOST, 0))
         port = probe.getsockname()[1]
     log = state.parent / f"server-{port}.log"
+    python, environment = sys.executable, clean_environment()
+    if os.name == "nt" and sys.prefix != sys.base_prefix:
+        # python.exe of a venv only starts the real one, which would outlive terminate() and keep
+        # the database open. Start the real one directly, as multiprocessing does.
+        python, environment["__PYVENV_LAUNCHER__"] = sys._base_executable, sys.executable
     with log.open("wb") as output:
         process = subprocess.Popen(
-            [sys.executable, "-X", "utf8", str(ROOT / "scripts/run_production.py"), "run", "--state-dir", str(state),
+            [python, "-X", "utf8", str(ROOT / "scripts/run_production.py"), "run", "--state-dir", str(state),
              "--public-origin", ORIGIN, "--certificate", str(certificate), "--port", str(port)],
-            env=clean_environment(), cwd=state, stdout=output, stderr=subprocess.STDOUT)
+            env=environment, cwd=state, stdout=output, stderr=subprocess.STDOUT)
         try:
             for _ in range(150):
                 assert process.poll() is None, log.read_text(encoding="utf-8", errors="replace")[-2000:]

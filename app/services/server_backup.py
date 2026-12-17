@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
+import time
 import zlib
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -30,6 +31,7 @@ from app.services.policies import decode_policy_payload
 
 BACKUP_INTERVAL = timedelta(hours=24)
 BACKUPS_KEPT = 14
+RELEASE_WAIT_SECONDS = 10
 # Larger than the number of rule changes one child can get within the kept backups.
 POLICY_VERSION_JUMP = 10_000
 _MAGIC = b"OGK-BACKUP-1\n"
@@ -159,13 +161,19 @@ def _continue_after_restore(session: Session, cipher: DataCipher, signing_key: E
 
 def _release_current(database: Path) -> None:
     """Fold the write-ahead log into the file; fails while a server still has it open."""
-    try:
-        with closing(sqlite3.connect(database, timeout=2)) as connection:
-            connection.execute("PRAGMA journal_mode=DELETE").fetchone()
-    except sqlite3.OperationalError:
-        raise BackupError("The database is in use; stop the server first") from None
-    except sqlite3.DatabaseError:
-        pass  # damaged: that is a reason to restore; its files are kept as they are
+    deadline = time.monotonic() + RELEASE_WAIT_SECONDS
+    while True:
+        try:
+            with closing(sqlite3.connect(database, timeout=2)) as connection:
+                connection.execute("PRAGMA journal_mode=DELETE").fetchone()
+            return
+        except sqlite3.OperationalError as exc:
+            # Windows may free the file locks of a server that has just stopped a little later.
+            if time.monotonic() >= deadline:
+                raise BackupError("The database is in use; stop the server first") from exc
+            time.sleep(0.2)
+        except sqlite3.DatabaseError:
+            return  # damaged: that is a reason to restore; its files are kept as they are
 
 
 def restore_backup(path: Path, database: Path, cipher: DataCipher, signing_key: Ed25519PrivateKey,

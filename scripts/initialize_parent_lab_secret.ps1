@@ -1,4 +1,4 @@
-param()
+﻿param()
 
 $ErrorActionPreference = 'Stop'
 $keyName = 'OPENGUARD_DATA_KEY_B64'

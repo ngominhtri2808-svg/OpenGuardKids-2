@@ -234,7 +234,9 @@ def verify_pairing_retry(folder: Path) -> None:
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ogk-setup-") as name:
-        verify_questions(Path(name))
+        # Windows may give a short path such as RUNNER~1; PowerShell reports the long one.
+        folder = Path(name).resolve()
+        verify_questions(folder)
         verify_no_raw_prompts()
-        verify_pairing_retry(Path(name))
+        verify_pairing_retry(folder)
     print("Clean setup questions verification: PASS (nothing was installed)")

@@ -58,5 +58,17 @@ $results | Group-Object Status | Select-Object Name, Count | Format-Table -AutoS
 $failures = @($results | Where-Object Status -eq 'FAIL')
 if ($failures.Count) {
     $failures | Format-Table -AutoSize
+    if ($env:GITHUB_ACTIONS) {
+        # Shown on the run page, so the cause is visible without downloading the logs.
+        foreach ($failure in $failures) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($failure.Test)
+            $lines = foreach ($kind in 'out', 'err') {
+                $log = Join-Path $logs "$name.$kind.log"
+                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 -Encoding UTF8 }
+            }
+            $text = ($lines -join "`n").Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error title=$($failure.Test)::$text"
+        }
+    }
     throw 'Windows regression verification failed.'
 }
