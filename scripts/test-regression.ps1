@@ -64,7 +64,7 @@ if ($failures.Count) {
             $name = [IO.Path]::GetFileNameWithoutExtension($failure.Test)
             $lines = foreach ($kind in 'out', 'err') {
                 $log = Join-Path $logs "$name.$kind.log"
-                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 8 -Encoding UTF8 }
+                if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 -Encoding UTF8 }
             }
             $text = ($lines -join "`n").Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Host "::error title=$($failure.Test)::$text"
