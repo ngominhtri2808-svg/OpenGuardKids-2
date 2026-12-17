@@ -115,6 +115,42 @@ Restore-VMSnapshot -VMName "TEN_VM" -Name "Truoc khi cai OpenGuard"
 
 ## Khi gặp lỗi
 
+### Không thấy Service hoặc Service đã cài nhưng đang `Stopped`
+
+Trong **máy ảo**, mở PowerShell bằng **Run as administrator** và kiểm tra:
+
+```powershell
+Get-Service -Name OpenGuardKidsLearningService | Select-Object Status, StartType
+Get-ScheduledTask -TaskName 'OpenGuard Kids Tray' | Select-Object State
+```
+
+- Nếu `Get-Service` báo không tìm thấy dịch vụ, xem dòng lỗi cuối của bộ cài và kiểm tra máy ảo mở được `https://172.30.90.1:8443/health`. Khi máy chủ lab đã chạy, dùng lại bộ cài ở mục 4 bằng quyền quản trị và kiểm tra tới bước ghép đôi thành công. Nếu mã ghép hết hạn, tạo mã mới trên Dashboard lab.
+- Nếu thấy `Stopped` và `Automatic`, dịch vụ đã được đăng ký. Đăng nhập đúng tài khoản trẻ đã chọn khi cài (`TreThu` trong hướng dẫn), rồi mở **OpenGuard Kids** từ Start Menu nếu chưa thấy biểu tượng ở khay hệ thống. `Ready` nghĩa là tác vụ Tray đang chờ chạy. Khi trẻ đã đăng nhập, Service có thể tự dừng nếu không nhận được tín hiệu từ Tray.
+
+Khi đã thấy biểu tượng Tray trong phiên của trẻ, giữ phiên đó đăng nhập và chạy trong PowerShell Administrator của VM:
+
+```powershell
+Start-Service -Name OpenGuardKidsLearningService -ErrorAction Stop
+Get-Service -Name OpenGuardKidsLearningService | Select-Object Status, StartType
+```
+
+Sau khoảng hai phút, chạy lại `Get-Service` để xác nhận Service vẫn `Running`. Mở Dashboard lab và kiểm tra thiết bị báo **Vừa liên lạc**. Nếu Service vẫn chạy nhưng Dashboard chưa cập nhật, kiểm tra kết nối `/health` từ VM và kết quả ghép đôi ở mục 4.
+
+Nếu Tray không mở, `Start-Service` báo lỗi hoặc Service tự dừng lại, ghi nguyên dòng lỗi và lấy trạng thái tác vụ cùng log Service gần nhất:
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'OpenGuard Kids Tray' |
+    Select-Object LastRunTime, LastTaskResult
+
+foreach ($logName in 'System', 'Application') {
+    Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = (Get-Date).AddHours(-1) } -ErrorAction SilentlyContinue |
+        Where-Object { $_.Message -match 'OpenGuardKidsLearningService|OpenGuard Kids Learning Service' } |
+        Select-Object -First 5 TimeCreated, Id, Message
+}
+```
+
+### Các lỗi khác
+
 | Hiện tượng | Cách xử lý |
 | --- | --- |
 | Máy ảo không mở được `/health` | Trong máy ảo chạy `Test-NetConnection 172.30.90.1 -Port 8443`. Nếu `False`: kiểm tra máy chủ đang chạy, IP card thứ hai và luật tường lửa. |
